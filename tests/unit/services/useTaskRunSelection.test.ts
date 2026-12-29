@@ -1,8 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, expect, it } from 'vite-plus/test'
-import { nextTick, ref } from 'vue'
+import { beforeEach, expect, it, vi } from 'vite-plus/test'
+import { effectScope, nextTick, ref } from 'vue'
 import type { TaskRun } from '@/lib/taskruns'
 import { useTaskRunSelection } from '@/services/useTaskRunSelection'
+import { useMapRunsStore } from '@/stores/mapRuns'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 
 const run = (taskRunId: string, timeZeroTimestamp: number) =>
@@ -85,4 +86,50 @@ it('follows a pick that is replaced in one step, unless it is off', async () => 
   store.selectedTaskRuns = [run('d', 1)]
   await nextTick()
   expect(taskRunId.value).toBeUndefined()
+})
+
+const current = (taskRunId: string, workflowId: string) =>
+  ({ ...run(taskRunId, 9), workflowId, isCurrent: true }) as TaskRun
+
+it('goes back to a chosen current run, not to a pick', async () => {
+  const taskRunId = ref<string>()
+  const { toggleTaskRun } = useTaskRunSelection(taskRunId)
+  const store = useTaskRunsStore()
+  store.setCurrentTaskRuns([current('now', 'wf')])
+  store.selectedTaskRuns = [run('a', 1)]
+  await nextTick()
+
+  taskRunId.value = 'now'
+  toggleTaskRun()
+  toggleTaskRun()
+  expect(taskRunId.value).toBe('now')
+
+  // Replaced while it was off
+  toggleTaskRun()
+  store.setCurrentTaskRuns([current('newer', 'wf')])
+  toggleTaskRun()
+  expect(taskRunId.value).toBe('newer')
+})
+
+it('lets the panel choose the run, for as long as the map is there', () => {
+  const taskRunId = ref<string>()
+  const onPickCurrent = vi.fn()
+  const scope = effectScope()
+  scope.run(() => useTaskRunSelection(taskRunId, onPickCurrent))
+  const maps = useMapRunsStore()
+  const store = useTaskRunsStore()
+  store.setCurrentTaskRuns([current('now', 'wf')])
+  store.selectedTaskRuns = [run('a', 1)]
+  expect(maps.hasMap).toBe(true)
+
+  maps.select('a')
+  expect(taskRunId.value).toBe('a')
+  expect([...maps.shownIds]).toEqual(['a'])
+  expect(onPickCurrent).not.toHaveBeenCalled()
+
+  maps.select('now')
+  expect(onPickCurrent).toHaveBeenCalledOnce()
+
+  scope.stop()
+  expect(maps.hasMap).toBe(false)
 })

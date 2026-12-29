@@ -160,7 +160,7 @@ test.describe('one button', () => {
     await sheet(page).getByRole('button', { name: 'Show task runs' }).click()
     await expect(layer(page)).toHaveAccessibleName(/task runs$/)
     await sheet(page).getByRole('button', { name: 'Select task run' }).click()
-    await expect(page.getByText('Non current')).toBeVisible()
+    await expect(page.getByText('Picked', { exact: true })).toBeVisible()
   })
 })
 

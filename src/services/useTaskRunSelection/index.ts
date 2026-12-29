@@ -1,11 +1,27 @@
-import { computed, watch, type Ref } from 'vue'
+import {
+  computed,
+  getCurrentInstance,
+  getCurrentScope,
+  onActivated,
+  onDeactivated,
+  onScopeDispose,
+  watch,
+  type Ref,
+} from 'vue'
+import { useMapRunsStore, type MapOfRuns } from '@/stores/mapRuns'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 
 /**
  * Keeps the task run of the map one of those that are picked in the task
- * overview, also while the control for it is not on the page.
+ * overview, also while the control for it is not on the page. The panel with
+ * the picked runs can choose the run of the map too.
+ *
+ * `onPickCurrent` is called when the current run is chosen.
  */
-export function useTaskRunSelection(taskRunId: Ref<string | undefined>) {
+export function useTaskRunSelection(
+  taskRunId: Ref<string | undefined>,
+  onPickCurrent?: () => void,
+) {
   const taskRunsStore = useTaskRunsStore()
   const taskRuns = computed(() => taskRunsStore.sortedSelectedTaskRuns)
 
@@ -29,20 +45,59 @@ export function useTaskRunSelection(taskRunId: Ref<string | undefined>) {
     },
   )
 
-  let lastSelectedTaskRunId: string | undefined
+  function select(id: string): void {
+    taskRunId.value = id
+    const run = taskRunsStore.getTaskRunById(id)
+    if (run?.isCurrent) onPickCurrent?.()
+  }
+
+  addToMaps({ getTaskRunId: () => taskRunId.value, select })
+
+  let last: { taskRunId: string; currentOf?: string } | undefined
+
+  /** The run to show when switched on again */
+  function findLast(): string | undefined {
+    const { picked, current } = {
+      picked: taskRuns.value,
+      current: taskRunsStore.sortedCurrentTaskRuns,
+    }
+    const found =
+      [...picked, ...current].find(
+        (run) => run.taskRunId === last?.taskRunId,
+      ) ??
+      // The current run can be replaced meanwhile
+      current.find((run) => run.workflowId === last?.currentOf)
+    return (found ?? picked[0])?.taskRunId
+  }
 
   /** Off, or on again with the run it had before */
   function toggleTaskRun(): void {
-    if (taskRunId.value !== undefined) {
-      lastSelectedTaskRunId = taskRunId.value
-      taskRunId.value = undefined
+    const shown = taskRunId.value
+    if (shown === undefined) {
+      taskRunId.value = findLast()
       return
     }
-    const last = taskRuns.value.find(
-      (taskRun) => taskRun.taskRunId === lastSelectedTaskRunId,
-    )
-    taskRunId.value = (last ?? taskRuns.value[0])?.taskRunId
+    const run = taskRunsStore.getTaskRunById(shown)
+    const isCurrentChoice =
+      run?.isCurrent && !taskRunsStore.taskRunIsSelected(run)
+    last = {
+      taskRunId: shown,
+      currentOf: isCurrentChoice ? run.workflowId : undefined,
+    }
+    taskRunId.value = undefined
   }
 
-  return { toggleTaskRun }
+  return { toggleTaskRun, select }
+}
+
+/** For as long as the map is on the page */
+function addToMaps(map: MapOfRuns): void {
+  if (!getCurrentScope()) return
+  const maps = useMapRunsStore()
+  maps.addMap(map)
+  if (getCurrentInstance()) {
+    onActivated(() => maps.addMap(map))
+    onDeactivated(() => maps.removeMap(map))
+  }
+  onScopeDispose(() => maps.removeMap(map))
 }

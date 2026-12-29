@@ -54,6 +54,17 @@ export const CountBadges = defineComponent({
           button('Many failures', 120),
           h(UiCountBadge, { count: 3, inline: true }),
           h(UiCountBadge, { count: 3, inline: true, quiet: true }),
+          // Of something that is not wrong
+          h(
+            UiIconButton,
+            {
+              icon: 'mdi-chart-box-multiple-outline',
+              label: 'Non-current data',
+              'aria-description': '2 picked runs',
+            },
+            () => h(UiCountBadge, { count: 2, color: 'primary' }),
+          ),
+          h(UiCountBadge, { count: 2, inline: true, color: 'primary' }),
         ]),
       )
   },

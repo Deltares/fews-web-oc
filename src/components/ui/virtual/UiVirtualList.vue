@@ -24,7 +24,11 @@
         class="tw:absolute tw:inset-x-0 tw:top-0 tw:flex tw:flex-col"
         :style="{ transform: `translateY(${row.start}px)` }"
       >
-        <slot :item="items[row.index]" :index="row.index" />
+        <slot
+          :item="items[row.index]"
+          :index="row.index"
+          :tab-stop="nav && row.index === tabStop"
+        />
       </component>
     </component>
   </div>
@@ -41,7 +45,14 @@
  * `nav`. UiListItems in the rows render without their `<li>`: the row is the
  * list item.
  */
-import { computed, nextTick, onUpdated, ref, type StyleValue } from 'vue'
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUpdated,
+  ref,
+  type StyleValue,
+} from 'vue'
 import { listActionSelector, rovingIndex } from '../list/roving'
 import { provideListItemTag } from '../list/list'
 import { cssLength, useVirtualizer } from './useVirtualizer'
@@ -82,7 +93,8 @@ const emit = defineEmits<{
 }>()
 
 defineSlots<{
-  default(props: { item: T; index: number }): unknown
+  /** `tabStop` is the row with the tab stop, for its other controls */
+  default(props: { item: T; index: number; tabStop: boolean }): unknown
 }>()
 
 provideListItemTag('div')
@@ -142,7 +154,14 @@ function syncTabStop() {
   if (tabStop.value >= props.items.length) {
     tabStop.value = Math.max(0, props.items.length - 1)
   }
-  for (const row of el.querySelectorAll<HTMLElement>('[data-index]')) {
+  const rendered = [...el.querySelectorAll<HTMLElement>('[data-index]')]
+  // A row without a link or button, such as a heading, can't have the tab stop
+  const stop = rowElement(tabStop.value)
+  if (stop && !actionIn(stop)) {
+    const next = rendered.find((row) => actionIn(row))
+    if (next) tabStop.value = Number(next.dataset.index)
+  }
+  for (const row of rendered) {
     const action = actionIn(row)
     if (!action) continue
     const tabIndex = Number(row.dataset.index) === tabStop.value ? '0' : '-1'
@@ -151,6 +170,7 @@ function syncTabStop() {
     }
   }
 }
+onMounted(syncTabStop)
 onUpdated(syncTabStop)
 
 function canFocus(action: HTMLElement): boolean {
@@ -232,6 +252,8 @@ function onFocusin(event: FocusEvent) {
 defineExpose({
   /** Scrolls a row into view */
   scrollToIndex,
+  /** Focuses the link or button of a row, or of the first one after it */
+  focusRow: (index: number) => focusRow(index, 1),
   // For UiScrollMarks
   scroller,
   size,

@@ -27,11 +27,36 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
   }
 
   /**
+   * A picked run that an answer does not hold, while it has another current run
+   * of the same workflow, is replaced by that one. What-if runs can be current
+   * next to each other.
+   */
+  function dropReplacedCurrent(taskRuns: TaskRun[]) {
+    const ids = new Set(taskRuns.map((run) => run.taskRunId))
+    const workflows = new Set(
+      taskRuns
+        .filter((run) => run.isCurrent && !run.isWhatIf)
+        .map((run) => run.workflowId),
+    )
+    for (const [index, picked] of selectedTaskRuns.value.entries()) {
+      const isReplaced =
+        picked.isCurrent &&
+        !picked.isWhatIf &&
+        !ids.has(picked.taskRunId) &&
+        workflows.has(picked.workflowId)
+      if (isReplaced) {
+        selectedTaskRuns.value[index] = { ...picked, isCurrent: false }
+      }
+    }
+  }
+
+  /**
    * A picked run is a copy. Takes over what a newer answer says of it, e.g.
    * that it is no longer current. A copy that says the same is left alone.
    */
   function renewTaskRuns(taskRuns: TaskRun[]) {
     if (selectedTaskRuns.value.length === 0) return
+    dropReplacedCurrent(taskRuns)
     for (const taskRun of taskRuns) {
       const index = selectedTaskRuns.value.findIndex(
         (tr) => tr.taskRunId === taskRun.taskRunId,

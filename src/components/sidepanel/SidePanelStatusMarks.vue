@@ -3,6 +3,7 @@
     v-if="status"
     :count="status.count"
     :quiet="status.quiet"
+    :color="status.color"
     :inline="inline"
   />
   <span

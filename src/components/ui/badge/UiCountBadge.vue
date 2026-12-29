@@ -10,9 +10,7 @@
       'tw:before:content-[attr(data-count)]',
       inline ? 'tw:inline-block' : 'tw:absolute tw:top-px tw:end-0',
       // The outline sets the badge apart from the icon and the bar
-      quiet
-        ? 'tw:bg-(--ui-surface) tw:text-(--ui-error) tw:outline-solid tw:outline-1 tw:-outline-offset-1 tw:outline-(--ui-error)'
-        : 'tw:bg-(--ui-error) tw:text-(--ui-on-error) tw:outline-solid tw:outline-1 tw:outline-current',
+      colors[color][quiet ? 'quiet' : 'loud'],
     ]"
   />
 </template>
@@ -21,7 +19,8 @@
 /**
  * A count in the corner of a button. It is hidden from screen readers: give
  * the button an `aria-description` that says what is counted. `quiet` shows
- * the number as an outline, for what needs no attention anymore.
+ * the number as an outline, for what needs no attention anymore. The color is
+ * `primary` for a count of something that is not wrong.
  *
  * CSS draws the number: it is a mark, not part of the label of the button, so
  * the button keeps a name that does not change with the count.
@@ -30,10 +29,25 @@ withDefaults(
   defineProps<{
     count: number
     quiet?: boolean
+    color?: 'error' | 'primary'
     /** Without a corner, such as in a menu item */
     inline?: boolean
     max?: number
   }>(),
-  { quiet: false, inline: false, max: 99 },
+  { quiet: false, color: 'error', inline: false, max: 99 },
 )
+
+// The outline sets the badge apart from the icon and the bar
+const colors = {
+  error: {
+    quiet:
+      'tw:bg-(--ui-surface) tw:text-(--ui-error) tw:outline-solid tw:outline-1 tw:-outline-offset-1 tw:outline-(--ui-error)',
+    loud: 'tw:bg-(--ui-error) tw:text-(--ui-on-error) tw:outline-solid tw:outline-1 tw:outline-current',
+  },
+  primary: {
+    quiet:
+      'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:outline-solid tw:outline-1 tw:-outline-offset-1 tw:outline-current',
+    loud: 'tw:bg-(--ui-primary) tw:text-(--ui-on-primary) tw:outline-solid tw:outline-1 tw:outline-current',
+  },
+} as const
 </script>

@@ -1,11 +1,14 @@
 import type { InjectionKey, ShallowRef } from 'vue'
 
+import type { SidePanelStatus } from '@/services/useSidePanelStatus'
+
 /** An action of the current view in the menu of the app bar */
 export interface AppBarMenuItem {
   id: string
   title: string
   icon: string
   active: boolean
+  status?: SidePanelStatus
   select: () => void
 }
 

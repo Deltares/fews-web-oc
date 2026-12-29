@@ -37,16 +37,16 @@ export type DisplayRole = 'display' | 'overview' | 'profile'
 const failureTexts: Record<DisplayRole, { gone: string; kept?: string }> = {
   display: { gone: 'timeSeries.notLoaded', kept: 'timeSeries.picksNotLoaded' },
   overview: { gone: 'timeSeries.fullPeriodNotLoaded' },
-  profile: {
-    gone: 'timeSeries.profileNotLoaded',
-    kept: 'timeSeries.profilePicksNotLoaded',
-  },
+  // Of a grid, which has no picked runs
+  profile: { gone: 'timeSeries.profileNotLoaded' },
 }
 
 export interface UseDisplayConfigReturn {
   displayConfig: Ref<DisplayConfig | null>
   displays: Ref<DisplayConfig[] | null>
   scalar1DDisplayConfig?: Ref<DisplayConfig | null>
+  /** An alert says that the last request failed */
+  hasFailed: Readonly<Ref<boolean>>
 }
 
 /**
@@ -57,6 +57,7 @@ export interface UseDisplayConfigReturn {
  * @param plotId  number of the plot node of a display group.
  * @param taskRunIds  list of task run ids to filter the actions by.
  * @param role  what the config is for, for the message when it fails.
+ * @param isSaid  that the display itself failed, which leaves nothing to say.
  * @returns An object with `displays` and `displayConfig` properties.
  */
 export function useDisplayConfig(
@@ -65,6 +66,7 @@ export function useDisplayConfig(
   plotId: MaybeRefOrGetter<string | undefined>,
   taskRunIds?: MaybeRefOrGetter<string[]>,
   role: DisplayRole = 'display',
+  isSaid?: MaybeRefOrGetter<boolean>,
 ): UseDisplayConfigReturn {
   const piProvider = new PiWebserviceProvider(baseUrl, {
     transformRequestFn: createTransformRequestFn(),
@@ -73,7 +75,7 @@ export function useDisplayConfig(
   const displays = ref<DisplayConfig[] | null>(null)
   const scalar1DDisplayConfig = ref<DisplayConfig | null>(null)
 
-  watchActions(filter, taskRunIds, role, {
+  const hasFailed = watchActions(filter, taskRunIds, role, isSaid, {
     async load(_filter, _taskRunIds) {
       const nodeId = _filter.nodeId
       const taskRunsFilter = {
@@ -119,6 +121,7 @@ export function useDisplayConfig(
     displays,
     displayConfig,
     scalar1DDisplayConfig,
+    hasFailed,
   }
 }
 
@@ -134,6 +137,7 @@ export function useDisplayConfigFilter(
   filter: MaybeRefOrGetter<Filter | undefined>,
   taskRunIds?: MaybeRefOrGetter<string[]>,
   role: DisplayRole = 'display',
+  isSaid?: MaybeRefOrGetter<boolean>,
 ): UseDisplayConfigReturn {
   const piProvider = new PiWebserviceProvider(baseUrl, {
     transformRequestFn: createTransformRequestFn(),
@@ -145,7 +149,15 @@ export function useDisplayConfigFilter(
   /** Of the response; not for a grid, which has no request for another run */
   let responseFilter: DisplayFilter | undefined
 
-  watchActions(filter, taskRunIds, role, {
+  // A grid has no request for another run, so picks change nothing there
+  const picks = () => {
+    const _filter = toValue(filter)
+    return _filter && isTimeSeriesGridActionsFilter(_filter)
+      ? undefined
+      : toValue(taskRunIds)
+  }
+
+  const hasFailed = watchActions(filter, picks, role, isSaid, {
     async load(_filter, _taskRunIds) {
       if (isFilterActionsFilter(_filter) && _filter.filterId) {
         const taskRunsFilter = {
@@ -211,6 +223,7 @@ export function useDisplayConfigFilter(
     displays,
     displayConfig,
     scalar1DDisplayConfig,
+    hasFailed,
   }
 
   return shell
@@ -232,14 +245,28 @@ interface ActionsLoader<F> {
  * only the picks differ. Otherwise it goes: it would be read as the data of
  * what was chosen since. The message of the failure goes with the next good
  * answer.
+ *
+ * Returns whether the last request left something to say.
  */
 function watchActions<F>(
   filter: MaybeRefOrGetter<F | undefined>,
-  taskRunIds: MaybeRefOrGetter<string[]> | undefined,
+  taskRunIds: MaybeRefOrGetter<string[] | undefined> | undefined,
   role: DisplayRole,
+  isSaid: MaybeRefOrGetter<boolean> | undefined,
   { load, clear }: ActionsLoader<F>,
-): void {
+): Readonly<Ref<boolean>> {
   const alert = useLoadAlert()
+  /** The message of the last request, if it failed */
+  const failure = ref<string>()
+  const report = () => {
+    if (failure.value && !toValue(isSaid)) alert.tell(failure.value)
+    else alert.withdraw()
+  }
+  watch(() => toValue(isSaid), report)
+  function settle(message?: string): void {
+    failure.value = message
+    report()
+  }
   let lastRequest = 0
   /** What was asked for what is on screen */
   let shown: { filter: F; taskRunIds: string[] | undefined } | undefined
@@ -248,13 +275,13 @@ function watchActions<F>(
     [() => toValue(filter), () => toValue(taskRunIds)],
     async ([_filter, _taskRunIds]) => {
       const request = ++lastRequest
-      if (_filter === undefined) return alert.withdraw()
+      if (_filter === undefined) return settle()
       try {
         const show = await load(_filter, _taskRunIds)
         if (request !== lastRequest) return
         show()
         shown = { filter: _filter, taskRunIds: _taskRunIds }
-        alert.withdraw()
+        settle()
       } catch (error) {
         if (request !== lastRequest) return
         console.error('Failed to load the display.', error)
@@ -266,8 +293,7 @@ function watchActions<F>(
         // With the same picks too, what is on screen is what was asked
         const isMissing = !isKept || !isEqual(shown?.taskRunIds, _taskRunIds)
         const text = failureTexts[role][isKept ? 'kept' : 'gone']
-        if (isMissing && text) alert.tell(i18n.global.t(text))
-        else alert.withdraw()
+        settle(isMissing && text ? i18n.global.t(text) : undefined)
       }
     },
     { immediate: true },
@@ -276,6 +302,7 @@ function watchActions<F>(
     lastRequest++
     alert.withdraw()
   })
+  return computed(() => failure.value !== undefined)
 }
 
 function withFilter(

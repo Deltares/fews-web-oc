@@ -1,4 +1,15 @@
-import { computed, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { tryOnScopeDispose } from '@vueuse/core'
+import {
+  computed,
+  getCurrentInstance,
+  onActivated,
+  onDeactivated,
+  toValue,
+  useId,
+  watch,
+  type MaybeRefOrGetter,
+  type Ref,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChartRunMark } from '@/lib/charts/types/TimeSeriesChartProps'
 import type { DisplayConfig } from '@/lib/display/DisplayConfig'
@@ -21,6 +32,7 @@ import type { Series } from '@/lib/timeseries/timeSeries'
 import { useSidePanelControl } from '@/services/useSidePanelControl'
 import { useTaskRuns } from '@/services/useTaskRuns'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
+import { useShownRunsStore } from '@/stores/shownRuns'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useUnfinishedForecastRunsStore } from '@/stores/unfinishedForecastRuns'
@@ -205,6 +217,16 @@ export function useDisplayRuns(
     }))
   })
 
+  // The panel with the picked runs and the map give a run the number of the
+  // charts
+  const numbers = computed(() => {
+    if (runs.value.length < 2 && !severalRuns.value) return []
+    return runs.value.flatMap(({ taskRunId, index }) =>
+      taskRunId && index !== undefined ? [[taskRunId, index] as const] : [],
+    )
+  })
+  useShownRunNumbers(numbers)
+
   return {
     runs,
     replacedRunIds,
@@ -216,4 +238,20 @@ export function useDisplayRuns(
     openTaskOverview,
     forecastLegend,
   }
+}
+
+/** For as long as the chart is on the page */
+function useShownRunNumbers(
+  numbers: Readonly<Ref<(readonly [string, number])[]>>,
+): void {
+  const store = useShownRunsStore()
+  const id = useId()
+  const publish = () => store.setRuns(id ?? '', numbers.value)
+  const withdraw = () => store.setRuns(id ?? '', [])
+  watch(numbers, publish, { immediate: true })
+  if (getCurrentInstance()) {
+    onActivated(publish)
+    onDeactivated(withdraw)
+  }
+  tryOnScopeDispose(withdraw)
 }

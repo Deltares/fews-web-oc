@@ -1,54 +1,90 @@
 <template>
   <div class="non-current-data__panel">
-    <div
-      class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-2 tw:p-2"
-    >
-      <PeriodFilterControl v-model="period" />
+    <div class="tw:flex tw:shrink-0 tw:flex-col tw:gap-2 tw:p-2">
+      <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+        <template v-if="runs.picked.length > 0">
+          <span role="status" class="tw:text-sm tw:font-semibold">
+            {{ t('workflow.pickedCount', { count: runs.picked.length }) }}
+          </span>
+          <UiButton
+            size="sm"
+            :aria-label="t('workflow.clearPickedRuns')"
+            @click="clearPicks"
+          >
+            {{ t('workflow.clearPicked') }}
+          </UiButton>
+        </template>
+        <PeriodFilterControl v-model="period" />
+      </div>
+      <UiTextField
+        v-if="hasSearch"
+        v-model="query"
+        type="search"
+        prepend-icon="mdi-magnify"
+        clearable
+        :aria-label="t('workflow.searchRuns')"
+        :placeholder="t('workflow.searchRuns')"
+      />
     </div>
     <div class="non-current-data__content">
-      <p
-        v-if="lastUpdatedTimestamp !== null && sortedTasks.length === 0"
-        class="tw:m-0 tw:p-4 tw:text-muted"
-      >
-        {{ t('workflow.noTasksToVisualize') }}
-      </p>
       <!-- Important to have item-height as it greatly improves performance -->
       <UiVirtualList
-        v-else
+        ref="list"
         height="100%"
+        nav
         :aria-label="t('workflow.forecasts')"
-        :item-key="(task) => (isTaskRun(task) ? task.taskRunId : task.label)"
-        :items="groupedTasks"
+        :item-key="(row) => row.key"
+        :items="rows"
         :item-height="48"
       >
-        <template #default="{ item: task }">
+        <template #default="{ item: row, tabStop }">
+          <h3
+            v-if="row.kind === 'heading'"
+            class="tw:m-0 tw:px-3 tw:pt-2 tw:pb-1 tw:text-sm tw:font-semibold tw:text-muted"
+          >
+            {{ row.label }}
+          </h3>
           <UiButton
-            v-if="!isTaskRun(task)"
+            v-else-if="row.kind === 'older'"
             class="tw:mx-2 tw:px-1 tw:self-start"
             variant="text"
-            :aria-expanded="task.expanded"
+            data-list-action
+            :aria-expanded="isOlderExpanded"
             :append-icon="
-              task.expanded ? 'mdi-chevron-down' : 'mdi-chevron-right'
+              isOlderExpanded ? 'mdi-chevron-down' : 'mdi-chevron-right'
             "
-            @click="toggleTaskSection(task.label)"
+            @click="isOlderExpanded = !isOlderExpanded"
           >
-            {{
-              t(
-                task.label === 'Current'
-                  ? 'workflow.currentDefaultView'
-                  : 'workflow.nonCurrent',
-              )
-            }}
+            {{ t('workflow.nonCurrent') }}
           </UiButton>
+          <div
+            v-else-if="row.kind === 'note'"
+            class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:px-3 tw:py-2 tw:text-sm tw:text-muted"
+          >
+            <span>{{ row.text }}</span>
+            <UiButton
+              v-if="row.period"
+              size="sm"
+              variant="outlined"
+              data-list-action
+              @click="showPeriod(row.period)"
+            >
+              {{ periodTitle(row.period) }}
+            </UiButton>
+          </div>
           <div v-else class="tw:my-1 tw:mx-2">
             <ForecastSummary
-              :task="task"
-              :canVisualize="true"
+              :task="row.run"
               :startTime="outputRange.outputStartTime"
               :endTime="outputRange.outputEndTime"
-              :is-current-users-task="user.isCurrentUser(task.userId)"
-              :key="task.taskRunId"
-              v-model:expanded="expandedItems[task.taskRunId]"
+              :is-current-users-task="user.isCurrentUser(row.run.userId)"
+              :outside-period="row.outsidePeriod"
+              :on-map="getOnMap(row)"
+              :tabbable="tabStop"
+              :key="row.run.taskRunId"
+              v-model:expanded="expandedItems[row.run.taskRunId]"
+              @toggled="keepFocus(row.run.taskRunId)"
+              @choose-map="mapRunsStore.select(row.run.taskRunId)"
             />
           </div>
         </template>
@@ -67,17 +103,31 @@
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 import PanelRefreshFooter from '@/components/sidepanel/PanelRefreshFooter.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
-import { computed, ref, watch } from 'vue'
+import UiTextField from '@/components/ui/field/UiTextField.vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { RelativePeriod } from '@/lib/period'
-import { useTaskSections } from '@/services/useTasksRuns/useTaskSections'
-import { getTasksOutputTimeRange, sortTasks, isTaskRun } from '@/lib/taskruns'
+import {
+  formatPeriodTitle,
+  relativePeriodOptions,
+  type RelativePeriodOption,
+} from '@/lib/period/options'
+import {
+  getTasksOutputTimeRange,
+  sortTasks,
+  type TaskRun,
+} from '@/lib/taskruns'
+import { getPanelRuns, searchRuns, SEARCH_FROM } from '@/lib/runs/panelRuns'
+import { toHumanReadableDateTime } from '@/lib/date'
 
 import { useCurrentUser } from '@/services/useCurrentUser'
+import { useRunName } from '@/services/useRunName'
 import { useTasksRuns } from '@/services/useTasksRuns'
 
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
+import { useMapRunsStore } from '@/stores/mapRuns'
+import { useTaskRunColorsStore } from '@/stores/taskRunColors'
 
 import ForecastSummary from './ForecastSummary.vue'
 import PeriodFilterControl from '@/components/tasks/PeriodFilterControl.vue'
@@ -90,13 +140,17 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {})
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const availableWorkflowsStore = useAvailableWorkflowsStore()
 const taskRunsStore = useTaskRunsStore()
+const taskRunColorsStore = useTaskRunColorsStore()
+const mapRunsStore = useMapRunsStore()
 const user = useCurrentUser()
+const { getRunName } = useRunName()
 
 const expandedItems = ref<Record<string, boolean>>({})
+const isOlderExpanded = ref(true)
 
 // Look 1 day back by default.
 const period = ref<RelativePeriod | null>({
@@ -110,6 +164,7 @@ const {
   hasFailed,
   isLoading,
   lastUpdatedTimestamp,
+  listPeriod,
   fetch: refreshTaskRuns,
 } = useTasksRuns(period, availableWorkflowsStore.workflowIds, {
   topologyNodeId: () => props.topologyNode?.id,
@@ -129,23 +184,175 @@ function refresh(): void {
 // Of the picked runs among them
 watch(allTaskRuns, (runs) => taskRunsStore.renewTaskRuns(runs))
 
-// A picked run stays in the list, also outside its period: else it cannot be
-// taken away again
-const unlistedPicks = computed(() => {
-  const listed = new Set(filteredTaskRuns.value.map((run) => run.taskRunId))
-  return taskRunsStore.selectedTaskRuns.filter(
-    (run) => !listed.has(run.taskRunId),
-  )
-})
-const sortedTasks = computed(() =>
-  [...filteredTaskRuns.value, ...unlistedPicks.value].toSorted(sortTasks),
+const runs = computed(() =>
+  getPanelRuns(filteredTaskRuns.value, taskRunsStore.selectedTaskRuns),
 )
-// The time axis of the bars has the picked runs too
+const listedIds = computed(
+  () => new Set(filteredTaskRuns.value.map((run) => run.taskRunId)),
+)
+// The time axis of the bars has the picked runs too, also those outside the
+// period of the list
 const outputRange = computed(() =>
-  getTasksOutputTimeRange([...allTaskRuns.value, ...unlistedPicks.value]),
+  getTasksOutputTimeRange([...allTaskRuns.value, ...runs.value.picked]),
 )
 
-const { groupedTasks, toggleTaskSection } = useTaskSections(sortedTasks)
+const query = ref('')
+watch(
+  () => props.topologyNode?.id,
+  () => (query.value = ''),
+)
+// Also while a search is on, so that it can be taken away
+const hasSearch = computed(
+  () => query.value !== '' || runs.value.older.length >= SEARCH_FROM,
+)
+const foundRuns = computed(() =>
+  searchRuns(runs.value.older, query.value, (run) => [
+    getRunName(run),
+    run.whatIfScenario?.name,
+    availableWorkflowsStore.byId(run.workflowId)?.description,
+    // With the year; the name has the short one
+    toHumanReadableDateTime(run.timeZeroTimestamp),
+  ]),
+)
+
+type Row =
+  | { kind: 'heading'; key: string; label: string }
+  | { kind: 'older'; key: string }
+  | { kind: 'note'; key: string; text: string; period?: RelativePeriodOption }
+  | {
+      kind: 'run'
+      key: string
+      run: TaskRun
+      group: 'current' | 'picked' | 'older'
+      outsidePeriod?: boolean
+    }
+
+/** Apart from the keys of the other rows */
+const runKey = (taskRunId: string) => `run:${taskRunId}`
+
+/** When the list holds no older run at all: what there is to do about it */
+function getNoOlderRow(): Row | undefined {
+  // Not before FEWS has answered
+  if (lastUpdatedTimestamp.value === null) return
+  if (filteredTaskRuns.value.some((run) => !run.isCurrent)) return
+  const seconds = listPeriod.value ? -listPeriod.value.startOffsetSeconds : null
+  const key = 'no-older'
+  if (seconds === null) {
+    const isEmpty = filteredTaskRuns.value.length === 0
+    const text = isEmpty
+      ? t('workflow.noTasksToVisualize')
+      : t('workflow.noOlderRun.all')
+    return { kind: 'note', key, text }
+  }
+  const index = relativePeriodOptions.findIndex(
+    (option) => option.numSecondsBack === seconds,
+  )
+  return {
+    kind: 'note',
+    key,
+    text: t(`workflow.noOlderRun.${relativePeriodOptions[index]?.id}`),
+    period: relativePeriodOptions[index + 1],
+  }
+}
+
+const rows = computed<Row[]>(() => {
+  const { current, picked, older } = runs.value
+  const list: Row[] = []
+  function addRuns(group: 'current' | 'picked' | 'older', items: TaskRun[]) {
+    for (const run of items) {
+      const id = run.taskRunId
+      const outsidePeriod = group === 'picked' && !listedIds.value.has(id)
+      list.push({ kind: 'run', key: runKey(id), run, group, outsidePeriod })
+    }
+  }
+  if (current.length > 0) {
+    const label = t('workflow.alwaysShown')
+    list.push({ kind: 'heading', key: 'heading-current', label })
+    addRuns('current', current)
+  }
+  if (picked.length > 0) {
+    const label = t('workflow.picked')
+    list.push({ kind: 'heading', key: 'heading-picked', label })
+    addRuns('picked', picked)
+  }
+  if (older.length > 0) {
+    list.push({ kind: 'older', key: 'older' })
+    if (isOlderExpanded.value) {
+      addRuns('older', foundRuns.value)
+      if (foundRuns.value.length === 0) {
+        const text = t('workflow.noMatchingRun', { query: query.value })
+        list.push({ kind: 'note', key: 'no-match', text })
+      }
+    }
+  }
+  const noOlder = getNoOlderRow()
+  if (noOlder) list.push(noOlder)
+  return list
+})
+
+function periodTitle(option: RelativePeriodOption): string {
+  return formatPeriodTitle(option.duration, t, locale.value)
+}
+
+function showPeriod({ numSecondsBack }: RelativePeriodOption): void {
+  period.value =
+    numSecondsBack === null
+      ? null
+      : { startOffsetSeconds: -numSecondsBack, endOffsetSeconds: 0 }
+}
+
+/**
+ * Only picks can be on a map, and the current run to go back to it. There is a
+ * choice when the page has a map and runs are picked.
+ */
+function getOnMap(row: Extract<Row, { kind: 'run' }>): boolean | undefined {
+  const { current, picked } = runs.value
+  if (!mapRunsStore.hasMap || picked.length === 0 || row.group === 'older') {
+    return
+  }
+  const { shownIds } = mapRunsStore
+  if (shownIds.has(row.run.taskRunId)) return true
+  // Without a run the map shows the current one, when it is clear which
+  const isOnlyCurrent =
+    row.run.isCurrent &&
+    [...current, ...picked].filter((run) => run.isCurrent).length === 1
+  return isOnlyCurrent && shownIds.has(undefined)
+}
+
+async function clearPicks(): Promise<void> {
+  const isKeyboard = document.activeElement?.matches(':focus-visible')
+  for (const run of taskRunsStore.selectedTaskRuns) {
+    taskRunColorsStore.releaseColor(run.taskRunId)
+  }
+  taskRunsStore.clearSelectedTaskRuns()
+  // The button goes, so the focus of the keyboard goes into the list
+  if (!isKeyboard) return
+  await nextTick()
+  await list.value?.focusRow(0)
+}
+
+const list = useTemplateRef('list')
+
+/**
+ * A run moves when it is picked or taken away, and the focus of the keyboard
+ * would be lost: it follows the run, or else stays where it was.
+ */
+async function keepFocus(taskRunId: string): Promise<void> {
+  const active = document.activeElement
+  const card = active?.closest('[data-task-run-id]')
+  const isKeyboard =
+    card?.getAttribute('data-task-run-id') === taskRunId &&
+    active?.matches(':focus-visible')
+  if (!isKeyboard) return
+  const place = () =>
+    rows.value.findIndex((row) => row.key === runKey(taskRunId))
+  const former = place()
+  await nextTick()
+  const index = place()
+  const fallback = Math.min(former, rows.value.length - 1)
+  await list.value?.focusRow(index === -1 ? fallback : index)
+}
+
 // Only what FEWS answers now says which runs are current
 const currentTasks = computed(() =>
   filteredTaskRuns.value.filter((run) => run.isCurrent).toSorted(sortTasks),

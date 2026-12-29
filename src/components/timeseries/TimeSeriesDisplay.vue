@@ -162,7 +162,12 @@ const filter = computed(() => {
   }
 })
 
-const { displays, displayConfig, scalar1DDisplayConfig } = useDisplayConfig(
+const {
+  displays,
+  displayConfig,
+  scalar1DDisplayConfig,
+  hasFailed: hasDisplayFailed,
+} = useDisplayConfig(
   baseUrl,
   filter,
   selectedPlotId,
@@ -215,6 +220,7 @@ const { displayConfig: brushChartConfig } = useDisplayConfig(
   selectedPlotId,
   () => taskRunsStore.selectedTaskRunIds,
   'overview',
+  hasDisplayFailed,
 )
 
 watch([() => props.plotId, nodeId], ([plotId]) => {

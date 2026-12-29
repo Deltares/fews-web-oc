@@ -29,25 +29,23 @@
             selectedState
           }}</span>
         </template>
-        <UiList>
-          <UiListSubheader>{{ t('wms.currentTaskRuns') }}</UiListSubheader>
-          <UiListItem
-            v-for="item in currentTaskRuns"
-            :key="item.taskRunId"
-            :active="item.taskRunId === taskRunId"
-            @click="selectTaskRun(item.taskRunId)"
-          >
-            <TaskRunControlItem :item="item" :nonCurrent="isNonCurrent(item)" />
-          </UiListItem>
-          <UiListSubheader>{{ t('wms.nonCurrentTaskRuns') }}</UiListSubheader>
-          <UiListItem
-            v-for="item in taskRuns"
-            :key="item.taskRunId"
-            :active="item.taskRunId === taskRunId"
-            @click="selectTaskRun(item.taskRunId)"
-          >
-            <TaskRunControlItem :item="item" :nonCurrent="isNonCurrent(item)" />
-          </UiListItem>
+        <UiList nav>
+          <template v-for="group in groups" :key="group.title">
+            <UiListSubheader v-if="group.items.length">
+              {{ group.title }}
+            </UiListSubheader>
+            <UiListItem
+              v-for="item in group.items"
+              :key="item.taskRunId"
+              :active="item.taskRunId === taskRunId"
+              @click="selectTaskRun(item.taskRunId)"
+            >
+              <TaskRunControlItem
+                :item="item"
+                :nonCurrent="isNonCurrent(item)"
+              />
+            </UiListItem>
+          </template>
         </UiList>
       </MapControlPanel>
     </template>
@@ -64,6 +62,7 @@ import { UiList, UiListItem, UiListSubheader } from '@/components/ui/list'
 import SelectIcon from '@/components/general/SelectIcon.vue'
 import TaskRunControlItem from '@/components/wms/TaskRunControlItem.vue'
 import { useTaskRunsStore } from '@/stores/taskRuns'
+import { getPanelRuns } from '@/lib/runs/panelRuns'
 import { computed, ref, useId } from 'vue'
 import type { TaskRun } from '@/lib/taskruns'
 import { useI18n } from 'vue-i18n'
@@ -95,8 +94,19 @@ function isNonCurrent(run: TaskRun | undefined): boolean {
 
 const taskRunsStore = useTaskRunsStore()
 
-const currentTaskRuns = computed(() => taskRunsStore.currentTaskRuns)
 const taskRuns = computed(() => taskRunsStore.sortedSelectedTaskRuns)
+
+/** The same runs, in the same order, as in the panel with the picked runs */
+const groups = computed(() => {
+  const { current, picked } = getPanelRuns(
+    taskRunsStore.sortedCurrentTaskRuns,
+    taskRuns.value,
+  )
+  return [
+    { title: t('wms.currentTaskRuns'), items: current },
+    { title: t('workflow.picked'), items: picked },
+  ]
+})
 
 const selectedTaskRun = computed(() =>
   taskRunsStore.getTaskRunById(taskRunId.value),
@@ -114,7 +124,7 @@ const selectedState = computed(
 function selectTaskRun(id: string): void {
   taskRunId.value = id
   showMenu.value = false
-  const isListedAsCurrent = currentTaskRuns.value.some(
+  const isListedAsCurrent = taskRunsStore.currentTaskRuns.some(
     (run) => run.taskRunId === id && !isNonCurrent(run),
   )
   if (isListedAsCurrent) emit('pickCurrent')

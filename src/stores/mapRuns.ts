@@ -1,0 +1,33 @@
+import { defineStore } from 'pinia'
+import { computed, shallowRef } from 'vue'
+
+/** A map that can show a task run */
+export interface MapOfRuns {
+  /** Undefined while it shows the current run */
+  getTaskRunId: () => string | undefined
+  select: (taskRunId: string) => void
+}
+
+/** The maps on the page, so the panel can say and choose what they show */
+export const useMapRunsStore = defineStore('mapRuns', () => {
+  const maps = shallowRef<readonly MapOfRuns[]>([])
+
+  function addMap(map: MapOfRuns) {
+    if (!maps.value.includes(map)) maps.value = [...maps.value, map]
+  }
+
+  function removeMap(map: MapOfRuns) {
+    maps.value = maps.value.filter((other) => other !== map)
+  }
+
+  const hasMap = computed(() => maps.value.length > 0)
+  const shownIds = computed(
+    () => new Set(maps.value.map((map) => map.getTaskRunId())),
+  )
+
+  function select(taskRunId: string) {
+    for (const map of maps.value) map.select(taskRunId)
+  }
+
+  return { hasMap, shownIds, addMap, removeMap, select }
+})
