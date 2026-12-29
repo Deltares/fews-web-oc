@@ -139,7 +139,10 @@ export function useDisplayRuns(
     return { key, runs: next }
   })
   const runs = computed(() => resolved.value.runs)
-  /** Not in `runs`: the display is older than the series it has now */
+  /**
+   * The runs of the display of which series can be of a newer run by now. One
+   * with other series that still have its T0 is also in `runs`.
+   */
   const replacedRunIds = computed(() =>
     getReplacedRunIds({ ...runsInput.value, taskRuns: taskRuns.value }),
   )
