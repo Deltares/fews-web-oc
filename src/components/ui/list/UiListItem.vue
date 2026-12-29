@@ -160,6 +160,8 @@ function isActive(link: LinkSlot | null): boolean {
 
 function ariaCurrent(link: LinkSlot | null) {
   if (props.to) return isActive(link) ? 'page' : undefined
+  // A button that says it is pressed does not also say that it is current
+  if (attrs['aria-pressed'] !== undefined) return undefined
   return props.active ? 'true' : undefined
 }
 

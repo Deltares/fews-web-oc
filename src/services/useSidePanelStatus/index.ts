@@ -7,14 +7,17 @@ import type { SidePanelType } from '@/lib/sidepanel'
 import { useConfigStore } from '@/stores/config'
 import { useFailedTasksStore } from '@/stores/failedTasks'
 import { useImportExportStatusStore } from '@/stores/importExportStatus'
+import { useTaskRunsStore } from '@/stores/taskRuns'
 import type { RequestFailure } from '@/services/useSharedPolling/requestFailure'
 import { useUnavailableText } from './unavailableText'
 
 const POLL_INTERVAL_MS = 60_000
 
 export interface SidePanelStatus {
-  /** Number of failures */
+  /** Number of failures, or of picked runs */
   count: number
+  /** `primary` for a count of what is not a failure */
+  color?: 'primary'
   /** All failures have been seen */
   quiet: boolean
   /** Set while the status cannot be requested */
@@ -56,6 +59,7 @@ export function useSidePanelStatus(panels: MaybeRefOrGetter<SidePanelType[]>) {
   const { t } = useI18n()
   const importExport = useImportExportStatusStore()
   const tasks = useFailedTasksStore()
+  const taskRuns = useTaskRunsStore()
   const sources = useConfiguredSources()
   const unavailableText = useUnavailableText()
 
@@ -135,10 +139,23 @@ export function useSidePanelStatus(panels: MaybeRefOrGetter<SidePanelType[]>) {
     }
   }
 
+  // The picks stay while the panel is closed, so its button says there are
+  function pickedRunsStatus(): SidePanelStatus {
+    const count = taskRuns.selectedTaskRuns.length
+    return {
+      count,
+      color: 'primary',
+      quiet: false,
+      unavailable: false,
+      description: count ? t('status.pickedRuns', count) : undefined,
+    }
+  }
+
   return function statusOf(type: SidePanelType): SidePanelStatus | undefined {
     if (type === 'importStatus' || type === 'exportStatus') {
       return importExportStatus()
     }
     if (type === 'taskOverview') return taskStatus()
+    if (type === 'nonCurrentData') return pickedRunsStatus()
   }
 }

@@ -6,13 +6,26 @@ import { computed, ref } from 'vue'
 export const useTaskRunsStore = defineStore('taskRuns', () => {
   const currentTaskRuns = ref<TaskRun[]>([])
   const selectedTaskRuns = ref<TaskRun[]>([])
+  /**
+   * Current runs that a map was asked to show. A newer run takes their place
+   * among the current ones, while the map keeps them.
+   */
+  const keptTaskRuns = ref<TaskRun[]>([])
 
   function getTaskRunById(taskRunId: string | undefined) {
     if (!taskRunId) return
     return (
       currentTaskRuns.value.find((tr) => tr.taskRunId === taskRunId) ??
-      selectedTaskRuns.value.find((tr) => tr.taskRunId === taskRunId)
+      selectedTaskRuns.value.find((tr) => tr.taskRunId === taskRunId) ??
+      keptTaskRuns.value.find((tr) => tr.taskRunId === taskRunId)
     )
+  }
+
+  function keepTaskRun(taskRun: TaskRun) {
+    const isKept = keptTaskRuns.value.some(
+      (tr) => tr.taskRunId === taskRun.taskRunId,
+    )
+    if (!isKept) keptTaskRuns.value.push({ ...taskRun })
   }
 
   function toggleTaskRun(taskRun: TaskRun) {
@@ -27,29 +40,56 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
   }
 
   /**
-   * A picked run is a copy. Takes over what a newer answer says of it, e.g.
-   * that it is no longer current. A copy that says the same is left alone.
+   * A copy that an answer does not hold, while it has another current run of
+   * the same workflow, is replaced by that one. What-if runs can be current
+   * next to each other.
    */
-  function renewTaskRuns(taskRuns: TaskRun[]) {
-    if (selectedTaskRuns.value.length === 0) return
+  function dropReplacedCurrent(copies: TaskRun[], taskRuns: TaskRun[]) {
+    const ids = new Set(taskRuns.map((run) => run.taskRunId))
+    const workflows = new Set(
+      taskRuns
+        .filter((run) => run.isCurrent && !run.isWhatIf)
+        .map((run) => run.workflowId),
+    )
+    for (const [index, copy] of copies.entries()) {
+      const isReplaced =
+        copy.isCurrent &&
+        !copy.isWhatIf &&
+        !ids.has(copy.taskRunId) &&
+        workflows.has(copy.workflowId)
+      if (isReplaced) copies[index] = { ...copy, isCurrent: false }
+    }
+  }
+
+  function renewCopies(copies: TaskRun[], taskRuns: TaskRun[]) {
+    if (copies.length === 0) return
+    dropReplacedCurrent(copies, taskRuns)
     for (const taskRun of taskRuns) {
-      const index = selectedTaskRuns.value.findIndex(
-        (tr) => tr.taskRunId === taskRun.taskRunId,
-      )
+      const index = copies.findIndex((tr) => tr.taskRunId === taskRun.taskRunId)
       if (index === -1) continue
-      const picked = selectedTaskRuns.value[index]
+      const copy = copies[index]
       const renewed = {
-        ...picked,
+        ...copy,
         ...taskRun,
         // Not every request looks the scenario up
-        whatIfScenario: taskRun.whatIfScenario ?? picked.whatIfScenario,
+        whatIfScenario: taskRun.whatIfScenario ?? copy.whatIfScenario,
       }
-      if (!isEqual(renewed, picked)) selectedTaskRuns.value[index] = renewed
+      if (!isEqual(renewed, copy)) copies[index] = renewed
     }
+  }
+
+  /**
+   * A picked or kept run is a copy. Takes over what a newer answer says of it,
+   * e.g. that it is no longer current. A copy that says the same is left alone.
+   */
+  function renewTaskRuns(taskRuns: TaskRun[]) {
+    renewCopies(selectedTaskRuns.value, taskRuns)
+    renewCopies(keptTaskRuns.value, taskRuns)
   }
 
   function setCurrentTaskRuns(taskRuns: TaskRun[]) {
     currentTaskRuns.value = taskRuns
+    dropReplacedCurrent(keptTaskRuns.value, taskRuns)
   }
 
   function taskRunIsSelected(taskRun: TaskRun) {
@@ -85,6 +125,7 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
     sortedCurrentTaskRuns,
     sortedSelectedTaskRuns,
     getTaskRunById,
+    keepTaskRun,
     renewTaskRuns,
     setCurrentTaskRuns,
     taskRunIsSelected,

@@ -18,7 +18,12 @@
 import UiSelect from '@/components/ui/select/UiSelect.vue'
 
 import type { RelativePeriod } from '@/lib/period'
-import { Duration, DurationLikeObject } from 'luxon'
+import {
+  formatPeriodTitle,
+  relativePeriodOptions,
+  type RelativePeriodOption,
+} from '@/lib/period/options'
+import { Duration } from 'luxon'
 import { computed, ref, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -32,42 +37,10 @@ const period = defineModel<RelativePeriod | null>({ required: true })
 
 const { locale, t } = useI18n()
 
-interface RelativePeriodOption {
-  id: string
-  title?: string
-  duration: DurationLikeObject | null
-  numSecondsBack: number | null
-}
-
-const rawOptions = [
-  { id: '-2h', duration: { hours: 2 } },
-  { id: '-8h', duration: { hours: 8 } },
-  { id: '-1d', duration: { days: 1 } },
-  { id: '-1w', duration: { weeks: 1 } },
-  { id: '-1m', duration: { months: 1 } },
-  { id: '-1y', duration: { years: 1 } },
-  { id: 'all', duration: null },
-] as const
-
-const options = rawOptions.map((option) => ({
+const options = relativePeriodOptions.map((option) => ({
   ...option,
-  numSecondsBack: getSecondsBack(option.duration),
-  title: formatDurationTitle(option.duration),
+  title: formatPeriodTitle(option.duration, t, locale.value),
 }))
-
-function getSecondsBack(duration: DurationLikeObject | null): number | null {
-  if (duration === null) return null
-  return Duration.fromObject(duration).as('seconds')
-}
-
-function formatDurationTitle(duration: DurationLikeObject | null): string {
-  if (duration === null) return t('periodFilter.all')
-  // Without 1's
-  const human = Duration.fromObject(duration, { locale: locale.value })
-    .toHuman()
-    .replace(/\b1 /g, '')
-  return t('periodFilter.last', { duration: human })
-}
 
 const weekInSeconds = Duration.fromObject({ weeks: 1 }).as('seconds')
 const activeOptions = computed(() => {

@@ -1,8 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, expect, it } from 'vite-plus/test'
-import { nextTick, ref } from 'vue'
+import { beforeEach, expect, it, vi } from 'vite-plus/test'
+import { effectScope, nextTick, ref } from 'vue'
 import type { TaskRun } from '@/lib/taskruns'
 import { useTaskRunSelection } from '@/services/useTaskRunSelection'
+import { useMapRunsStore } from '@/stores/mapRuns'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 
 const run = (taskRunId: string, timeZeroTimestamp: number) =>
@@ -85,4 +86,95 @@ it('follows a pick that is replaced in one step, unless it is off', async () => 
   store.selectedTaskRuns = [run('d', 1)]
   await nextTick()
   expect(taskRunId.value).toBeUndefined()
+})
+
+const current = (taskRunId: string, workflowId: string) =>
+  ({ ...run(taskRunId, 9), workflowId, isCurrent: true }) as TaskRun
+
+it('goes back to a chosen current run, not to a pick', async () => {
+  const taskRunId = ref<string>()
+  const { toggleTaskRun } = useTaskRunSelection(taskRunId)
+  const store = useTaskRunsStore()
+  store.setCurrentTaskRuns([current('now', 'wf')])
+  store.selectedTaskRuns = [run('a', 1)]
+  await nextTick()
+
+  taskRunId.value = 'now'
+  toggleTaskRun()
+  toggleTaskRun()
+  expect(taskRunId.value).toBe('now')
+
+  // Replaced while it was off
+  toggleTaskRun()
+  store.setCurrentTaskRuns([current('newer', 'wf')])
+  toggleTaskRun()
+  expect(taskRunId.value).toBe('newer')
+})
+
+it('lets the panel choose the run, for as long as the map is there', () => {
+  const taskRunId = ref<string>()
+  const onPickCurrent = vi.fn()
+  const scope = effectScope()
+  scope.run(() => useTaskRunSelection(taskRunId, onPickCurrent))
+  const maps = useMapRunsStore()
+  const store = useTaskRunsStore()
+  store.setCurrentTaskRuns([current('now', 'wf')])
+  store.selectedTaskRuns = [run('a', 1)]
+  expect(maps.hasMap).toBe(true)
+
+  maps.select('a')
+  expect(taskRunId.value).toBe('a')
+  expect([...maps.shownIds]).toEqual(['a'])
+  expect(onPickCurrent).not.toHaveBeenCalled()
+
+  maps.select('now')
+  expect(onPickCurrent).toHaveBeenCalledOnce()
+
+  scope.stop()
+  expect(maps.hasMap).toBe(false)
+})
+
+it('keeps the current run that was chosen when a newer one is current', async () => {
+  const taskRunId = ref<string>()
+  const { toggleTaskRun } = useTaskRunSelection(taskRunId)
+  const store = useTaskRunsStore()
+  store.setCurrentTaskRuns([current('now', 'wf')])
+  store.selectedTaskRuns = [run('a', 1)]
+  await nextTick()
+  // As the select in the toolbar does
+  taskRunId.value = 'now'
+
+  store.setCurrentTaskRuns([current('newer', 'wf')])
+  await nextTick()
+  expect(taskRunId.value).toBe('now')
+  // The map can still name it, as a run that is not current
+  expect(store.getTaskRunById('now')).toMatchObject({ isCurrent: false })
+
+  toggleTaskRun()
+  toggleTaskRun()
+  expect(taskRunId.value).toBe('newer')
+})
+
+it('takes over what a later answer says of a chosen current run', () => {
+  const taskRunId = ref<string>()
+  useTaskRunSelection(taskRunId)
+  const store = useTaskRunsStore()
+  store.setCurrentTaskRuns([current('now', 'wf')])
+  taskRunId.value = 'now'
+  store.setCurrentTaskRuns([])
+
+  store.renewTaskRuns([{ ...current('now', 'wf'), isCurrent: false }])
+  expect(store.getTaskRunById('now')).toMatchObject({ isCurrent: false })
+})
+
+it('goes back to a current run that it only learned of later', () => {
+  const taskRunId = ref<string | undefined>('now')
+  const store = useTaskRunsStore()
+  store.selectedTaskRuns = [run('a', 1)]
+  const { toggleTaskRun } = useTaskRunSelection(taskRunId)
+  store.setCurrentTaskRuns([current('now', 'wf')])
+
+  toggleTaskRun()
+  toggleTaskRun()
+  expect(taskRunId.value).toBe('now')
 })

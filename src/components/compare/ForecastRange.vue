@@ -1,5 +1,7 @@
 <template>
-  <div class="forecast-range">
+  <!-- The dates of the bar for who can't see it, and on hover -->
+  <div class="forecast-range" :title="dates">
+    <span class="tw:sr-only">{{ dates }}</span>
     <div class="forecast-range__track tw:bg-(--ui-border)"></div>
     <div
       v-if="startForecastTime"
@@ -16,19 +18,40 @@
 </template>
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { toShortHumanReadableDate } from '@/lib/date'
 import { systemTimeAuthority } from '@/services/system-time'
 
 interface Props {
   startTime: Date
   endTime: Date
   timeZero: Date
-  startForecastTime: Date
-  endForecastTime: Date
+  /** Undefined when the run does not say */
+  startForecastTime?: Date
+  endForecastTime?: Date
   details?: string
 }
 
 const { startTime, endTime, startForecastTime, endForecastTime, timeZero } =
   defineProps<Props>()
+
+const { t } = useI18n()
+
+const dates = computed(() =>
+  [
+    startForecastTime &&
+      t('workflow.outputStart', {
+        time: toShortHumanReadableDate(startForecastTime),
+      }),
+    `T0 ${toShortHumanReadableDate(timeZero)}`,
+    endForecastTime &&
+      t('workflow.outputEnd', {
+        time: toShortHumanReadableDate(endForecastTime),
+      }),
+  ]
+    .filter(Boolean)
+    .join(', '),
+)
 
 const forecastStyle = computed(() => ({
   color: 'white',

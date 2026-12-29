@@ -292,13 +292,50 @@ describe('the message of a failed request', () => {
     expect(messages()).toEqual([])
   })
 
-  test('says that the profile has the earlier choice of runs', async () => {
-    scope.run(create('profile'))
-    await asked[0].answer()
+  test('asks nothing again for a grid when the picks change', async () => {
+    const grid = { x: 1, y: 2 }
+    const getGrid = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getTimeSeriesGridActions')
+      .mockRejectedValue(new Error('offline'))
+    scope.run(() =>
+      useDisplayConfigFilter(
+        'https://example.test/rest',
+        () => grid as never,
+        picks,
+        'profile',
+      ),
+    )
+    await flush()
     await change({ picks: ['a'] })
-    await asked[1].fail()
+    await flush()
+    expect(getGrid).toHaveBeenCalledOnce()
     expect(messages()).toEqual([
-      expect.stringMatching(/vertical profile.*earlier choice/),
+      expect.stringMatching(/^The vertical profile could not be loaded/),
     ])
+  })
+
+  test.each([
+    ['display', [0, 1]],
+    ['overview', [1, 0]],
+  ])('is one when both fail, the %s first', async (_, order) => {
+    scope.run(() => {
+      const { hasFailed } = create()()
+      useDisplayConfigFilter(
+        'https://example.test/rest',
+        () => ({ filterId: subject.value }),
+        picks,
+        'overview',
+        hasFailed,
+      )
+    })
+    for (const index of order) await asked[index].fail()
+    await nextTick()
+    expect(messages()).toEqual(['Could not load the data of this display.'])
+
+    // The overview has its own message once the display is there
+    await change({ subject: 'second' })
+    await asked[2].answer()
+    await asked[3].fail()
+    expect(messages()).toEqual([expect.stringMatching(/full period/)])
   })
 })

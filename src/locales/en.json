@@ -243,7 +243,8 @@
       "import": "Import status not available since {time}",
       "export": "Export status not available since {time}",
       "task": "Task status not available since {time}"
-    }
+    },
+    "pickedRuns": "{count} picked run | {count} picked runs"
   },
   "thresholds": {
     "activeThresholdCrossings": "Active threshold crossings",
@@ -705,7 +706,6 @@
     "showTaskRuns": "Show task runs",
     "selectTaskRun": "Select task run",
     "currentTaskRuns": "Current",
-    "nonCurrentTaskRuns": "Non current",
     "sumOver": "sum over {period}",
     "averageOver": "average over {period}",
     "sumFrom": "sum from {time}",
@@ -763,7 +763,6 @@
     "notFollowing": "Not showing notification upon task completion or failure",
     "workflows": "Workflows",
     "current": "Current",
-    "currentDefaultView": "Current (default view)",
     "nonCurrent": "Non-current",
     "forecasts": "Forecasts",
     "noTasksToVisualize": "No tasks with data to visualize for this display.",
@@ -775,7 +774,30 @@
     "taskRunId": "Task run ID",
     "outputTimeSpan": "Output time span",
     "taskDuration": "Task duration",
-    "expectedCompletionTime": "Expected completion time"
+    "expectedCompletionTime": "Expected completion time",
+    "alwaysShown": "Always shown",
+    "picked": "Picked",
+    "pickedCount": "{count} picked",
+    "clearPicked": "Clear",
+    "clearPickedRuns": "Clear picked runs",
+    "outsidePeriod": "outside this period",
+    "showOnMapRun": "Show on map: {run}",
+    "visualizeRunInCharts": "Visualize in charts: {run}",
+    "runDetails": "Details: {run}",
+    "searchRuns": "Search non-current runs",
+    "noMatchingRun": "No run matches “{query}”",
+    "noOlderRun": {
+      "-2h": "No older run in the last 2 hours",
+      "-8h": "No older run in the last 8 hours",
+      "-1d": "No older run in the last day",
+      "-1w": "No older run in the last week",
+      "-1m": "No older run in the last month",
+      "-1y": "No older run in the last year",
+      "all": "No older run"
+    },
+    "outputStart": "Hindcast from {time}",
+    "outputEnd": "forecast to {time}",
+    "dispatched": "dispatched {time}"
   },
   "whatIfRuns": {
     "label": "Sent scenarios",
@@ -897,7 +919,6 @@
     "notLoaded": "Could not load the data of this display.",
     "picksNotLoaded": "The picked runs could not be loaded. The charts show the earlier choice.",
     "profileNotLoaded": "The vertical profile could not be loaded.",
-    "profilePicksNotLoaded": "The picked runs could not be loaded in the vertical profile. It shows the earlier choice.",
     "resize": "Resize time series",
     "restore": "Restore time series",
     "searchPlots": "Search plots",

@@ -67,6 +67,9 @@ export function useTasksRuns(
   const hasFailed = ref(false)
   /** The node of the runs in the list */
   let listNodeId: string | undefined
+  /** The period of the runs in the list, and that of the request */
+  const listPeriod = shallowRef(toValue(dispatchPeriod))
+  let filterPeriod = listPeriod.value
   /** The node of the last answer, which can still be converted */
   let answerNodeId: string | undefined
   const lastUpdatedTimestamp = ref<number | null>(null)
@@ -90,6 +93,7 @@ export function useTasksRuns(
   // with the system time.
   const taskRunsFilter = shallowRef<TaskRunsFilter>()
   function updateTaskRunsFilter(): void {
+    filterPeriod = toValue(dispatchPeriod)
     taskRunsFilter.value = createTaskRunsFilter(
       toValue(dispatchPeriod),
       toValue(options.topologyNodeId),
@@ -126,6 +130,7 @@ export function useTasksRuns(
     const currentConversionId = ++conversionId
     lastConvertedRuns = fetchedTaskRuns
     const nodeId = taskRunsFilter.value?.topologyNodeId
+    const period = filterPeriod
     answerNodeId = nodeId
     const _includeWhatIfScenario =
       toValue(options.includeWhatIfScenario) ?? true
@@ -158,6 +163,7 @@ export function useTasksRuns(
 
         allTaskRuns.value = converted
         listNodeId = nodeId
+        listPeriod.value = period
         hasFailed.value = false
 
         if (allTaskRuns.value.length > 0) {
@@ -273,6 +279,8 @@ export function useTasksRuns(
     allTaskRuns,
     filteredTaskRuns,
     lastUpdatedTimestamp,
+    /** Undefined or null for all */
+    listPeriod,
     outputStartTime,
     outputEndTime,
     isLoading,

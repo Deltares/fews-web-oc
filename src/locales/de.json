@@ -243,7 +243,8 @@
       "import": "Importstatus nicht verfügbar seit {time}",
       "export": "Exportstatus nicht verfügbar seit {time}",
       "task": "Aufgabenstatus nicht verfügbar seit {time}"
-    }
+    },
+    "pickedRuns": "{count} ausgewählter Lauf | {count} ausgewählte Läufe"
   },
   "thresholds": {
     "activeThresholdCrossings": "Aktive Schwellenwertüberschreitungen",
@@ -704,7 +705,6 @@
     "showTaskRuns": "Taskläufe anzeigen",
     "selectTaskRun": "Tasklauf auswählen",
     "currentTaskRuns": "Aktuell",
-    "nonCurrentTaskRuns": "Nicht aktuell",
     "sumOver": "Summe über {period}",
     "averageOver": "Mittel über {period}",
     "sumFrom": "Summe ab {time}",
@@ -762,7 +762,6 @@
     "notFollowing": "Benachrichtigung bei Aufgabenabschluss oder -fehler wird nicht angezeigt",
     "workflows": "Workflows",
     "current": "Aktuell",
-    "currentDefaultView": "Aktuell (Standardansicht)",
     "nonCurrent": "Nicht aktuell",
     "forecasts": "Vorhersagen",
     "noTasksToVisualize": "Keine Tasks mit darstellbaren Daten für diese Anzeige.",
@@ -774,7 +773,30 @@
     "taskRunId": "Tasklauf-ID",
     "outputTimeSpan": "Ausgabezeitraum",
     "taskDuration": "Taskdauer",
-    "expectedCompletionTime": "Erwartete Fertigstellung"
+    "expectedCompletionTime": "Erwartete Fertigstellung",
+    "alwaysShown": "Immer angezeigt",
+    "picked": "Ausgewählt",
+    "pickedCount": "{count} ausgewählt",
+    "clearPicked": "Leeren",
+    "clearPickedRuns": "Ausgewählte Läufe entfernen",
+    "outsidePeriod": "außerhalb dieses Zeitraums",
+    "showOnMapRun": "Auf der Karte anzeigen: {run}",
+    "visualizeRunInCharts": "In Diagrammen anzeigen: {run}",
+    "runDetails": "Details: {run}",
+    "searchRuns": "Nicht aktuelle Läufe suchen",
+    "noMatchingRun": "Kein Lauf passt zu „{query}“",
+    "noOlderRun": {
+      "-2h": "Kein älterer Lauf in den letzten 2 Stunden",
+      "-8h": "Kein älterer Lauf in den letzten 8 Stunden",
+      "-1d": "Kein älterer Lauf am letzten Tag",
+      "-1w": "Kein älterer Lauf in der letzten Woche",
+      "-1m": "Kein älterer Lauf im letzten Monat",
+      "-1y": "Kein älterer Lauf im letzten Jahr",
+      "all": "Kein älterer Lauf"
+    },
+    "outputStart": "Hindcast ab {time}",
+    "outputEnd": "Vorhersage bis {time}",
+    "dispatched": "gestartet {time}"
   },
   "whatIfRuns": {
     "label": "Gesendete Szenarien",
@@ -896,7 +918,6 @@
     "notLoaded": "Die Daten dieser Anzeige konnten nicht geladen werden.",
     "picksNotLoaded": "Die ausgewählten Läufe konnten nicht geladen werden. Die Diagramme zeigen die vorherige Auswahl.",
     "profileNotLoaded": "Das Vertikalprofil konnte nicht geladen werden.",
-    "profilePicksNotLoaded": "Die ausgewählten Läufe konnten im Vertikalprofil nicht geladen werden. Es zeigt die vorherige Auswahl.",
     "resize": "Breite der Zeitreihen ändern",
     "restore": "Zeitreihen verkleinern",
     "searchPlots": "Diagramme suchen",

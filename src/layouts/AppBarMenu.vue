@@ -27,9 +27,11 @@
           :key="item.id"
           :aria-current="item.active ? 'true' : undefined"
           class="tw:aria-current:text-(--ui-active-text)"
+          :aria-description="item.status?.description"
           @select="item.select()"
         >
-          <UiIcon :name="item.icon" />{{ item.title }}
+          <UiIcon :name="item.icon" />{{ item.title
+          }}<SidePanelStatusMarks :status="item.status" inline />
         </UiMenuItem>
         <UiMenuSeparator />
       </template>
@@ -60,6 +62,7 @@
  * the settings and the account.
  */
 import { useI18n } from 'vue-i18n'
+import SidePanelStatusMarks from '@/components/sidepanel/SidePanelStatusMarks.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import {
   UiMenu,

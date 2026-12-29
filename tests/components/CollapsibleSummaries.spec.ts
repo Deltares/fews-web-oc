@@ -2,7 +2,7 @@ import { test, expect, type Locator } from '@playwright/test'
 
 async function expectDisclosure(
   component: Locator,
-  name: string,
+  name: string | RegExp,
   detail: string,
 ) {
   const trigger = component.getByRole('button', { name, exact: true })
@@ -66,7 +66,11 @@ test.describe('ForecastSummary', () => {
     mount,
   }) => {
     const component = await mount('compare/ForecastSummary/Collapsed')
-    await expectDisclosure(component, 'Forecast workflow', 'Task run ID')
+    await expectDisclosure(
+      component,
+      /^Details: Forecast workflow, T0 /,
+      'Task run ID',
+    )
   })
 
   test('selects the forecast, not expands it, when the card is clicked', async ({
@@ -81,7 +85,7 @@ test.describe('ForecastSummary', () => {
     await component.getByText('Forecast workflow').click()
     await expect(checkbox).toBeChecked()
     await expect(
-      component.getByRole('button', { name: 'Forecast workflow', exact: true }),
+      component.getByRole('button', { name: /^Details: Forecast workflow/ }),
     ).toHaveAttribute('aria-expanded', 'false')
   })
 })

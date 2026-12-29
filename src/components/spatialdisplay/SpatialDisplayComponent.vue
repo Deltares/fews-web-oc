@@ -697,7 +697,7 @@ const debouncedSetLayerOptions = debounce(setLayerOptions, 240, {
 })
 
 const taskRunId = defineModel<string>('taskRunId')
-const { toggleTaskRun } = useTaskRunSelection(taskRunId)
+const { toggleTaskRun } = useTaskRunSelection(taskRunId, onPickCurrentRun)
 
 const currentElevation = useSelectedElevation()
 const minElevation = ref<number>(-Infinity)

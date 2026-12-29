@@ -60,3 +60,19 @@ it('changes nothing when a refresh says the same', async () => {
   expect(picked).toHaveBeenCalledTimes(1)
   expect(ids).not.toHaveBeenCalled()
 })
+
+it('takes a pick that left the list as replaced by a newer current run', () => {
+  const store = useTaskRunsStore()
+  store.toggleTaskRun(run('former'))
+  store.toggleTaskRun(run('other-workflow', { workflowId: 'river' }))
+  store.toggleTaskRun(run('what-if', { isWhatIf: true }))
+  const isCurrent = () =>
+    store.selectedTaskRuns.map((picked) => picked.isCurrent)
+
+  // A current what-if stands next to the current run
+  store.renewTaskRuns([run('scenario', { isWhatIf: true })])
+  expect(isCurrent()).toEqual([true, true, true])
+
+  store.renewTaskRuns([run('latest')])
+  expect(isCurrent()).toEqual([false, true, true])
+})

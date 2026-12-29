@@ -62,7 +62,11 @@ const props = defineProps<Props>()
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 
 const filter = computed(() => props.filter)
-const { displayConfig, scalar1DDisplayConfig } = useDisplayConfigFilter(
+const {
+  displayConfig,
+  scalar1DDisplayConfig,
+  hasFailed: hasDisplayFailed,
+} = useDisplayConfigFilter(
   baseUrl,
   filter,
   () => taskRunsStore.selectedTaskRunIds,
@@ -85,6 +89,7 @@ const { displayConfig: brushChartConfig } = useDisplayConfigFilter(
   () => props.brushFilter ?? {},
   () => taskRunsStore.selectedTaskRunIds,
   'overview',
+  hasDisplayFailed,
 )
 
 const { tooltip } = useLocationTooltip({
