@@ -6,6 +6,7 @@
         size="1.5em"
         class="tw:ms-2"
         :color="logToColor(row)"
+        :label="levelToTitle(logToLevel(row), t)"
       />
     </template>
     <template #cell-entryTime="{ row }">
@@ -25,11 +26,14 @@
 <script setup lang="ts">
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useTable, type ColumnDef } from '@tanstack/vue-table'
 import { toHumanReadableDateTime } from '@/lib/date'
 import {
   type LogMessage,
+  levelToTitle,
   logToIcon,
+  logToLevel,
   logToColor,
   type LogActionEmit,
   type LogDisseminationStatus,
@@ -48,6 +52,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 const systemDisseminations = computed(() =>
   props.disseminations.filter((d) => d.systemLog),

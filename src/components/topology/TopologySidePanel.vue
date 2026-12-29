@@ -1,68 +1,115 @@
 <template>
-  <div v-if="!rail" class="tw:flex tw:items-center">
-    <component
-      v-for="sidePanel in persistentSidePanels"
-      :key="sidePanel.type"
-      :is="sidePanel.button"
-      :active="rootPanelType === sidePanel.type"
-      @click="togglePersistentPanel(sidePanel.type, $event)"
-    />
-    <!-- On small screens the other panels are in the menu of the app bar -->
-    <template v-if="!mobile">
-      <UiIconButton
-        v-if="menuSidePanel !== null"
-        :icon="menuSidePanel.railIcon ?? menuSidePanel.icon"
-        :label="getTitleForSidePanel(menuSidePanel.type)"
-        :active="rootPanelType === menuSidePanel.type"
-        :aria-description="statusOf(menuSidePanel.type)?.description"
-        @click="toggleSidePanel(menuSidePanel.type)"
-      >
-        <SidePanelStatusMarks :status="statusOf(menuSidePanel.type)" />
-      </UiIconButton>
-      <UiMenu v-if="menuSidePanels.length > 1">
-        <SidePanelMoreTrigger
-          :label="t('sidePanel.more')"
-          :status="hiddenStatus" />
-        <UiMenuContent align="end">
-          <UiMenuItem
-            v-for="sidePanel in menuSidePanels"
-            :key="sidePanel.type"
-            :aria-current="rootPanelType === sidePanel.type"
-            class="tw:aria-current:text-(--ui-brand)"
-            :aria-description="statusOf(sidePanel.type)?.description"
-            @select="openSidePanel(sidePanel.type)"
-            ><UiIcon :name="sidePanel.railIcon ?? sidePanel.icon" />{{
-              getTitleForSidePanel(sidePanel.type)
-            }}<SidePanelStatusMarks :status="statusOf(sidePanel.type)" inline
-          /></UiMenuItem> </UiMenuContent
-      ></UiMenu>
-    </template>
-  </div>
-
-  <Teleport v-if="rail" :to="rail">
+  <!-- On small screens the other panels are in the menu of the app bar, so
+       there is at most one button -->
+  <div v-if="!rail && mobile" class="tw:flex tw:items-center">
     <component
       v-for="panel in persistentSidePanels"
       :key="panel.type"
       :is="panel.button"
-      rail
-      aria-controls="main-side-panel"
-      :aria-expanded="rootPanelType === panel.type"
       :active="rootPanelType === panel.type"
       @click="togglePersistentPanel(panel.type, $event)"
     />
-    <UiIconButton
-      v-for="panel in menuSidePanels"
+  </div>
+  <UiToolbarItems
+    v-else-if="!rail"
+    :label="t('sidePanel.panels')"
+    class="tw:gap-0!"
+  >
+    <UiToolbarButtonBase
+      v-for="panel in persistentSidePanels"
       :key="panel.type"
-      :icon="panel.railIcon ?? panel.icon"
-      :label="getTitleForSidePanel(panel.type)"
-      aria-controls="main-side-panel"
-      :aria-expanded="rootPanelType === panel.type"
-      :active="rootPanelType === panel.type"
-      :aria-description="statusOf(panel.type)?.description"
-      @click="toggleSidePanel(panel.type)"
     >
-      <SidePanelStatusMarks :status="statusOf(panel.type)" />
-    </UiIconButton>
+      <template #render="{ props: itemProps }">
+        <component
+          :is="panel.button"
+          v-bind="itemProps"
+          :active="rootPanelType === panel.type"
+          @click="togglePersistentPanel(panel.type, $event)"
+        />
+      </template>
+    </UiToolbarButtonBase>
+    <UiToolbarButtonBase v-if="menuSidePanel !== null">
+      <template #render="{ props: itemProps }">
+        <UiIconButton
+          v-bind="itemProps"
+          :icon="menuSidePanel.railIcon ?? menuSidePanel.icon"
+          :label="getTitleForSidePanel(menuSidePanel.type)"
+          :active="rootPanelType === menuSidePanel.type"
+          :aria-description="statusOf(menuSidePanel.type)?.description"
+          @click="toggleSidePanel(menuSidePanel.type)"
+        >
+          <SidePanelStatusMarks :status="statusOf(menuSidePanel.type)" />
+        </UiIconButton>
+      </template>
+    </UiToolbarButtonBase>
+    <UiMenu v-if="menuSidePanels.length > 1">
+      <UiToolbarButtonBase>
+        <template #render="{ props: itemProps }">
+          <SidePanelMoreTrigger
+            v-bind="itemProps"
+            :label="t('sidePanel.more')"
+            :status="hiddenStatus"
+          />
+        </template>
+      </UiToolbarButtonBase>
+      <UiMenuContent align="end">
+        <UiMenuItem
+          v-for="sidePanel in menuSidePanels"
+          :key="sidePanel.type"
+          :aria-current="rootPanelType === sidePanel.type"
+          class="tw:aria-current:text-(--ui-brand)"
+          :aria-description="statusOf(sidePanel.type)?.description"
+          @select="openSidePanel(sidePanel.type)"
+          ><UiIcon :name="sidePanel.railIcon ?? sidePanel.icon" />{{
+            getTitleForSidePanel(sidePanel.type)
+          }}<SidePanelStatusMarks :status="statusOf(sidePanel.type)" inline
+        /></UiMenuItem>
+      </UiMenuContent>
+    </UiMenu>
+  </UiToolbarItems>
+
+  <Teleport v-if="rail" :to="rail">
+    <!-- Outside the app bar and the content, so a landmark of its own -->
+    <section :aria-label="t('sidePanel.panels')">
+      <UiToolbarItems
+        :label="t('sidePanel.panels')"
+        orientation="vertical"
+        class="side-panel-rail__items"
+      >
+        <UiToolbarButtonBase
+          v-for="panel in persistentSidePanels"
+          :key="panel.type"
+        >
+          <template #render="{ props: itemProps }">
+            <component
+              :is="panel.button"
+              v-bind="itemProps"
+              rail
+              aria-controls="main-side-panel"
+              :aria-expanded="rootPanelType === panel.type"
+              :active="rootPanelType === panel.type"
+              @click="togglePersistentPanel(panel.type, $event)"
+            />
+          </template>
+        </UiToolbarButtonBase>
+        <UiToolbarButtonBase v-for="panel in menuSidePanels" :key="panel.type">
+          <template #render="{ props: itemProps }">
+            <UiIconButton
+              v-bind="itemProps"
+              :icon="panel.railIcon ?? panel.icon"
+              :label="getTitleForSidePanel(panel.type)"
+              aria-controls="main-side-panel"
+              :aria-expanded="rootPanelType === panel.type"
+              :active="rootPanelType === panel.type"
+              :aria-description="statusOf(panel.type)?.description"
+              @click="toggleSidePanel(panel.type)"
+            >
+              <SidePanelStatusMarks :status="statusOf(panel.type)" />
+            </UiIconButton>
+          </template>
+        </UiToolbarButtonBase>
+      </UiToolbarItems>
+    </section>
   </Teleport>
 
   <SidePanelContent
@@ -145,6 +192,7 @@ import {
 } from '@/services/useSidePanelStack'
 
 import { UiMenu, UiMenuContent, UiMenuItem } from '@/components/ui/menu'
+import { UiToolbarButtonBase, UiToolbarItems } from '@/components/ui/toolbar'
 import SidePanelMoreTrigger from '@/components/sidepanel/SidePanelMoreTrigger.vue'
 import SidePanelStatusMarks from '@/components/sidepanel/SidePanelStatusMarks.vue'
 import { useSidePanelStatus } from '@/services/useSidePanelStatus'

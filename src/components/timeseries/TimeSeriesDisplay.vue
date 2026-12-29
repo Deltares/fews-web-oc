@@ -21,15 +21,17 @@
         :initial-focus="selectedDisplay"
       >
         <template #activator="{ props }">
-          <UiButton
-            v-bind="props"
-            variant="text"
-            append-icon="mdi-chevron-down"
-            class="tw:min-w-0 tw:[&>span]:min-w-0"
-            :title="displayConfig?.title"
-          >
-            <span class="tw:truncate">{{ displayConfig?.title }}</span>
-          </UiButton>
+          <WindowTitle class="tw:flex">
+            <UiButton
+              v-bind="props"
+              variant="text"
+              append-icon="mdi-chevron-down"
+              class="tw:min-w-0 tw:[&>span]:min-w-0"
+              :title="displayConfig?.title"
+            >
+              <span class="tw:truncate">{{ displayConfig?.title }}</span>
+            </UiButton>
+          </WindowTitle>
         </template>
         <div
           ref="displayList"
@@ -93,6 +95,7 @@ import { menuItemClasses } from '@/components/ui/menu/classes'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
 import UiPopover from '@/components/ui/popover/UiPopover.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
+import WindowTitle from '@/components/general/WindowTitle.vue'
 import TimeSeriesWindowComponent from './TimeSeriesWindowComponent.vue'
 import HighlightMatch from '@/components/general/HighlightMatch.vue'
 import DashboardPanelTitle from '@/components/dashboard/DashboardPanelTitle.vue'

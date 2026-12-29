@@ -61,10 +61,10 @@ describe('usePageMetadata', () => {
     ).toBe('https://example.test/resources/static/configured.svg')
   })
 
-  it('keeps the HTML defaults when metadata is not configured', () => {
+  it('has the default name and favicon when metadata is not configured', () => {
     scope.run(() => usePageMetadata({}))
 
-    expect(document.title).toBe('Delft-FEWS WebOC')
+    expect(document.title).toBe('Delft-FEWS Web OC')
     expect(
       document.querySelector("link[rel='icon']")?.getAttribute('href'),
     ).toBe('/images/favicon.ico')
@@ -94,5 +94,30 @@ describe('usePageMetadata', () => {
     expect(
       document.querySelector("link[rel='icon']")?.getAttribute('href'),
     ).toBe('https://example.test/resources/static/second.svg')
+  })
+
+  it('starts the title with the name of the page once it is known', async () => {
+    const pageName = ref<string>()
+    scope.run(() => usePageMetadata({ title: 'App' }, { pageName }))
+    expect(document.title).toBe('App')
+
+    pageName.value = 'Inland – Charts'
+    await nextTick()
+    expect(document.title).toBe('Inland – Charts – App')
+
+    pageName.value = undefined
+    await nextTick()
+    expect(document.title).toBe('App')
+  })
+
+  it('has only the name of the app for an embedded page', async () => {
+    const pageName = ref('Inland – Charts')
+    scope.run(() =>
+      usePageMetadata({ title: 'App' }, { pageName, isEmbedded: true }),
+    )
+    pageName.value = 'Coastal – Map'
+    await nextTick()
+
+    expect(document.title).toBe('App')
   })
 })

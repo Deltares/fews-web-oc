@@ -6,6 +6,7 @@
           :name="levelToIcon(log.level)"
           size="1.25em"
           :color="levelToColor(log.level)"
+          :label="levelToTitle(log.level, t)"
         />
       </template>
       <div class="tw:flex tw:flex-col log_item__content">
@@ -39,6 +40,7 @@ import type {
 import {
   levelToColor,
   levelToIcon,
+  levelToTitle,
   type LogActionEmit,
   type LogDisseminationStatus,
   type LogMessage,
@@ -46,6 +48,7 @@ import {
 import type { TaskRun } from '@/lib/taskruns'
 import { toHumanReadableDateTime } from '@/lib/date'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import LogActionsMenu from '@/components/logdisplay/LogActionsMenu.vue'
 
 interface Props {
@@ -58,6 +61,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 const emit = defineEmits<LogActionEmit>()
 

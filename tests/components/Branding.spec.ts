@@ -241,7 +241,7 @@ test.describe('login view', () => {
       'background-image',
       /getijdenland/,
     )
-    await expect(page).toHaveTitle('Delft-FEWS Web OC')
+    await expect(page).toHaveTitle('Sign in – Delft-FEWS Web OC')
   })
 
   test('fits on a phone', async ({ mount, page }) => {
@@ -291,7 +291,7 @@ test.describe('login view', () => {
       'background-color',
       brandLight,
     )
-    await expect(page).toHaveTitle('Acme Flood Forecasting')
+    await expect(page).toHaveTitle('Sign in – Acme Flood Forecasting')
   })
 })
 

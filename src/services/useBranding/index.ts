@@ -26,7 +26,7 @@ export { generateBrandPalette } from './palette'
 export { APP_BAR_TEXT_VARIABLE, generateAppBarPalette } from './appBar'
 
 /** The name of the WebOC without a branding config or `VITE_APP_NAME` */
-export const DEFAULT_APP_NAME = 'Delft-FEWS Web OC'
+const DEFAULT_APP_NAME = 'Delft-FEWS Web OC'
 
 const DEFAULT_LOGO = `${import.meta.env.BASE_URL}images/logo.png`
 

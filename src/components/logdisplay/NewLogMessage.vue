@@ -116,6 +116,7 @@ import {
   type ForecasterNoteGroup,
 } from '@deltares/fews-pi-requests'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
 type LogEditorMode = 'create' | 'edit'
@@ -154,11 +155,14 @@ const maxChars = computed(
 const text = ref(props.initialText)
 const newLogLevel = ref<ManualLogLevel>(props.initialLogLevel)
 
-const logLevelItems = manualLogLevels.map((level) => ({
-  value: level,
-  label: levelToTitle(level),
-  icon: levelToIcon(level),
-}))
+const { t } = useI18n()
+const logLevelItems = computed(() =>
+  manualLogLevels.map((level) => ({
+    value: level,
+    label: levelToTitle(level, t),
+    icon: levelToIcon(level),
+  })),
+)
 // The select allows no empty value: keep the current one instead
 const logLevel = computed({
   get: () => newLogLevel.value,

@@ -96,7 +96,25 @@
     "views": "Views",
     "changeView": "change view",
     "about": "About",
-    "switchTo": "Switch to"
+    "switchTo": "Switch to",
+    "skipToContent": "Skip to content",
+    "viewNames": {
+      "dashboard": "Dashboard",
+      "micro-frontend-display": "Micro Frontend",
+      "map": "Map",
+      "charts": "Charts",
+      "data-analysis-display": "Data Analysis",
+      "data-download-display": "Download",
+      "report": "Reports",
+      "schematic-status-display": "Schematic",
+      "system-monitor": "System Monitor",
+      "html-display": "Web Display",
+      "dynamic-report-display": "Dynamic Report",
+      "runtask-display": "Run Task",
+      "log-display": "Log",
+      "documents-display": "Documents Browser",
+      "embed-url": "Embedded Content"
+    }
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
@@ -746,6 +764,7 @@
   "sidePanel": {
     "resize": "Resize side panel",
     "more": "More side panels",
+    "panels": "Side panels",
     "lastUpdated": "Last updated: {time}",
     "refresh": "Refresh",
     "refreshFailed": "Refresh failed",
@@ -1025,6 +1044,13 @@
     "deleteMessage": "Delete message",
     "deleteConfirmation": "Delete this message?",
     "logCount": "{count} log | {count} logs",
+    "levelFilter": "Log levels",
+    "level": {
+      "INFO": "Information",
+      "WARN": "Warning",
+      "ERROR": "Error",
+      "CRITICAL": "Critical"
+    },
     "manual": {
       "anonymousUser": "Anonymous User"
     },

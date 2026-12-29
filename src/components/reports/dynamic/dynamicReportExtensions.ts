@@ -3,6 +3,7 @@ import CustomImage from '@/components/reports/tiptap/CustomImage'
 import { DynamicReportInput } from './dynamicReportInput'
 import { ReportReadonly } from './reportReadonly'
 import { ReportCaret } from './reportCaret'
+import { ReportHeadings } from './reportHeadings'
 import { Extension, Mark, Node } from '@tiptap/core'
 import {
   ReportTable,
@@ -112,4 +113,5 @@ export const dynamicReportExtensions = [
   ReportAttributes,
   ReportReadonly,
   ReportCaret,
+  ReportHeadings,
 ]
