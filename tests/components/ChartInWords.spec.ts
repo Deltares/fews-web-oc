@@ -111,7 +111,8 @@ test('it is of the period in view, right after a zoom', async ({
     .poll(() => readTexts(page))
     .toEqual([
       '[1] Forecast [m³/s], Example river model, T0 28 Dec, 12:00, current. ' +
-        'Forecast: 1.03 now, highest 1.03 on 28 Dec, 22:00, still rising at the end. ' +
+        // The last two values are the same in two decimals, so not "rising"
+        'Forecast: 1.03 now, highest 1.03 on 28 Dec, 21:00, at its highest at the end. ' +
         '[1] Hindcast [m³/s]. Only until T0: always 1.00. ' +
         'Period in view: 27 Dec, 06:00 to 28 Dec, 22:00.',
     ])

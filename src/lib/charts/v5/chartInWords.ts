@@ -146,7 +146,8 @@ function getLevelText(fact: LevelFact, { t, formatTime }: ChartWords): string {
     from: formatTime(from),
     until: formatTime(until),
   })
-  return fact.above ? `${text} ${t(`${KEY}.levels.also.${fact.above}`)}` : text
+  const also = fact.above && t(`${KEY}.levels.also.${fact.above}`)
+  return join([text, also], ' ')
 }
 
 function getSeriesText(series: SeriesSummary, words: ChartWords): string {
