@@ -40,7 +40,7 @@ test('each run has its T0 in the legend, a number at its line and a pattern', as
     /\[2\] Hindcast.*28 Dec, 00:00/,
     /\[2\] Forecast.*28 Dec, 00:00/,
   ])
-  await expect(getTexts(component, /^\[\d\]$/)).toHaveText(['[2]', '[1]'])
+  await expect(getTexts(component, /^\[\d\]$/)).toHaveText(['[1]', '[2]'])
   await expect(component.locator('[stroke-dasharray="9 4"]')).not.toHaveCount(0)
   // The same number and pattern as in the side panel and on the map
   await expect(component.getByTestId('run-mark')).toHaveText(['[1]', '[2]'])

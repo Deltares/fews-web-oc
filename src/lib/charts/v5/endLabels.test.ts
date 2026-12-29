@@ -6,7 +6,9 @@ import {
   getFreeTop,
   getLineEnds,
   placeEndLabels,
+  type Box,
   type LineEnd,
+  type LinePoint,
 } from './endLabels'
 
 function toSeries(...values: [hour: number, y: number | null][]) {
@@ -50,19 +52,25 @@ describe('getLineEnds', () => {
     }
     const config = chart(line('forecast', run), line('hindcast', run))
     expect(getLineEnds(config, resources, always, never)).toMatchObject([
-      { text: '[1]', time: 3, value: 7, color: 'red' },
+      {
+        text: '[1]',
+        points: [{ time: 2 }, { time: 3, value: 7 }],
+        color: 'red',
+      },
     ])
     // Without the forecast the number is at the end of the hindcast
     expect(
       getLineEnds(config, resources, always, (_, index) => index === 0),
-    ).toMatchObject([{ time: 2, value: 6 }])
+    ).toMatchObject([{ points: [{ time: 1 }, { time: 2, value: 6 }] }])
   })
 
   it('is the last value in view, not a missing one', () => {
     const resources = { a: toSeries([1, 5], [2, 6], [3, null], [4, 8]) }
     const config = chart(line('a', run))
     const getTime = (end: number) =>
-      getLineEnds(config, resources, [0, end], never).map(({ time }) => time)
+      getLineEnds(config, resources, [0, end], never).map(
+        ({ points }) => points.at(-1)!.time,
+      )
     expect(getTime(4)).toEqual([4])
     expect(getTime(3)).toEqual([2])
     expect(getTime(0)).toEqual([])
@@ -80,69 +88,103 @@ describe('getLineEnds', () => {
 })
 
 describe('placeEndLabels', () => {
-  const end = (text: string, time: number, value: number): LineEnd => ({
+  /** A line through points, in pixels */
+  const line = (
+    text: string,
+    ...points: [x: number, y: number][]
+  ): LineEnd => ({
     id: text,
     text,
     yScale: 'y0',
-    time,
-    value,
+    points: points.map(([time, value]) => ({ time, value })),
     color: undefined,
   })
+  const flat = (text: string, y: number, end = 200) =>
+    line(text, [0, y], [end, y])
+  const WIDTH = 16
   const options = {
-    project: ({ time, value }: LineEnd) => ({ x: time, y: value }),
-    measure: () => 16,
+    project: ({ time, value }: LinePoint) => ({ x: time, y: value }),
+    measure: () => WIDTH,
     plot: { x: 0, y: 0, width: 200, height: 100 },
   }
+  /** The left side and the middle of each label */
+  const place = (ends: LineEnd[], obstacles: Box[] = []) =>
+    Object.fromEntries(
+      placeEndLabels(ends, { ...options, obstacles }).map(
+        ({ text, time, value, dx, dy }) => [
+          text,
+          { x: time + dx, y: value + dy },
+        ],
+      ),
+    )
 
   it('is right of the end, or above it at the edge of the plot', () => {
-    const labels = placeEndLabels(
-      [end('a', 50, 50), end('b', 200, 50)],
-      options,
-    )
-    expect(labels).toMatchObject([
-      { text: 'b', anchor: 'end', dx: -2, dy: -10 },
-      { text: 'a', anchor: 'start', dx: 4, dy: 0 },
-    ])
+    expect(place([flat('a', 50, 50), flat('b', 20)])).toEqual({
+      a: { x: 54, y: 50 },
+      b: { x: 182, y: 11 },
+    })
   })
 
-  it('puts labels at one place below each other, inside the plot', () => {
-    const ends = [end('a', 50, 98), end('b', 52, 97), end('c', 54, 99)]
-    const labels = placeEndLabels(ends, options)
-    const places = labels.map(({ value, dy }) => value + dy)
-    expect(places).toEqual([65, 79, 93])
-    expect(labels.map(({ text }) => text)).toEqual(['b', 'a', 'c'])
+  it('stays with its line when a name lies on the end', () => {
+    const name = { x: 100, y: 30, width: 90, height: 40 }
+    const { a } = place([flat('a', 50)], [name])
+    expect(a.x + WIDTH).toBeLessThanOrEqual(name.x)
+    expect(Math.abs(a.y - 50)).toBeLessThanOrEqual(12)
   })
 
-  it('keeps off what lies on the plot, when there is room', () => {
-    const covers = [{ x: 150, y: 0, width: 50, height: 20 }]
-    const getPlace = (time: number) => {
-      const [{ value, dy }] = placeEndLabels([end('a', time, 10)], {
-        ...options,
-        covers,
-      })
-      return value + dy
+  it('is left out when no place beside its line is free', () => {
+    const name = { x: 0, y: 30, width: 200, height: 40 }
+    expect(place([flat('a', 50), flat('b', 10)], [name])).toEqual({
+      b: { x: 182, y: 19 },
+    })
+  })
+
+  it('is never nearer to the line of another run', () => {
+    const lines = [30, 33, 36, 39].map((y, index) => flat(`${index}`, y))
+    const places = place(lines)
+    // Those between the others have no place of their own
+    expect(Object.keys(places)).toEqual(['0', '3'])
+    expect(places[0].y).toBeLessThan(30)
+    expect(places[3].y).toBeGreaterThan(39)
+  })
+
+  it('has a place where lines that meet at the end are apart', () => {
+    const lines = [
+      line('up', [0, 10], [200, 50]),
+      line('middle', [0, 50], [200, 50]),
+      line('down', [0, 90], [200, 50]),
+    ]
+    const places = place(lines)
+    expect(Object.keys(places)).toHaveLength(3)
+    const heights: Record<string, (x: number) => number> = {
+      up: (x) => 10 + x / 5,
+      middle: () => 50,
+      down: (x) => 90 - x / 5,
     }
-    expect(getPlace(200)).toBe(27)
-    expect(getPlace(50)).toBe(10)
+    for (const [text, { x, y }] of Object.entries(places)) {
+      const center = x + WIDTH / 2
+      const own = Math.abs(y - heights[text](center))
+      expect(own).toBeLessThanOrEqual(14)
+      for (const height of Object.values(heights))
+        expect(own).toBeLessThanOrEqual(Math.abs(y - height(center)) + 1)
+    }
   })
 
-  it('goes around the name of a level, to a free side of it', () => {
-    const names = [{ x: 40, y: 40, width: 60, height: 20 }]
-    const getPlaces = (...ends: LineEnd[]) =>
-      placeEndLabels(ends, { ...options, names }).map(
-        ({ value, dy }) => value + dy,
-      )
-    expect(getPlaces(end('a', 50, 47))).toEqual([33])
-    expect(getPlaces(end('a', 50, 55))).toEqual([67])
-    expect(getPlaces(end('a', 50, 47), end('b', 50, 30))).toEqual([30, 67])
-    // The other labels make room, in the same order
-    expect(
-      getPlaces(end('a', 50, 33), end('b', 50, 47), end('c', 50, 61)),
-    ).toEqual([19, 33, 67])
+  it('is at the side of a steep line, not on it', () => {
+    const { a } = place([line('a', [90, 0], [110, 100])])
+    const x = 90 + a.y / 5
+    expect(a.x > x || a.x + WIDTH < x).toBe(true)
   })
 
-  it('has no label for an end above or below the plot', () => {
-    expect(placeEndLabels([end('a', 50, -5)], options)).toEqual([])
+  it('has the numbers of equal lines beside each other', () => {
+    const places = place([1, 2, 3].map((index) => flat(`${index}`, 50)))
+    const boxes = Object.values(places)
+    expect(boxes).toHaveLength(3)
+    for (const { y } of boxes) expect(Math.abs(y - 50)).toBeLessThanOrEqual(12)
+  })
+
+  it('has no label for a line above or below the plot', () => {
+    expect(place([flat('a', -15)])).toEqual({})
   })
 })
 

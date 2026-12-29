@@ -14,6 +14,7 @@ import {
   getLineEnds,
   getFreeTop,
   placeEndLabels,
+  type Box,
   type EndLabel,
   type UprightLabel,
 } from './endLabels'
@@ -32,6 +33,12 @@ export interface RunLabelOptions {
   /** Changes with the levels that are shown, as their names lie on the plot too */
   levels: () => unknown
   enabled: () => boolean
+}
+
+/** A label along its line, and its place in pixels */
+interface UprightBox {
+  label: UprightLabel
+  box: Box
 }
 
 /** Between two changes of a gesture; the labels follow their line by then */
@@ -146,16 +153,37 @@ export function useRunLabels(
           ? Number(scale.invert(top))
           : 1 - (top - area.y) / area.height
         return {
-          ...label,
-          time: label.time.getTime(),
-          height: Number(height.toFixed(4)),
-          color: current.theme.get().foreground,
+          box: { ...box, y: top },
+          label: {
+            ...label,
+            time: label.time.getTime(),
+            height: Number(height.toFixed(4)),
+            color: current.theme.get().foreground,
+          },
         }
       }),
     }
   }
 
-  function getEndLabels(current: Plot, view: [number, number]) {
+  /** The lines at T0 and now, and the labels along those */
+  function getMarkBoxes(current: Plot, upright: UprightBox[]): Box[] {
+    const { plot: area } = current.regions.get()
+    const now = options.now()
+    const times = options.marks().map(({ time }) => time.getTime())
+    const lines = [...times, ...(now ? [now.time] : [])].map((time) => ({
+      x: current.scales.x.project(time) - 1,
+      width: 2,
+      y: area.y,
+      height: area.height,
+    }))
+    return [...lines, ...upright.map(({ box }) => box)]
+  }
+
+  function getEndLabels(
+    current: Plot,
+    view: [number, number],
+    upright: UprightBox[],
+  ) {
     const ends = getLineEnds(
       options.config(),
       options.series(),
@@ -167,12 +195,15 @@ export function useRunLabels(
     return placeEndLabels(ends, {
       plot: current.regions.get().plot,
       measure: (text) => measureText(text, `700 ${END_LABEL_SIZE}px ${family}`),
-      project: ({ time, value, yScale }) => ({
+      project: ({ time, value }, yScale) => ({
         x: current.scales.x.project(time),
         y: current.scales[yScale].project(value),
       }),
-      covers: getCovers(current),
-      names: getLevelNames(current),
+      obstacles: [
+        ...getCovers(current),
+        ...getLevelNames(current),
+        ...getMarkBoxes(current, upright),
+      ],
     })
   }
 
@@ -187,9 +218,11 @@ export function useRunLabels(
     // Not laid out, e.g. next to a maximized chart
     if (current.regions.get().plot.width === 0) return
     const [start, end] = current.scales.x.scale.domain.get().map(Number)
-    setWhenOther(endLabels, getEndLabels(current, [start, end]))
     const placed = placeMarks(current, [start, end])
-    setWhenOther(uprightLabels, placed.upright)
+    const upright = placed.upright.map(({ label }) => label)
+    setWhenOther(uprightLabels, upright)
+    const labels = getEndLabels(current, [start, end], placed.upright)
+    setWhenOther(endLabels, labels)
     // The names of the levels make way for the labels of T0
     if (setWhenOther(markers, placed.markers)) schedule(GESTURE_PAUSE)
   }

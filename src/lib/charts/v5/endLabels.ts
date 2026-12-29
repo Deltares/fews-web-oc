@@ -1,4 +1,4 @@
-import { bisectRight } from 'd3'
+import { bisectLeft, bisector, bisectRight, minIndex } from 'd3'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import { isReliableData } from '@/lib/charts/dataFromResources'
@@ -7,7 +7,7 @@ import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
 import { getResources } from './chartMarks'
 import { getYScaleId, getYScales } from './yScales'
 
-/** Where the number of a run is, as an option of the text mark of the library */
+/** Where the number of a run starts, as an option of the text mark of the library */
 export interface EndLabel {
   id: string
   text: string
@@ -17,7 +17,6 @@ export interface EndLabel {
   /** From that point, in pixels */
   dx: number
   dy: number
-  anchor: 'start' | 'end'
   color: string | undefined
 }
 
@@ -36,9 +35,14 @@ export interface LineEnd {
   id: string
   text: string
   yScale: string
+  /** The values of the line in view, the last one is its end */
+  points: LinePoint[]
+  color: string | undefined
+}
+
+export interface LinePoint {
   time: number
   value: number
-  color: string | undefined
 }
 
 export const END_LABEL_SIZE = 12
@@ -52,33 +56,31 @@ const isValue = (event: SeriesData) =>
   Number.isFinite(event.y) &&
   isReliableData(event)
 
-/** The last value that is in view */
-function findLast(
+/** The values that are in view */
+function getPoints(
   data: SeriesData[],
   [start, end]: [number, number],
-): SeriesData | undefined {
-  let index = bisectRight(
-    data.map(({ x }) => Number(x)),
-    end,
-  )
-  while (--index >= 0 && Number(data[index].x) >= start)
-    if (isValue(data[index])) return data[index]
-  return undefined
+): LinePoint[] {
+  const times = data.map(({ x }) => Number(x))
+  return data
+    .slice(bisectLeft(times, start), bisectRight(times, end))
+    .filter(isValue)
+    .map(({ x, y }) => ({ time: Number(x), value: y! }))
 }
 
 /** Of an ensemble the member in the middle */
-function findEnd(
+function findPoints(
   item: ChartSeries,
   resources: Record<string, Series>,
   view: [number, number],
-) {
-  const ends = getResources(item.dataResources[0], resources)
-    .flatMap(({ data }) => findLast(data ?? [], view) ?? [])
-    .map(({ x, y }) => ({ time: Number(x), value: y! }))
-  const time = Math.max(...ends.map((end) => end.time))
-  const last = ends
-    .filter((end) => end.time === time)
-    .toSorted((a, b) => a.value - b.value)
+): LinePoint[] | undefined {
+  const lines = getResources(item.dataResources[0], resources)
+    .map(({ data }) => getPoints(data ?? [], view))
+    .filter((points) => points.length > 0)
+  const time = Math.max(...lines.map((points) => points.at(-1)!.time))
+  const last = lines
+    .filter((points) => points.at(-1)!.time === time)
+    .toSorted((a, b) => a.at(-1)!.value - b.at(-1)!.value)
   return last.at(Math.floor(last.length / 2))
 }
 
@@ -94,13 +96,13 @@ export function getLineEnds(
   for (const [index, item] of config.series.entries()) {
     if (item.type !== 'line' || !item.runLine) continue
     if (item.visibleInPlot === false || isHidden(item, index)) continue
-    const end = findEnd(item, resources, view)
-    if (!end) continue
+    const points = findPoints(item, resources, view)
+    if (!points) continue
     const { text, line } = item.runLine
     const known = ends.get(line)
-    if (known && known.time >= end.time) continue
+    if (known && known.points.at(-1)!.time >= points.at(-1)!.time) continue
     ends.set(line, {
-      ...end,
+      points,
       id: `end-label:${line}`,
       text,
       yScale: getYScaleId(item, yScales),
@@ -112,86 +114,206 @@ export function getLineEnds(
 }
 
 export interface EndLabelOptions {
-  /** The place of a line end in the plot, in pixels */
-  project: (end: LineEnd) => { x: number; y: number }
+  /** A place in the plot, in pixels */
+  project: (point: LinePoint, yScale: string) => Point
   measure: (text: string) => number
   plot: Box
-  /** What lies on the plot, as a legend or a button */
-  covers?: Box[]
-  /** Smaller things that a label can go around, as the names of levels */
-  names?: Box[]
+  /** What a label may not lie on, as the names of levels or a button */
+  obstacles?: Box[]
 }
 
-export interface Box {
+interface Point {
   x: number
   y: number
+}
+
+export interface Box extends Point {
   width: number
   height: number
 }
 
-interface Place {
+interface Line {
   end: LineEnd
-  point: { x: number; y: number }
-  /** The left side */
+  /** In pixels, from left to right */
+  path: Point[]
+  width: number
+}
+
+interface Place {
   left: number
   /** The middle */
   y: number
-  width: number
-  anchor: EndLabel['anchor']
+  /** The best place has the least */
+  cost: number
+}
+
+/** Between a text and its line: with more it does not look as one of them */
+const MAX_GAP = 8
+/** Around the middle of a row, without the room between two rows */
+const HALF_TEXT = 5
+/** Up and down beside the end */
+const END_OFFSETS = [0, 4, -4, 8, -8, 12, -12]
+/** Between two places along a line */
+const STEP = 12
+const COSTS = {
+  /** For each pixel from the end, so near it when that is free */
+  distance: 0.2,
+  notAtEnd: 20,
+  above: 0,
+  below: 2,
+  beside: 4,
+  /** A line through the text */
+  crossed: 15,
 }
 
 /**
- * The numbers beside the ends of the lines, or above them when a line goes on to
- * the edge of the plot. Those that would be over each other are below each
- * other, in the order of the lines.
+ * The number of each run beside its own line: at its end, or else at the nearest
+ * place along the line that is free. A number that would be nearer to another line
+ * than to its own is left out, as it would say something that is not true.
  */
 export function placeEndLabels(
   ends: LineEnd[],
-  { project, measure, plot, covers = [], names = [] }: EndLabelOptions,
+  { project, measure, plot, obstacles = [] }: EndLabelOptions,
 ): EndLabel[] {
-  const right = plot.x + plot.width
-  const places = ends
-    .map((end): Place => {
-      const point = project(end)
-      const width = measure(end.text)
-      const hasRoom = point.x + GAP + width <= right
-      return {
-        end,
-        point,
-        width,
-        anchor: hasRoom ? 'start' : 'end',
-        left: hasRoom ? point.x + GAP : right - 2 - width,
-        y: hasRoom ? point.y : point.y - ROW * 0.75,
-      }
-    })
-    .filter(({ point }) => point.y >= plot.y && point.y <= plot.y + plot.height)
-    .toSorted((a, b) => a.y - b.y)
-
-  // Labels that are over each other horizontally share a column
-  const columns: Place[][] = []
-  for (const place of places) {
-    const column = columns.find((others) =>
-      others.some(
-        (other) =>
-          place.left < other.left + other.width + GAP &&
-          other.left < place.left + place.width + GAP,
-      ),
-    )
-    if (column) column.push(place)
-    else columns.push([place])
-  }
-  for (const column of columns) {
-    const room = getRoom(column, plot, covers)
-    spread(column, ...room)
-    avoidNames(column, names, room)
-  }
-
-  return places.map(({ end, point, left, width, y, anchor }) => ({
-    ...end,
-    dx: Math.round((anchor === 'start' ? left : left + width) - point.x),
-    dy: Math.round(y - point.y),
-    anchor,
+  const lines = ends.map((end): Line => ({
+    end,
+    path: end.points.map((point) => project(point, end.yScale)),
+    width: measure(end.text),
   }))
+  const taken = [...obstacles]
+  return lines.flatMap((line) => {
+    const others = lines.filter((other) => other !== line)
+    const [best] = [...getEndPlaces(line, plot), ...getLinePlaces(line, plot)]
+      .filter((place) => {
+        const box = getBox(line, place)
+        return (
+          isInside(box, plot) &&
+          isNearest(line, place, others) &&
+          !taken.some((other) => overlaps(box, other))
+        )
+      })
+      .map((place) => ({
+        ...place,
+        cost: place.cost + getCrossedCost(line, place),
+      }))
+      .toSorted((a, b) => a.cost - b.cost)
+    if (!best) return []
+    taken.push(getBox(line, best))
+    return [toLabel(line, best)]
+  })
+}
+
+/** Beside the end of a line that has room there */
+function getEndPlaces({ path, width }: Line, plot: Box): Place[] {
+  const { x, y } = path.at(-1)!
+  if (x + GAP + width > plot.x + plot.width) return []
+  return END_OFFSETS.map((offset) => ({
+    left: x + GAP,
+    y: y + offset,
+    cost: Math.abs(offset),
+  }))
+}
+
+/** Around a line, from its end to its start */
+function getLinePlaces({ path, width }: Line, plot: Box): Place[] {
+  const places: Place[] = []
+  const last = path.at(-1)!.x
+  const end = Math.min(last, plot.x + plot.width - 2 - width / 2)
+  const up = HALF_TEXT + GAP
+  const beside = width / 2 + GAP
+  for (let x = end; x >= path[0].x; x -= STEP) {
+    const y = getHeight(path, x)!
+    const cost = COSTS.notAtEnd + COSTS.distance * (end - x)
+    const left = x - width / 2
+    places.push(
+      { left, y: y - up, cost: cost + COSTS.above },
+      { left, y: y + up, cost: cost + COSTS.below },
+      // Of a steep line
+      { left: left + beside, y, cost: cost + COSTS.beside },
+      { left: left - beside, y, cost: cost + COSTS.beside },
+    )
+  }
+  return places
+}
+
+const bisectPoints = bisector((point: Point) => point.x).left
+
+/** The height of a line at a place; undefined where it is not */
+function getHeight(path: Point[], x: number): number | undefined {
+  const index = bisectPoints(path, x)
+  const [before, after] = [path[index - 1], path[index]]
+  if (!after) return undefined
+  if (after.x === x || !before) return after.x === x ? after.y : undefined
+  const part = (x - before.x) / (after.x - before.x)
+  return before.y + part * (after.y - before.y)
+}
+
+const getBox = ({ width }: Line, { left, y }: Place): Box => ({
+  x: left,
+  y: y - ROW / 2,
+  width,
+  height: ROW,
+})
+
+const isInside = (box: Box, plot: Box) =>
+  box.x >= plot.x &&
+  box.x + box.width <= plot.x + plot.width &&
+  box.y >= plot.y &&
+  box.y + box.height <= plot.y + plot.height
+
+/** Between a text and a line in pixels, zero when that goes through the text */
+function getGap(path: Point[], { left, y }: Place, width: number): number {
+  const right = left + width
+  const from = Math.max(left - ROW, path[0].x)
+  const to = Math.min(right + ROW, path.at(-1)!.x)
+  let gap = Infinity
+  let before = getHeight(path, from)
+  for (let x = from; x <= to && before !== undefined; x += 2) {
+    const height = getHeight(path, x) ?? before
+    const top = Math.min(before, height)
+    const bottom = Math.max(before, height)
+    const across = Math.max(left - x, x - right, 0)
+    const along = Math.max(top - y - HALF_TEXT, y - HALF_TEXT - bottom, 0)
+    gap = Math.min(gap, Math.hypot(across, along))
+    before = height
+  }
+  return gap
+}
+
+/**
+ * Whether a number can only be read as that of its own line. Lines at one place
+ * can share it, as they can not be told apart there.
+ */
+function isNearest(
+  { path, width }: Line,
+  place: Place,
+  others: Line[],
+): boolean {
+  const own = getGap(path, place, width)
+  if (own > MAX_GAP) return false
+  const center = Math.min(place.left + width / 2, path.at(-1)!.x)
+  return others.every((other) => {
+    const height = getHeight(other.path, center) ?? Infinity
+    if (Math.abs(height - getHeight(path, center)!) <= 1) return true
+    const gap = getGap(other.path, place, width)
+    return gap > 0 && gap >= own - 1
+  })
+}
+
+const getCrossedCost = ({ path, width }: Line, place: Place) =>
+  getGap(path, place, width) === 0 ? COSTS.crossed : 0
+
+/** From the value that is nearest, so it goes with its line in a zoom */
+function toLabel({ end, path, width }: Line, { left, y }: Place): EndLabel {
+  const { points, ...label } = end
+  const center = left + width / 2
+  const nearest = minIndex(path, (point) => Math.abs(point.x - center))
+  return {
+    ...label,
+    ...points[nearest],
+    dx: Math.round(left - path[nearest].x),
+    dy: Math.round(y - path[nearest].y),
+  }
 }
 
 const overlaps = (a: Box, b: Box) =>
@@ -199,52 +321,6 @@ const overlaps = (a: Box, b: Box) =>
   b.x < a.x + a.width &&
   a.y < b.y + b.height &&
   b.y < a.y + a.height
-
-/** Moves the labels that are under a name to the nearest side of it with room */
-function avoidNames(column: Place[], names: Box[], room: Room) {
-  for (const [index, place] of column.entries()) {
-    if (!findName(place, place.y, names)) continue
-    const [best] = ([-1, 1] as const)
-      .flatMap((direction) => {
-        const moved = pushFrom(column, index, direction, names, room)
-        return moved ? [moved] : []
-      })
-      .toSorted((a, b) => a.distance - b.distance)
-    best?.heights.forEach((y, other) => (column[other].y = y))
-  }
-}
-
-const findName = ({ left, width }: Place, y: number, names: Box[]) =>
-  names.find((name) =>
-    overlaps({ x: left, y: y - ROW / 2, width, height: ROW }, name),
-  )
-
-/** The heights after a label goes up or down, with the next ones before it */
-function pushFrom(
-  column: Place[],
-  start: number,
-  direction: -1 | 1,
-  names: Box[],
-  [top, bottom]: Room,
-) {
-  const heights = column.map(({ y }) => y)
-  let distance = 0
-  let limit = heights[start]
-  for (let index = start; column[index]; index += direction) {
-    const place = column[index]
-    let y = direction * Math.max(direction * place.y, direction * limit)
-    for (let name = findName(place, y, names); name;) {
-      const edge = direction < 0 ? name.y : name.y + name.height
-      y = edge + direction * (ROW / 2 + 0.01)
-      name = findName(place, y, names)
-    }
-    if (y < top || y > bottom) return undefined
-    distance += Math.abs(y - place.y)
-    heights[index] = y
-    limit = y + direction * ROW
-  }
-  return { heights, distance }
-}
 
 /** The first place from the top where a text down along a line is free */
 export function getFreeTop(
@@ -256,50 +332,4 @@ export function getFreeTop(
   for (const cover of covers.toSorted((a, b) => a.y - b.y))
     if (overlaps({ ...text, y }, cover)) y = cover.y + cover.height
   return y + text.height <= plot.y + plot.height ? y : plot.y
-}
-
-type Room = [top: number, bottom: number]
-
-/** The highest and lowest place for a label in a column */
-function getRoom(column: Place[], plot: Box, covers: Box[]): Room {
-  const whole = [plot.y + ROW / 2, plot.y + plot.height - ROW / 2] as const
-  let [top, bottom] = whole
-  for (const cover of covers) {
-    const isBeside = column.every(
-      ({ left, width }) =>
-        left > cover.x + cover.width || left + width < cover.x,
-    )
-    if (isBeside) continue
-    if (cover.y + cover.height / 2 < plot.y + plot.height / 2)
-      top = Math.max(top, cover.y + cover.height + ROW / 2)
-    else bottom = Math.min(bottom, cover.y - ROW / 2)
-  }
-  return bottom - top < column.length * ROW ? [...whole] : [top, bottom]
-}
-
-/** Moves the labels of a column as little as needed, half up and half down */
-function spread(column: Place[], top: number, bottom: number) {
-  let clusters = column.map((place) => ({ places: [place], y: place.y }))
-  const height = (cluster: { places: Place[] }) => cluster.places.length * ROW
-  const clamp = (cluster: { places: Place[]; y: number }) => {
-    const half = (height(cluster) - ROW) / 2
-    cluster.y = Math.max(top + half, Math.min(bottom - half, cluster.y))
-  }
-  clusters.forEach(clamp)
-  for (let index = 1; index < clusters.length;) {
-    const [a, b] = [clusters[index - 1], clusters[index]]
-    if (b.y - a.y >= (height(a) + height(b)) / 2) {
-      index++
-      continue
-    }
-    const places = [...a.places, ...b.places]
-    const wanted = places.reduce((sum, place) => sum + place.y, 0)
-    const merged = { places, y: wanted / places.length }
-    clamp(merged)
-    clusters = clusters.toSpliced(index - 1, 2, merged)
-    index = Math.max(1, index - 1)
-  }
-  for (const { places, y } of clusters)
-    for (const [index, place] of places.entries())
-      place.y = y + (index - (places.length - 1) / 2) * ROW
 }

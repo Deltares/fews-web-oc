@@ -251,7 +251,6 @@ function createEndLabel({
   value,
   dx,
   dy,
-  anchor,
   color,
 }: EndLabel): TextMark {
   return text({
@@ -263,7 +262,7 @@ function createEndLabel({
     textValues: [content],
     dx,
     dy,
-    textAnchor: anchor,
+    textAnchor: 'start',
     dominantBaseline: 'central',
     fill: color,
     fontSize: END_LABEL_SIZE,
