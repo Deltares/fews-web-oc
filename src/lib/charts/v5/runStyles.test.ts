@@ -178,11 +178,39 @@ describe('the colors while series load', () => {
     // The hindcast has two values in the time of the forecast
     for (const period of [
       [20, 30],
-      [23, 26],
+      [23, 28],
       [24, 40],
     ] satisfies [number, number][]) {
       const resources = getParts(period, 2)
       expect(getStrokes(style(parts, { resources }))).toEqual(['red'])
+    }
+  })
+
+  const every = (step: number, from: number, to: number) =>
+    Array.from({ length: (to - from) / step + 1 }, (_, i) => from + i * step)
+
+  it.each([
+    ['6 hours beside 1 hour', every(6, 0, 12), every(1, 0, 72)],
+    ['a day beside 1 hour', every(24, -120, 48), every(1, 0, 240)],
+    ['high and low water', every(6, 3, 15), every(1 / 6, 0, 24)],
+    ['two far apart', [0, 72], every(1, 0, 96)],
+    ['only at the end', every(1, 70, 72), every(1, 0, 72)],
+  ])('are those of the series for a few values: %s', (_, few, many) => {
+    const resources = Object.fromEntries(
+      parts.map(({ id }) => {
+        const series = toSeries('north', 0, 0, id[0])
+        const hours = id.startsWith('h') ? few : many
+        series.data = hours.map((hour) => ({
+          x: new Date(hour * 3_600_000),
+          y: 1,
+          flag: '0',
+        }))
+        return [id, series]
+      }),
+    )
+    for (const type of ['line', 'bar'] as const) {
+      const items = parts.map((item) => ({ ...item, type }))
+      expect(getStrokes(style(items, { resources }))).toEqual(['blue'])
     }
   })
 
@@ -215,6 +243,18 @@ describe('the colors while series load', () => {
       expect(getStrokes(style(parts, { resources, knownPairs }))).toEqual([
         'red',
       ])
+  })
+
+  it('do not need what is known of series that are gone', () => {
+    const knownPairs: KnownPairs = new Map()
+    const resources = getParts([0, 72])
+    style(parts, { resources, knownPairs })
+    expect(knownPairs.size).toBe(2)
+    const others = parts.map((item) => ({ ...item, taskRunId: 'other' }))
+    style([...parts.slice(0, 2), ...others.slice(2)], { resources, knownPairs })
+    expect(knownPairs.size).toBe(2)
+    style([parts[0], parts[2]], { resources, knownPairs })
+    expect(knownPairs.size).toBe(0)
   })
 
   it('stay those of the series when another run is picked', () => {
