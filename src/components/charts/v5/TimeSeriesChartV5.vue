@@ -86,7 +86,18 @@
       }"
       :style="chartContainerStyle"
     >
-      <div ref="chartContainer" class="chart-container"></div>
+      <!-- For who cannot see the chart. Not said by itself when it changes. -->
+      <p v-if="inWords" :id="inWordsId" class="tw:sr-only" data-chart-in-words>
+        {{ inWords }}
+      </p>
+      <div
+        ref="chartContainer"
+        class="chart-container"
+        role="img"
+        :aria-label="chartName || $t('charts.displayType.chart')"
+        :aria-describedby="inWords ? inWordsId : undefined"
+        :aria-description="message?.text"
+      ></div>
       <div
         v-if="message"
         :class="message.overPlot ? 'chart-no-values' : 'chart-message'"
@@ -139,6 +150,7 @@ import {
   computed,
   ref,
   shallowRef,
+  useId,
   useTemplateRef,
   watch,
   type CSSProperties,
@@ -196,6 +208,7 @@ import {
   createTooltipRows,
 } from '@/lib/charts/v5/tooltipText'
 import { hasRightYAxis, toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
+import { useChartInWords } from '@/lib/charts/v5/useChartInWords'
 import { useCoveredTimeLabels } from '@/lib/charts/v5/useCoveredTimeLabels'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useRunLabels } from '@/lib/charts/v5/useRunLabels'
@@ -739,6 +752,10 @@ function getPlotConfig() {
   )
 }
 const { plot, error: plotError } = usePlot(chartContainer, getPlotConfig)
+// The image with a name is the container, not one without a name in it
+watch(plot, (current) => current?.element.removeAttribute('role'), {
+  flush: 'sync',
+})
 
 const highlightMs = computed(() =>
   isTimeAxis.value ? props.highlightTime?.getTime() : undefined,
@@ -750,6 +767,7 @@ const {
   isTimeInView,
   labelCount,
   getValueText,
+  getDigits,
 } = usePlotLegend(plot, {
   config: () => props.config,
   series: () => props.series,
@@ -805,6 +823,29 @@ const levelReport = computed(() =>
   }),
 )
 const getLevelReportOfChart = () => levelReport.value
+const inWordsId = useId()
+const inWords = useChartInWords(
+  root,
+  () => {
+    // Nothing about time in e.g. a vertical profile. A message is a text itself.
+    if (!isTimeAxis.value || message.value) return undefined
+    const period = configuredDomain() as [Date, Date] | undefined
+    return {
+      config: props.config,
+      resources: props.series,
+      levels: thresholds.levels.value,
+      legendItems: legend.value.items,
+      getLoadState,
+      loadedPeriod: getLoadedPeriod(),
+      view: domain.value ?? period,
+      now: nowMinute.value,
+      forecastLegend: props.forecastLegend,
+      getDigits,
+      hasTable: props.canShowTable,
+    }
+  },
+  () => props.imageRuns ?? [],
+)
 const isLegendOverlay = computed(
   () =>
     !message.value &&

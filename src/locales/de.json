@@ -1247,6 +1247,79 @@
       "extendedUntil": "Zeitraum erweitert bis {day}.",
       "back": "Zurück zum {day}",
       "others": "{count} weiterer Wert der Übersicht, der nicht in diesem Diagramm ist | {count} weitere Werte der Übersicht, die nicht in diesem Diagramm sind"
+    },
+    "inWords": {
+      "loading": "Wird geladen…",
+      "notLoaded": "Nicht alle Werte des sichtbaren Zeitraums sind geladen.",
+      "current": "aktuell",
+      "notCurrent": "nicht aktuell",
+      "part": {
+        "all": "Werte: {facts}.",
+        "forecast": "Vorhersage: {facts}.",
+        "forecastFrom": "Vorhersage ab {time}: {facts}.",
+        "beforeT0": "Vor T0: {facts}.",
+        "onlyUntilT0": "Nur bis T0: {facts}."
+      },
+      "now": "jetzt {value}",
+      "last": "letzter Wert {value} am {time}",
+      "single": "nur ein Wert, {value} am {time}",
+      "equal": "durchgehend {value}",
+      "total": "Summe {value}",
+      "highest": "Höchstwert {value} am {time}",
+      "highestAbout": "Höchstwert etwa {value}, ungefähr am {time}",
+      "highestStep": "höchster Zeitschritt {value} am {time}",
+      "highestStepAbout": "höchster Zeitschritt etwa {value}, ungefähr am {time}",
+      "earlier": "davor höher: {value} am {time}",
+      "atEnd": {
+        "rising": "am Ende noch steigend",
+        "falling": "am Ende fallend",
+        "steady": "am Ende gleichbleibend",
+        "atHighest": "am Ende auf dem Höchstwert"
+      },
+      "atLastValue": {
+        "rising": "beim letzten Wert noch steigend",
+        "falling": "beim letzten Wert fallend",
+        "steady": "bis zum letzten Wert gleichbleibend",
+        "atHighest": "beim letzten Wert auf dem Höchstwert"
+      },
+      "levels": {
+        "stays": "Alle Werte liegen über {level}.",
+        "above": {
+          "until": "Über {level} vom {from} bis {until}.",
+          "open": "Über {level} vom {from} bis zum Ende.",
+          "untilLastValue": "Über {level} vom {from} bis zum letzten Wert, {until}.",
+          "again": "Mehrmals über {level}, zuerst vom {from} bis {until}.",
+          "againAtEnd": "Mehrmals über {level}, zuerst vom {from} bis {until}, und auch beim letzten Wert."
+        },
+        "below": {
+          "until": "Unter {level} vom {from} bis {until}.",
+          "open": "Unter {level} vom {from} bis zum Ende.",
+          "untilLastValue": "Unter {level} vom {from} bis zum letzten Wert, {until}.",
+          "again": "Mehrmals unter {level}, zuerst vom {from} bis {until}.",
+          "againAtEnd": "Mehrmals unter {level}, zuerst vom {from} bis {until}, und auch beim letzten Wert."
+        }
+      },
+      "noCrossing": {
+        "none": "Kein Schwellenwert über- oder unterschritten.",
+        "shown": "Die angezeigten Reihen über- oder unterschreiten keinen der angezeigten Schwellenwerte.",
+        "comparable": "Die verglichenen Reihen über- oder unterschreiten keinen der angezeigten Schwellenwerte.",
+        "missing": "Die verglichenen Werte über- oder unterschreiten keinen der angezeigten Schwellenwerte, aber einige Werte fehlen.",
+        "reached": "Die verglichenen Werte erreichen einen Schwellenwert, über- oder unterschreiten aber keinen der angezeigten."
+      },
+      "notCompared": "{count} Reihe wird nicht mit einem Schwellenwert verglichen. | {count} Reihen werden nicht mit einem Schwellenwert verglichen.",
+      "problem": {
+        "failed": "{series}: konnte nicht geladen werden.",
+        "partlyFailed": "{series}: einige Werte konnten nicht geladen werden.",
+        "noValues": "{series}: keine Werte.",
+        "unreliable": "{series}: nur unzuverlässige Werte.",
+        "ensemble": "{series}: ein Ensemble, hier nicht beschrieben.",
+        "area": "{series}: eine Fläche zwischen zwei Reihen, hier nicht beschrieben."
+      },
+      "more": "Und {count} weitere Reihe. | Und {count} weitere Reihen.",
+      "moreWithLevels": "{count} davon liegt über einem Schwellenwert oder kreuzt einen. | {count} davon liegen über einem Schwellenwert oder kreuzen einen.",
+      "imprecise": "Das Diagramm hat für diesen Zeitraum nicht jeden Zeitschritt: Zeiten können um bis zu {duration} abweichen, und kurze Spitzen können fehlen.",
+      "period": "Sichtbarer Zeitraum: {start} bis {end}.",
+      "table": "Alle Werte stehen in der Ansicht „{view}“."
     }
   },
   "taskStatus": {

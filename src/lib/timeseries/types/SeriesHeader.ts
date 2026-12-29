@@ -9,6 +9,8 @@ export interface SeriesHeader {
   source?: string
   unit?: string
   timeStep?: TimeStep
+  /** Whether a value is an amount in its time step or that of one moment */
+  valueType?: string
   version?: string
   timeZone?: string
   /** T0 of the run that made the series; also set for some hindcast series */

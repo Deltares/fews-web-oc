@@ -120,7 +120,7 @@ export function getTimeStep({ header }: Series): number | undefined {
 }
 
 /** The item of the legend with the marks of a series of the chart */
-function createLegendLookup(items: LegendItem[], config: ChartConfig) {
+export function createLegendLookup(items: LegendItem[], config: ChartConfig) {
   const byMark = new Map(
     items.flatMap((item) => item.markIds.map((id) => [id, item] as const)),
   )
@@ -139,6 +139,10 @@ function getUnique(items: ChartSeries[]): ChartSeries[] {
     ...new Map(items.map((item) => [item.dataResources.join(), item])).values(),
   ]
 }
+
+/** The series of a chart that are drawn, each of them once */
+export const getDrawnSeries = (config: ChartConfig): ChartSeries[] =>
+  getUnique(config.series.filter(isDrawn))
 
 /**
  * Whether the values of a series cover the start and end of the period. The
@@ -216,7 +220,7 @@ export function getLevelReport({
 }: LevelReportOptions): LevelReport {
   const findLegendItem = createLegendLookup(legendItems, config)
   const lookup = createSeriesLookup(resources)
-  const drawn = getUnique(config.series.filter(isDrawn))
+  const drawn = getDrawnSeries(config)
   const byLine = new Map(levels.map((level) => [level.id, level]))
   const keysWithLevels = new Set(
     levels
