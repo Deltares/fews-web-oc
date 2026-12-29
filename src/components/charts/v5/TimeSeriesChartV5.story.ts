@@ -366,8 +366,6 @@ export const NowAndEnded = defineComponent({
   props: {
     ...frameProps,
     width: { type: String, default: '780px' },
-    /** Of the charts together, else 430px for one and 700px for two */
-    height: { type: String, default: undefined },
     /** Hours after T0 for FEWS system time ("Now") */
     nowOffsetHours: { type: Number, default: 18 },
     /** Hours after T0 for the chosen cross-section time */
@@ -492,7 +490,7 @@ export const NowAndEnded = defineComponent({
             style: canvasStyle(
               props.theme,
               props.width,
-              props.height ?? (props.secondChart ? '700px' : '430px'),
+              props.secondChart ? '700px' : '430px',
             ),
           },
           [

@@ -86,11 +86,7 @@
       }"
       :style="chartContainerStyle"
     >
-      <div
-        ref="chartContainer"
-        class="chart-container"
-        :class="{ 'chart-time-row': hasTimeRow }"
-      ></div>
+      <div ref="chartContainer" class="chart-container"></div>
       <div
         v-if="message"
         :class="message.overPlot ? 'chart-no-values' : 'chart-message'"
@@ -147,7 +143,7 @@ import {
   watch,
   type CSSProperties,
 } from 'vue'
-import { useElementSize, useResizeObserver } from '@vueuse/core'
+import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import {
   ModifierKey,
@@ -468,22 +464,6 @@ const hasTimeLabels = computed(() =>
   ),
 )
 
-// The chosen time and the labels of the axis do not fit in one row. In a chart
-// that is high enough the labels go a row lower; else the plot keeps its height
-// and leaves out the labels below the chosen time
-const TIME_ROW_MIN_HEIGHT = 180
-const { height: chartHeight } = useElementSize(chartContainer)
-const hasTimeRow = computed(
-  () =>
-    isTimeAxis.value &&
-    !!props.highlightTime &&
-    chartHeight.value >= TIME_ROW_MIN_HEIGHT &&
-    hasTimeInPeriod(
-      [props.highlightTime.getTime()],
-      [periodStart.value, periodEnd.value],
-    ),
-)
-
 function getInteractions() {
   // An empty plot has nothing to point at or to zoom into, unless the user
   // zoomed and has to be able to get out
@@ -740,7 +720,6 @@ function getPlotConfig() {
       verticalProfile: props.verticalProfile,
       plugins: getInteractions(),
       hasTimeLabels: hasTimeLabels.value,
-      hasTimeRow: hasTimeRow.value,
       corner: cornerRoom.value,
       crosshair: crosshairInteraction,
       handles,
@@ -1429,11 +1408,6 @@ defineExpose({ getSvgElement, getImage })
   min-width: 0;
   /* Clip the plot's pixel-sized SVG until it re-renders at the new size. */
   overflow: hidden;
-}
-
-/* Below the pill of the chosen time, which is at the edge of the plot */
-.chart-time-row :deep([data-position='bottom'] [data-axis-ticks] text) {
-  translate: 0 22px;
 }
 
 .brush-container {
