@@ -56,7 +56,7 @@ const nodes = [
 
 const button = (text: string) => h('button', { type: 'button' }, text)
 
-const Map = defineComponent({
+const MapView = defineComponent({
   setup: () => () =>
     h('canvas', { tabindex: 0, 'aria-label': 'Map', class: 'tw:size-full' }),
 })
@@ -134,7 +134,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'map/:layerName?',
         name: 'TopologySpatialDisplay',
-        component: Map,
+        component: MapView,
         children: [
           {
             path: 'location/:locationIds',
