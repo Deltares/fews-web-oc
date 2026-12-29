@@ -438,6 +438,11 @@ function getMissingEnds(
   }
 }
 
+/** Per time or area, such as m3/s, m3 s-1 and m³ s⁻¹ */
+function isRate(unit: string): boolean {
+  return /\/|[a-z](?:-|\^-|⁻)[1-9¹²³]/i.test(unit)
+}
+
 /** Undefined for the sum of a rate, or when some of the values are not there */
 function getTotal(
   member: Member,
@@ -445,7 +450,7 @@ function getTotal(
   unit: string,
 ): number | undefined {
   const isWhole = !!member.step && !hasGaps(member) && !isThinned(member)
-  return isWhole && !unit.includes('/') ? getPoints(data).sum : undefined
+  return isWhole && !isRate(unit) ? getPoints(data).sum : undefined
 }
 
 /** The values that are described: of a forecast only those from its start */
@@ -506,7 +511,7 @@ function getHighest(
  * rate, such as a discharge: as a line that is read as any other value.
  */
 function isAmountPerStep({ item, series }: Member, unit: string): boolean {
-  const isLineOfRate = item.type !== 'bar' && unit.includes('/')
+  const isLineOfRate = item.type !== 'bar' && isRate(unit)
   return series.header.valueType === 'accumulative' && !isLineOfRate
 }
 

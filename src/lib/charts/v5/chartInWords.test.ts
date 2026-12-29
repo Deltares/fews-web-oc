@@ -404,6 +404,10 @@ describe('a chart in words', () => {
     expect(inWords([rising], { now: 6 })).toContain(
       'Values: 6.0 now, highest 72.0 on 1 Jan, 12:00, still rising at the end',
     )
+    for (const unit of ['m3 s-1', 'm³ s⁻¹', 'm^3 s^-1'])
+      expect(inWords([{ ...rising, unit }], { now: 6 })).toContain(
+        'Values: 6.0 now, highest 72.0',
+      )
     expect(inWords([{ ...rising, unit: 'mm' }], { now: 6 })).toContain(
       'highest time step 72.0',
     )
