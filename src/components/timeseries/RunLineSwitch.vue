@@ -2,7 +2,7 @@
   <UiButton
     variant="outlined"
     size="sm"
-    :prepend-icon="busy ? undefined : icon"
+    :prepend-icon="busy ? undefined : showText && isOn ? 'mdi-check' : icon"
     class="tw:shrink-0"
     :class="{ 'tw:px-1!': !showText }"
     :active="isOn"
@@ -14,10 +14,9 @@
     <!-- In the place of the icon. Not `loading` of the button, as a second
          press stops the search -->
     <UiProgressCircular v-if="busy" size="sm" />
-    <!-- On is a check mark, not only a colour. It takes no room of its own
-         beside the icon, and the copy for measuring always has it. -->
+    <!-- On is a check mark, not only a colour: in the place of the icon, or
+         on it, so the button keeps its size -->
     <span v-if="showText">{{ label }}</span>
-    <UiIcon v-if="showText && (isOn || probe)" name="mdi-check" size="sm" />
     <span
       v-else-if="isOn"
       class="tw:absolute tw:right-0 tw:bottom-0 tw:inline-flex"
@@ -40,7 +39,5 @@ defineProps<{
   busy?: boolean
   /** Without it the label is that of an icon */
   showText: boolean
-  /** The copy for measuring */
-  probe?: boolean
 }>()
 </script>

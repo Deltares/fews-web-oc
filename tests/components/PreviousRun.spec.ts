@@ -19,6 +19,8 @@ const button = (page: Page) =>
 const note = (page: Page) => page.getByTestId('previous-run-note')
 const chart = (page: Page) => page.locator('.chart-container > svg').first()
 const panel = (page: Page) => page.getByTestId('panel')
+/** What the run line says to readers */
+const status = (page: Page) => page.getByTestId('run-line').getByRole('status')
 const card = (page: Page, id: string) =>
   panel(page).locator(`[data-task-run-id="run-${id}"]`)
 const onMap = (page: Page) =>
@@ -101,23 +103,31 @@ test('is a pick in the panel, and leaves the map on the current run', async ({
   await expect(note(page)).toHaveCount(0)
 })
 
-test('is pressed for a run that is ticked in the panel, without a search', async ({
+test('is pressed for a tick once a search found the previous run', async ({
   mount,
   page,
 }) => {
-  const requests = await mockWebService(page)
+  const requests = await mockWebService(page, {
+    taskRuns: [taskRun('now'), taskRun('before'), taskRun('first')],
+  })
   await mountWithPanel(page, (props) => mount(story, props))
+  const tick = (id: string) => card(page, id).getByRole('checkbox').click()
+  // The panel lists only the runs with data for its place, so it does not tell
+  await tick('before')
+  await expect(panel(page)).toContainText('1 picked')
   await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
-  await card(page, 'before').getByRole('checkbox').click()
+  await button(page).click()
   await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
-  await expect(note(page)).toContainText(COMPARED)
-  // The first tick moves the map, as before
-  await expect(onMap(page)).toHaveAttribute('aria-pressed', 'true')
-  expect(searches(requests)).toEqual([])
+  await expect(panel(page)).toContainText('1 picked')
 
   await button(page).click()
-  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
   await expect(panel(page)).not.toContainText('1 picked')
+  await tick('first')
+  await expect(panel(page)).toContainText('1 picked')
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+  await tick('before')
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  expect(searches(requests)).toHaveLength(1)
 })
 
 test('has no second copy of a run that is picked already', async ({
@@ -127,7 +137,7 @@ test('has no second copy of a run that is picked already', async ({
   const requests = await mockWebService(page)
   await mount(story, { picked: ['run-before'] })
   await expect(note(page)).toContainText(COMPARED)
-  // Without the panel only the press can tell that it is the previous one
+  // Only the press can tell that it is the previous one
   await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
   const count = requests.length
   await button(page).click()
@@ -152,10 +162,8 @@ test('shows that it searches, and a second press stops it', async ({
   const before = (await button(page).boundingBox())!
   await button(page).click()
   await expect(button(page)).toHaveAttribute('aria-busy', 'true')
-  await expect(page.getByRole('status')).toContainText('Loading')
-  expect((await button(page).boundingBox())!.width).toBeLessThan(
-    before.width + 20,
-  )
+  await expect(status(page)).toHaveText('Loading')
+  expect(await button(page).boundingBox()).toEqual(before)
   await expect.poll(() => requests.length).toBe(1)
   await button(page).click()
   await expect(button(page)).not.toHaveAttribute('aria-busy', 'true')
@@ -214,6 +222,7 @@ test.describe('says why nothing is picked', () => {
       await mount(story)
       await button(page).click()
       await expect(note(page)).toContainText(text)
+      await expect(status(page)).toContainText(text)
       await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
       await expect(entry(page, 2)).toHaveCount(0)
       // The next press closes the answer
@@ -232,10 +241,35 @@ test('tries again after a failure', async ({ mount, page }) => {
   await mount(story)
   await button(page).click()
   await expect(note(page)).toContainText('could not be loaded')
+  await expect(status(page)).toContainText('could not be loaded')
   fails = false
   await note(page).getByRole('button', { name: 'Try again' }).focus()
   await page.keyboard.press('Enter')
   await expect(note(page)).toContainText(COMPARED)
+  // The button is gone, but not the place of the user on the page
+  await expect(note(page)).toBeFocused()
+})
+
+test('says nothing failed for a button that is pressed by a tick', async ({
+  mount,
+  page,
+}) => {
+  let fails = false
+  await mockWebService(page, {
+    onRequest: async (_name, url) =>
+      fails && url.searchParams.has('workflowId') ? 'fail' : undefined,
+  })
+  await mountWithPanel(page, (props) => mount(story, props))
+  await button(page).click()
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  await button(page).click()
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+  fails = true
+  await button(page).click()
+  await expect(note(page)).toContainText('could not be loaded')
+  await card(page, 'before').getByRole('checkbox').click()
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(note(page)).not.toContainText(['could not be loaded'])
 })
 
 test('says that the display has no series of the run, which stays picked', async ({
@@ -388,22 +422,49 @@ test('asks the display of a node for the run', async ({ mount, page }) => {
   expect(actions[0]).toContain('taskRunIds=run-before')
 })
 
-test('keeps the text of the switch while there is room', async ({
-  mount,
-  page,
-}) => {
-  await mockWebService(page)
-  for (const theme of ['light', 'dark']) {
-    await mount(story, { width: '900px', theme })
-    await expect(button(page)).toHaveText('Previous run')
-    await expect(button(page).locator('[data-name="ui-icon"]')).toHaveCount(1)
-    await button(page).click()
-    await expect(note(page)).toContainText(COMPARED)
-    await expect(button(page)).toHaveText('Previous run')
-    // On is not only another colour: it has a check mark too
-    await expect(button(page).locator('[data-name="ui-icon"]')).toHaveCount(2)
-  }
-})
+for (const [width, hasText] of [
+  [1360, true],
+  [700, true],
+  [440, false],
+  [390, false],
+] as const) {
+  test(`stays under the pointer when it is pressed, at ${width} px`, async ({
+    mount,
+    page,
+  }) => {
+    // The window of the story has a margin of its own
+    await page.setViewportSize({ width: width + 40, height: 844 })
+    await mockWebService(page)
+    await mount(story, { width: `${width}px` })
+    await expect(chart(page)).toBeVisible()
+    await expect(button(page)).toHaveText(hasText ? 'Previous run' : '')
+    const line = page.getByTestId('run-line')
+    const box = (await button(page).boundingBox())!
+    const { height } = (await line.boundingBox())!
+    const click = () =>
+      page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+
+    await click()
+    await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+    const comparison = page.getByRole('button', { name: 'Compare runs' })
+    await expect(comparison).toBeVisible()
+    // A check mark, not only a colour
+    await expect(button(page).locator('.mdi-check')).toBeVisible()
+    await expect(note(page)).toContainText('Highest in this time')
+    expect(await button(page).boundingBox()).toEqual(box)
+    // At 390 px the runs are a few pixels from a second line, which a wider
+    // font than that of this computer takes
+    if (width >= 440) expect((await line.boundingBox())!.height).toBe(height)
+    const other = (await comparison.boundingBox())!
+    expect(other.x + other.width).toBeLessThanOrEqual(box.x)
+    expect(other.y).toBe(box.y)
+    await expectNoViolations(page, '[data-testid="run-line"]')
+
+    await click()
+    await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+    expect(await button(page).boundingBox()).toEqual(box)
+  })
+}
 
 test('fits on a phone', async ({ mount, page }) => {
   await page.setViewportSize({ width: 390, height: 844 })

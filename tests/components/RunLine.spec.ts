@@ -50,7 +50,9 @@ test('several runs: the newest and the oldest, the rest in a list', async ({
 }) => {
   const component = await mount(story, { case: 'many', width: '1200px' })
   const line = component.getByTestId('run-line')
-  const entries = line.locator('> div > [data-testid="run-line-entry"]')
+  const entries = line.locator(
+    '> div > [data-run-text] > [data-testid="run-line-entry"]',
+  )
   await expect(entries).toHaveCount(2)
   await expect(entries.nth(0)).toContainText('[1]')
   await expect(entries.nth(0)).toContainText('Current')
@@ -275,7 +277,9 @@ test('a narrow window shows one run and keeps the age', async ({ mount }) => {
     newerRun: true,
   })
   const line = component.getByTestId('run-line')
-  const entries = line.locator('> div > [data-testid="run-line-entry"]')
+  const entries = line.locator(
+    '> div > [data-run-text] > [data-testid="run-line-entry"]',
+  )
   await expect(entries).toHaveCount(1)
   await expect(entries.nth(0)).toBeVisible()
   // The second run moved to the list

@@ -11,6 +11,7 @@
       :previous-run="previousRun"
       :comparison="comparison"
       :level="level"
+      :switch-text="hasSwitchText"
       :show-index="showIndex"
       @open-task-overview="emit('open-task-overview')"
       @toggle-previous-run="emit('toggle-previous-run')"
@@ -34,6 +35,7 @@
         :previous-run="previousRun"
         :comparison="comparison"
         :level="probeLevel"
+        :switch-text="hasSwitchText"
         :show-index="showIndex"
         :class="isFitting ? '' : 'tw:w-max'"
         probe
@@ -63,6 +65,7 @@ import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
 import RunLineRow from './RunLineRow.vue'
+import type { PreviousRunAnswer } from '@/services/usePreviousRun'
 import { RunLineLevel as Level } from './runLineLevel'
 
 const props = defineProps<{
@@ -72,7 +75,11 @@ const props = defineProps<{
   /** A newer run of a shown workflow that has not finished */
   newerRun?: { hint: string } | null
   /** The switch that picks the previous run, when there can be one */
-  previousRun?: { isOn: boolean; isBusy?: boolean } | null
+  previousRun?: {
+    isOn: boolean
+    isBusy?: boolean
+    answer?: PreviousRunAnswer
+  } | null
   /** The switch for the comparison of the runs, when there is one */
   comparison?: { isOn: boolean } | null
   /**
@@ -87,6 +94,9 @@ const emit = defineEmits<{
   'toggle-previous-run': []
   'toggle-comparison': []
 }>()
+
+// Below this the two switches with their text leave too little for the runs
+const SWITCH_TEXT_WIDTH = 640
 
 const { locale } = useI18n()
 const showIndex = computed(() => props.severalRuns || props.runs.length > 1)
@@ -124,18 +134,19 @@ async function fit(): Promise<void> {
   if (current === fits) contentWidth = probeRow()?.offsetWidth ?? -1
 }
 
-/** The row, or an entry that had to give way to the rest of the row. */
-function isTooWide(element: HTMLElement): boolean {
-  const entries = element.querySelectorAll(':scope > [data-run-entry]')
-  return [element, ...entries].some(
-    (part) => part.scrollWidth > part.clientWidth,
-  )
+/** The text of the row, or an entry that had to give way to the rest of it. */
+function isTooWide(row: HTMLElement): boolean {
+  const text = row.querySelector(':scope > [data-run-text]')!
+  const entries = text.querySelectorAll(':scope > [data-run-entry]')
+  return [text, ...entries].some((part) => part.scrollWidth > part.clientWidth)
 }
 
-let width = -1
+const width = ref(0)
+// Only the width of the line, so a switch keeps its size when the line says more
+const hasSwitchText = computed(() => width.value >= SWITCH_TEXT_WIDTH)
 useResizeObserver(probe, ([entry]) => {
-  if (entry.contentRect.width === width) return
-  width = entry.contentRect.width
+  if (entry.contentRect.width === width.value) return
+  width.value = entry.contentRect.width
   void fit()
 })
 // The width of the content: another font that arrives late, another density
