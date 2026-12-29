@@ -1,4 +1,13 @@
-import { computed, defineAsyncComponent, defineComponent, h, ref } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  defineComponent,
+  h,
+  onUnmounted,
+  ref,
+  watchEffect,
+  type PropType,
+} from 'vue'
 import {
   provideHostRefreshContext,
   provideHostWebserviceContext,
@@ -11,14 +20,17 @@ import {
 } from '@/components/ui/storyFrame'
 import type { RunComparison, RunMaximum } from '@/lib/charts/v5/runComparison'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
+import { setThemeSetting } from '@/services/useTheme'
 import { configManager } from '@/services/application-config'
 import {
   useDisplayConfig,
   useDisplayConfigFilter,
 } from '@/services/useDisplayConfig'
 import type { PreviousRunState } from '@/services/usePreviousRun'
+import type { TaskRun } from '@/lib/taskruns'
+import { useTaskRunsStore } from '@/stores/taskRuns'
 import { useUserSettingsStore } from '@/stores/userSettings'
-import PreviousRunNote from './PreviousRunNote.vue'
+import RunComparisonNote from './RunComparisonNote.vue'
 
 const TimeSeriesWindowComponent = defineAsyncComponent(
   () => import('./TimeSeriesWindowComponent.vue'),
@@ -36,8 +48,18 @@ export const Window = defineComponent({
     engine: { type: String, default: 'v5' },
     /** The display of a node in place of that of a filter */
     node: { type: Boolean, default: false },
+    /** The task runs that the user picked */
+    picked: { type: Array as PropType<string[]>, default: () => [] },
   },
   setup(props) {
+    const taskRunsStore = useTaskRunsStore()
+    taskRunsStore.clearSelectedTaskRuns()
+    for (const taskRunId of props.picked)
+      taskRunsStore.toggleTaskRun({ taskRunId } as TaskRun)
+    watchEffect(() =>
+      setThemeSetting(props.theme === 'dark' ? 'dark' : 'light'),
+    )
+    onUnmounted(() => setThemeSetting('auto'))
     const baseUrl = `${window.location.origin}/test-fews`
     configManager.update({ VITE_FEWS_WEBSERVICES_URL: baseUrl })
     provideHostWebserviceContext({
@@ -204,7 +226,7 @@ export const States = defineComponent({
               marginBottom: '12px',
             },
           },
-          h(PreviousRunNote, {
+          h(RunComparisonNote, {
             state,
             choices: name === 'imprecise' ? choices : [],
             choice: choices[0].value,

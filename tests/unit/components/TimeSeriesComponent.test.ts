@@ -150,6 +150,21 @@ vi.mock('@/services/usePreviousRun', () => ({
     series: ref({}),
   }),
 }))
+vi.mock('@/stores/taskRuns', () => ({
+  useTaskRunsStore: () => ({ selectedTaskRunIds: [] }),
+}))
+vi.mock('@/services/useRunComparison', () => ({
+  useRunComparison: () => ({
+    isAvailable: ref(false),
+    isOn: ref(false),
+    toggle: vi.fn(),
+    choices: ref([]),
+    choice: ref(undefined),
+    sourceKey: ref(undefined),
+    hasEnsembles: ref(false),
+    state: ref(undefined),
+  }),
+}))
 vi.mock('@/services/useEnsembleChartConfig', () => ({
   useEnsembleChartConfig: (config: unknown) => config,
 }))

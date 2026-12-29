@@ -5,7 +5,9 @@
   <section
     ref="note"
     :tabindex="isScrollable ? 0 : -1"
-    :aria-label="t('previousRun.show')"
+    :aria-label="
+      t(several || names ? 'runComparison.show' : 'previousRun.show')
+    "
     :aria-busy="state.type === 'loading'"
     class="tw:max-h-[min(40%,max(4rem,100%-15.5rem))] tw:shrink-0 tw:overflow-y-auto tw:border-0 tw:border-t tw:border-solid tw:border-border tw:bg-surface tw:px-2 tw:py-1 tw:text-(length:--ui-font-size) tw:leading-snug tw:text-on-surface"
     data-testid="previous-run-note"
@@ -29,17 +31,19 @@
       <!-- Always there, as readers only follow a region that they know -->
       <div
         aria-live="polite"
-        :class="{ 'tw:w-full': ready }"
+        :class="{ 'tw:w-full': !message }"
         data-testid="previous-run-result"
       >
         <template v-if="message">{{ message }}</template>
-        <template v-else>
-          <ul
-            class="tw:m-0 tw:flex tw:list-none tw:flex-wrap tw:gap-x-6 tw:p-0"
-          >
-            <li v-for="text in levelTexts" :key="text">{{ text }}</li>
-            <li>{{ maximumText }}</li>
-          </ul>
+        <RunComparisonTable v-else-if="table" v-bind="table" />
+        <ul
+          v-else
+          class="tw:m-0 tw:flex tw:list-none tw:flex-wrap tw:gap-x-6 tw:p-0"
+        >
+          <li v-for="text in levelTexts" :key="text">{{ text }}</li>
+          <li>{{ maximumText }}</li>
+        </ul>
+        <template v-if="!message">
           <p v-if="remarks.length > 0" class="tw:m-0">
             {{ remarks.join(' ') }}
           </p>
@@ -83,9 +87,17 @@ import type {
   PreviousRunChoice,
   PreviousRunState,
 } from '@/services/usePreviousRun'
+import type { NamedRun, RunComparisonState } from '@/services/useRunComparison'
+import RunComparisonTable, {
+  type RunComparisonRow,
+} from './RunComparisonTable.vue'
+
+type SeveralRunsState = Extract<RunComparisonState, { type: 'several' }>
 
 const props = defineProps<{
-  state: PreviousRunState
+  state: PreviousRunState | Exclude<RunComparisonState, { type: 'two' }>
+  /** What the two runs are called, when that is not this and the previous run */
+  names?: { current: NamedRun; previous: NamedRun }
   choices: PreviousRunChoice[]
   /** Some of the series are ensembles, which are not in the choices */
   hasEnsembles?: boolean
@@ -125,17 +137,37 @@ watch(canRetry, async () => {
 const ready = computed(() =>
   props.state.type === 'ready' ? props.state : undefined,
 )
+const several = computed(() =>
+  props.state.type === 'several' ? props.state : undefined,
+)
 const heading = computed(() => {
-  const { t0 } = props.state
+  if (several.value) return t('runComparison.show')
+  if (props.names) {
+    const { current, previous } = props.names
+    if (!ready.value) return t('runComparison.show')
+    const values = { run: current.title, other: previous.title }
+    return t('runComparison.heading', values)
+  }
+  const { t0 } = props.state as PreviousRunState
   if (!t0) return t('previousRun.show')
   return t(`previousRun.${ready.value ? 'heading' : 'name'}`, { t0 })
 })
-const message = computed(() =>
-  ready.value ? undefined : t(`previousRun.state.${props.state.type}`),
-)
+const message = computed(() => {
+  if (ready.value || several.value) return undefined
+  const texts = props.names ? 'runComparison' : 'previousRun'
+  const run = props.state.type === 'alreadyShown' ? props.state.shownAs : ''
+  return t(`${texts}.state.${props.state.type}`, { run })
+})
 
 const withUnit = (value: number) =>
-  [toShownValue(value), ready.value?.unit].filter(Boolean).join(' ')
+  [toShownValue(value), (ready.value ?? several.value)?.unit]
+    .filter(Boolean)
+    .join(' ')
+/** In a sentence, and at its start */
+const getInText = (name: 'current' | 'previous') =>
+  props.names?.[name].name ?? t(`previousRun.inText.${name}`)
+const getRunName = (name: 'current' | 'previous') =>
+  props.names?.[name].name ?? t(`previousRun.run.${name}`)
 
 const MINUTE = 60_000
 
@@ -181,7 +213,12 @@ function inBrackets(differences: DifferenceText[]): string {
   if (differences.length === 0) return ''
   const first = differences.findIndex(({ isEqual }) => !isEqual)
   const texts = differences.map(({ text }, index) =>
-    index === first ? t('previousRun.thisRun', { difference: text }) : text,
+    index === first
+      ? t('previousRun.thisRun', {
+          run: getInText('current'),
+          difference: text,
+        })
+      : text,
   )
   return ` (${texts.join(', ')})`
 }
@@ -190,6 +227,9 @@ const getLevelName = ({ value, names }: ComparedLevel) =>
   [toShownValue(value), names.join(' / ')]
     .filter((part) => part !== '')
     .join(' ')
+
+const toList = (levels: ComparedLevel[]) =>
+  new Intl.ListFormat(locale.value).format(levels.map(getLevelName))
 
 function getPassageText(passage: RunPassage): string {
   if (passage.type === 'from' || passage.type === 'later')
@@ -203,9 +243,7 @@ function getPassageText(passage: RunPassage): string {
 function getLevelText(comparison: LevelComparison): string {
   const { levels, current, previous, difference } = comparison
   const types = [current.type, previous.type]
-  const names = new Intl.ListFormat(locale.value).format(
-    levels.map(getLevelName),
-  )
+  const names = toList(levels)
   if (types.every((type) => type === 'below'))
     return t('previousRun.bothBelow', { levels: names })
   if (types.every((type) => type === 'below' || type === 'notAbove'))
@@ -213,6 +251,8 @@ function getLevelText(comparison: LevelComparison): string {
   return (
     t('previousRun.level', {
       level: names,
+      thisRun: getInText('current'),
+      otherRun: getInText('previous'),
       current: getPassageText(current),
       previous: getPassageText(previous),
     }) + inBrackets(getTimeTexts(difference))
@@ -229,6 +269,8 @@ const maximumText = computed(() => {
   const getText = ({ max, maxTime }: RunMaximum) =>
     t('previousRun.valueOn', { value: withUnit(max), time: format(maxTime) })
   const text = t('previousRun.highest', {
+    thisRun: getInText('current'),
+    otherRun: getInText('previous'),
     current: getText(current),
     previous: getText(previous),
   })
@@ -238,9 +280,11 @@ const maximumText = computed(() => {
 })
 
 /** What one of the runs does at or after the end of the shared time */
-function getRemarks(run: RunMaximum, name: 'current' | 'previous'): string[] {
-  const { isRising, endsAt, later, maxTime } = run
-  const values = { run: t(`previousRun.run.${name}`) }
+function getRemarks(
+  { isRising, endsAt, later, maxTime }: RunMaximum,
+  run: string,
+): string[] {
+  const values = { run }
   const texts: string[] = []
   if (isRising) {
     const key = endsAt === undefined ? 'rising' : 'endsRising'
@@ -256,25 +300,30 @@ function getRemarks(run: RunMaximum, name: 'current' | 'previous'): string[] {
   return texts
 }
 const remarks = computed(() => {
+  if (several.value) return getSeveralRemarks(several.value)
   const comparison = ready.value?.comparison
   if (!comparison) return []
   return [
-    ...getRemarks(comparison.current, 'current'),
-    ...getRemarks(comparison.previous, 'previous'),
+    ...getRemarks(comparison.current, getRunName('current')),
+    ...getRemarks(comparison.previous, getRunName('previous')),
   ]
 })
 
 const caveats = computed(() => {
-  const comparison = ready.value?.comparison
+  const { value: other } = several
+  const comparison = ready.value?.comparison ?? other?.comparison
   if (!comparison) return []
   const { imprecision } = comparison
-  const withGaps = (['current', 'previous'] as const).filter(
-    (name) => comparison[name].hasGaps,
-  )
+  const withGaps =
+    'levels' in comparison && other
+      ? other.runs
+          .filter((_, index) => other.comparison.runs[index].maximum?.hasGaps)
+          .map(({ name }) => name)
+      : (['current', 'previous'] as const)
+          .filter((name) => ready.value?.comparison[name].hasGaps)
+          .map(getRunName)
   return [
-    ...withGaps.map((name) =>
-      t('previousRun.gaps', { run: t(`previousRun.run.${name}`) }),
-    ),
+    ...withGaps.map((run) => t('previousRun.gaps', { run })),
     ...(imprecision
       ? [
           t('charts.passages.imprecise', {
@@ -284,5 +333,95 @@ const caveats = computed(() => {
       : []),
     ...(props.hasEnsembles ? [t('previousRun.noEnsembles')] : []),
   ]
+})
+
+/** What the table has no column for */
+function getSeveralRemarks(state: SeveralRunsState): string[] {
+  const { runs, comparison, hasOtherModels } = state
+  const { lowLevels, isBelowLowLevels } = comparison
+  const ends = comparison.runs.map(({ maximum }) => maximum?.endsAt)
+  // When all end at one time, that is the end in the caption
+  const isOneEnd = new Set(ends).size === 1
+  return [
+    ...(lowLevels.length > 0
+      ? [
+          t(`runComparison.${isBelowLowLevels ? 'below' : 'notAbove'}`, {
+            levels: toList(lowLevels),
+          }),
+        ]
+      : []),
+    ...comparison.runs.flatMap(({ type, maximum }, index) =>
+      type === 'compared' && maximum
+        ? getRemarks(
+            { ...maximum, endsAt: isOneEnd ? undefined : maximum.endsAt },
+            runs[index].name,
+          )
+        : [],
+    ),
+    ...(hasOtherModels ? [t('runComparison.otherModels')] : []),
+  ]
+}
+
+function getCellText(passage: RunPassage): string {
+  if (passage.type === 'from' || passage.type === 'later')
+    return t(`runComparison.${passage.type}`, { time: format(passage.time) })
+  const key = passage.type === 'fromStart' ? 'fromStart' : 'never'
+  return t(`runComparison.${key}`)
+}
+
+const NOTHING = '–'
+
+const table = computed(() => {
+  if (!several.value) return undefined
+  const { runs, comparison } = several.value
+  const { start, end, levels } = comparison
+  const rows = runs.map(({ title, isFailed }, index): RunComparisonRow => {
+    const { type, maximum, difference, passages } = comparison.runs[index]
+    if (type === 'noValues')
+      return {
+        name: title,
+        cells: [
+          NOTHING,
+          NOTHING,
+          t(`runComparison.${isFailed ? 'notLoaded' : 'noForecast'}`),
+        ],
+        lastSpan: 1 + levels.length,
+      }
+    const { max, maxTime } = maximum!
+    const highest = [withUnit(max), format(maxTime)]
+    if (type === 'rising')
+      return {
+        name: title,
+        cells: [...highest, t('runComparison.rising')],
+        lastSpan: 1 + levels.length,
+      }
+    const texts = difference
+      ? [getValueText(difference.value), ...getTimeTexts(difference.time)]
+      : []
+    return {
+      name: title,
+      cells: [
+        ...highest,
+        texts.map(({ text }) => text).join(', ') || NOTHING,
+        ...passages.map(getCellText),
+      ],
+    }
+  })
+  return {
+    caption: t('runComparison.caption', {
+      start: format(start),
+      end: format(end),
+    }),
+    headings: [
+      t('runComparison.run'),
+      t('runComparison.highest'),
+      t('runComparison.when'),
+      t('runComparison.against', { run: runs[0].name }),
+      ...levels.map((level) =>
+        t('runComparison.above', { level: getLevelName(level) }),
+      ),
+    ],
+    rows,
+  }
 })
 </script>

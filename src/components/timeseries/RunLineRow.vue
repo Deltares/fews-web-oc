@@ -79,30 +79,26 @@
         </ul>
       </UiPopover>
     </template>
-    <UiButton
+    <RunLineSwitch
       v-if="previousRun"
-      variant="outlined"
-      size="sm"
-      prepend-icon="mdi-history"
-      class="tw:shrink-0"
-      :class="{ 'tw:px-1!': level >= Level.Compact }"
-      :active="previousRun.isOn"
-      :aria-pressed="previousRun.isOn"
-      :aria-label="hasPreviousRunText ? undefined : t('previousRun.show')"
-      :title="hasPreviousRunText ? undefined : t('previousRun.show')"
+      icon="mdi-history"
+      :label="t('previousRun.show')"
+      :is-on="previousRun.isOn"
+      :show-text="hasSwitchText"
+      :probe="probe"
       :data-testid="probe ? undefined : 'run-line-previous'"
       @click="emit('toggle-previous-run')"
-    >
-      <!-- On is a check mark, not only a colour. It takes no room of its own
-           beside the icon, and the copy for measuring always has it. -->
-      <span v-if="hasPreviousRunText">{{ t('previousRun.show') }}</span>
-      <UiIcon
-        v-if="previousRun.isOn || (probe && hasPreviousRunText)"
-        name="mdi-check"
-        size="sm"
-        :class="hasPreviousRunText ? '' : 'tw:absolute tw:right-0 tw:bottom-0'"
-      />
-    </UiButton>
+    />
+    <RunLineSwitch
+      v-if="comparison"
+      icon="mdi-table"
+      :label="t('runComparison.show')"
+      :is-on="comparison.isOn"
+      :show-text="hasSwitchText"
+      :probe="probe"
+      :data-testid="probe ? undefined : 'run-line-comparison'"
+      @click="emit('toggle-comparison')"
+    />
     <UiButton
       v-if="newerRun"
       variant="text"
@@ -130,11 +126,11 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '@/components/ui/button/UiButton.vue'
-import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import UiPopover from '@/components/ui/popover/UiPopover.vue'
 import { selectShownRuns, type DisplayRun } from '@/lib/runs/displayRuns'
 import RunLineEntry from './RunLineEntry.vue'
 import RunLineMore from './RunLineMore.vue'
+import RunLineSwitch from './RunLineSwitch.vue'
 import { RunLineLevel as Level } from './runLineLevel'
 
 const props = defineProps<{
@@ -145,6 +141,8 @@ const props = defineProps<{
   newerRun?: { hint: string } | null
   /** The switch for the previous run in the chart, when it can have one */
   previousRun?: { isOn: boolean } | null
+  /** The switch for the comparison of the runs, when there is one */
+  comparison?: { isOn: boolean } | null
   level: number
   /** The run index of the series names, also for a single run */
   showIndex: boolean
@@ -154,6 +152,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'open-task-overview': []
   'toggle-previous-run': []
+  'toggle-comparison': []
 }>()
 
 const { t } = useI18n()
@@ -166,7 +165,7 @@ const nameRoom = computed(() => {
   return props.level >= Level.ShortNames ? 'short' : 'full'
 })
 
-const hasPreviousRunText = computed(() => props.level < Level.Compact)
+const hasSwitchText = computed(() => props.level < Level.Compact)
 
 // The runs that are only in the list
 const listCount = computed(() => {

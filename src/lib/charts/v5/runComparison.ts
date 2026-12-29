@@ -68,6 +68,15 @@ export interface CompareOptions {
   levels: ComparedLevel[]
   /** The end of the period of the values */
   periodEnd?: Date
+  /** The time to compare, when more runs than these two have to share it */
+  shared?: SharedTime
+}
+
+export interface SharedTime {
+  /** The latest T0: the values before it are not of a forecast in each run */
+  t0: number
+  start: number
+  end: number
 }
 
 /** All digits that FEWS gives, as numbers of single precision */
@@ -199,27 +208,41 @@ export function getUniqueLevels(
   return unique.toSorted((a, b) => a.value - b.value)
 }
 
+export const getForecast = ({ data }: RunValues, t0: number) => {
+  const values = slice(data, t0)
+  return { data: values, scan: scanLevel(values, NO_LEVEL) }
+}
+
 /**
  * Two runs of one series, only over the time that the forecasts of both have
  * values for: neither the values before T0 nor those that only one of them has
  * say anything about the difference. Undefined without such a time.
  */
-export function compareRuns({
+export function compareRuns(
+  options: CompareOptions,
+): RunComparison | undefined {
+  const comparison = compareEachLevel(options)
+  return comparison && { ...comparison, levels: mergeLevels(comparison.levels) }
+}
+
+/** As `compareRuns`, with each of the levels in their own order */
+export function compareEachLevel({
   current,
   previous,
   levels,
   periodEnd,
+  shared,
 }: CompareOptions): RunComparison | undefined {
-  const t0 = Math.max(current.t0.getTime(), previous.t0.getTime())
+  const t0 = shared?.t0 ?? Math.max(current.t0.getTime(), previous.t0.getTime())
   const runs = [current, previous].map((run) => {
-    const data = slice(run.data, t0)
-    return { run, data, forecast: scanLevel(data, NO_LEVEL) }
+    const { data, scan } = getForecast(run, t0)
+    return { run, data, forecast: scan }
   })
   const [first, second] = runs.map(({ forecast }) => forecast)
   if (!first || !second) return undefined
 
-  const start = Math.max(first.first, second.first)
-  const end = Math.min(first.last, second.last)
+  const start = shared?.start ?? Math.max(first.first, second.first)
+  const end = shared?.end ?? Math.min(first.last, second.last)
   // Once, as a scan is kept by its values
   const split = runs.map(({ data }) => splitValues(data, start, end))
   const [ofCurrent, ofPrevious] = split
@@ -284,7 +307,7 @@ export function compareRuns({
   return {
     start,
     end,
-    levels: mergeLevels(compared),
+    levels: compared,
     ...maxima,
     ...(canCompare
       ? {
