@@ -10,6 +10,7 @@ test.describe('Page metadata', () => {
     )
   })
 
+  // The start page without a topology is About, so the title starts with that
   test('applies the configured title and favicon during startup', async ({
     page,
   }) => {
@@ -28,14 +29,14 @@ test.describe('Page metadata', () => {
 
     await page.goto('/')
 
-    await expect(page).toHaveTitle('Configured Web OC title')
+    await expect(page).toHaveTitle('About – Configured Web OC title')
     await expect(page.locator("link[rel='icon']")).toHaveAttribute(
       'href',
       /\/resources\/static\/configured-favicon\.svg$/,
     )
   })
 
-  test('keeps the default title and favicon when not configured', async ({
+  test('has the name of the app and the default favicon when not configured', async ({
     page,
   }) => {
     await page.route('**/weboc/config?documentFormat=PI_JSON', (route) =>
@@ -48,7 +49,8 @@ test.describe('Page metadata', () => {
     await page.goto('/')
     await expect(page.locator('body > #app[data-v-app]')).not.toBeEmpty()
 
-    await expect(page).toHaveTitle('Delft-FEWS WebOC')
+    // The VITE_APP_NAME of the E2E tests, like the login page
+    await expect(page).toHaveTitle('About – WebOC E2E Tests')
     await expect(page.locator("link[rel='icon']")).toHaveAttribute(
       'href',
       '/images/favicon.ico',
