@@ -26,11 +26,12 @@ export function useTaskRunSelection(
   const taskRunsStore = useTaskRunsStore()
   const taskRuns = computed(() => taskRunsStore.sortedSelectedTaskRuns)
 
+  // Both only go to picks that do not leave the maps, see `toggleTaskRun`
   watch(
-    () => taskRuns.value.length,
+    () => taskRunsStore.mapTaskRunIds.length,
     (count, oldCount) => {
       if (count > 0 && oldCount === 0) {
-        taskRunId.value = taskRuns.value[0].taskRunId
+        taskRunId.value = taskRunsStore.mapTaskRunIds[0]
       }
     },
   )
@@ -38,11 +39,12 @@ export function useTaskRunSelection(
   // Only away from a run that was picked and is no longer: the current run
   // that the user chose stays, as long as there are picks to choose from
   watch(
-    () => taskRunsStore.selectedTaskRunIds,
-    (ids, oldIds) => {
+    [() => taskRunsStore.selectedTaskRunIds, () => taskRunsStore.mapTaskRunIds],
+    ([ids, mapIds], [oldIds, oldMapIds]) => {
       const shown = taskRunId.value
       if (!shown || ids.includes(shown)) return
-      if (ids.length === 0 || oldIds.includes(shown)) taskRunId.value = ids[0]
+      const isCleared = ids.length === 0 && oldMapIds.length > 0
+      if (isCleared || oldIds.includes(shown)) taskRunId.value = mapIds[0]
     },
   )
 

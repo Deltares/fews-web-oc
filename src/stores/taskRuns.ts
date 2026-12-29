@@ -11,6 +11,18 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
    * among the current ones, while the map keeps them.
    */
   const keptTaskRuns = ref<TaskRun[]>([])
+  /** The picks that a map does not go to by itself */
+  const idsLeftOffMaps = ref(new Set<string>())
+  /** Of a run the previous one, by their ids, as far as that is known */
+  const previousRunIds = ref(new Map<string, string>())
+
+  function setPreviousRuns(
+    pairs: readonly [taskRunId: string, previousTaskRunId: string][],
+  ) {
+    for (const [taskRunId, previousTaskRunId] of pairs) {
+      previousRunIds.value.set(taskRunId, previousTaskRunId)
+    }
+  }
 
   function getTaskRunById(taskRunId: string | undefined) {
     if (!taskRunId) return
@@ -28,11 +40,17 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
     if (!isKept) keptTaskRuns.value.push({ ...taskRun })
   }
 
-  function toggleTaskRun(taskRun: TaskRun) {
+  /**
+   * Picks a run or takes it away. With `leaveMaps` no map goes to a new pick:
+   * it keeps what it shows.
+   */
+  function toggleTaskRun(taskRun: TaskRun, { leaveMaps = false } = {}) {
     const index = selectedTaskRuns.value.findIndex(
       (tr) => tr.taskRunId === taskRun.taskRunId,
     )
+    idsLeftOffMaps.value.delete(taskRun.taskRunId)
     if (index === -1) {
+      if (leaveMaps) idsLeftOffMaps.value.add(taskRun.taskRunId)
       selectedTaskRuns.value.push(taskRun)
     } else {
       selectedTaskRuns.value.splice(index, 1)
@@ -102,6 +120,7 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
     // Avoid unnecessary reactivity
     if (selectedTaskRuns.value.length === 0) return
     selectedTaskRuns.value = []
+    idsLeftOffMaps.value.clear()
   }
 
   const sortedCurrentTaskRuns = computed(() =>
@@ -118,10 +137,21 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
     return previous?.join() === ids.join() ? previous : ids
   })
 
+  /** The picked runs that a map goes to by itself */
+  const mapTaskRunIds = computed<string[]>((previous) => {
+    const ids = selectedTaskRunIds.value.filter(
+      (id) => !idsLeftOffMaps.value.has(id),
+    )
+    return previous?.join() === ids.join() ? previous : ids
+  })
+
   return {
     currentTaskRuns,
     selectedTaskRuns,
     selectedTaskRunIds,
+    mapTaskRunIds,
+    previousRunIds,
+    setPreviousRuns,
     sortedCurrentTaskRuns,
     sortedSelectedTaskRuns,
     getTaskRunById,

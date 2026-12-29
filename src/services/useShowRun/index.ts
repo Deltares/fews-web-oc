@@ -90,7 +90,7 @@ export function useShowRun() {
     if (!found) return isKnown ? 'noData' : 'unknown'
     taskRunsStore.renewTaskRuns([found])
     if (found.isCurrent) {
-      const isBehind = hasMap.value && taskRunsStore.selectedTaskRuns.length > 0
+      const isBehind = hasMap.value && taskRunsStore.mapTaskRunIds.length > 0
       return isBehind ? 'currentBehindPicked' : 'current'
     }
     await pick(found)
@@ -112,13 +112,15 @@ export function useShowRun() {
     }
     // Charts show all picked runs, but a map one of them: the first one that is
     // picked while there is none, see useTaskRunSelection
+    const mapIds = new Set(taskRunsStore.mapTaskRunIds)
     taskRunsStore.clearSelectedTaskRuns()
     await nextTick()
     taskRunsStore.toggleTaskRun(run)
     await nextTick()
     for (const other of picked) {
       if (!taskRunsStore.taskRunIsSelected(other)) {
-        taskRunsStore.toggleTaskRun(other)
+        const leaveMaps = !mapIds.has(other.taskRunId)
+        taskRunsStore.toggleTaskRun(other, { leaveMaps })
       }
     }
   }

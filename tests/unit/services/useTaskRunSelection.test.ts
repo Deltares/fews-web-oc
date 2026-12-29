@@ -178,3 +178,29 @@ it('goes back to a current run that it only learned of later', () => {
   toggleTaskRun()
   expect(taskRunId.value).toBe('now')
 })
+
+it('does not go by itself to a pick that leaves the maps', async () => {
+  const taskRunId = ref<string>()
+  useTaskRunSelection(taskRunId)
+  const store = useTaskRunsStore()
+
+  store.toggleTaskRun(run('quiet', 1), { leaveMaps: true })
+  await nextTick()
+  expect(taskRunId.value).toBeUndefined()
+
+  // The first tick after it moves the map, as without it
+  store.toggleTaskRun(run('a', 2))
+  await nextTick()
+  expect(taskRunId.value).toBe('a')
+
+  // And the map does not go to the other one when that goes
+  store.toggleTaskRun(run('a', 2))
+  await nextTick()
+  expect(taskRunId.value).toBeUndefined()
+
+  // Also a map that shows the current run stays on it
+  taskRunId.value = 'current'
+  store.toggleTaskRun(run('quiet', 1))
+  await nextTick()
+  expect(taskRunId.value).toBe('current')
+})
