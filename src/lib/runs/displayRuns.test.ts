@@ -151,12 +151,11 @@ describe('getDisplayRuns', () => {
   })
 
   it('says that a run is a what-if', () => {
-    const whatIfScenario = { id: 'dry', name: 'Dry', properties: [] }
     const [run] = getDisplayRuns({
       series: [item('Level [1]', 'a', 'run-a')],
       resources: { a: resource({ forecastDate: T0 }) },
       forecastLegend: LEGEND,
-      taskRuns: [taskRun({ whatIfScenario } as unknown as Partial<TaskRun>)],
+      taskRuns: [taskRun({ isWhatIf: true })],
     })
     expect(run.isWhatIf).toBe(true)
   })

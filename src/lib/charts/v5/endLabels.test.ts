@@ -135,6 +135,10 @@ describe('placeEndLabels', () => {
     expect(getPlaces(end('a', 50, 47))).toEqual([33])
     expect(getPlaces(end('a', 50, 55))).toEqual([67])
     expect(getPlaces(end('a', 50, 47), end('b', 50, 30))).toEqual([30, 67])
+    // The other labels make room, in the same order
+    expect(
+      getPlaces(end('a', 50, 33), end('b', 50, 47), end('c', 50, 61)),
+    ).toEqual([19, 33, 67])
   })
 
   it('has no label for an end above or below the plot', () => {

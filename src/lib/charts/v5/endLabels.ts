@@ -180,8 +180,11 @@ export function placeEndLabels(
     if (column) column.push(place)
     else columns.push([place])
   }
-  for (const column of columns) spread(column, ...getRoom(column, plot, covers))
-  avoidNames(places, names, plot)
+  for (const column of columns) {
+    const room = getRoom(column, plot, covers)
+    spread(column, ...room)
+    avoidNames(column, names, room)
+  }
 
   return places.map(({ end, point, left, width, y, anchor }) => ({
     ...end,
@@ -197,33 +200,50 @@ const overlaps = (a: Box, b: Box) =>
   a.y < b.y + b.height &&
   b.y < a.y + a.height
 
-/** Puts a label that is under a name just above or below it, when that is free */
-function avoidNames(places: Place[], names: Box[], plot: Box) {
-  const getBox = ({ left, width }: Place, y: number): Box => ({
-    x: left,
-    y: y - ROW / 2,
-    width,
-    height: ROW,
-  })
-  for (const place of places) {
-    const name = names.find((box) => overlaps(getBox(place, place.y), box))
-    if (!name) continue
-    const others = places
-      .filter((other) => other !== place)
-      .map((other) => getBox(other, other.y))
-    const free = [name.y - ROW / 2, name.y + name.height + ROW / 2]
-      .toSorted((a, b) => Math.abs(a - place.y) - Math.abs(b - place.y))
-      .find((y) => {
-        const box = getBox(place, y)
-        const isInside =
-          box.y >= plot.y && box.y + box.height <= plot.y + plot.height
-        const isFree = [...names, ...others].every(
-          (other) => !overlaps(box, other),
-        )
-        return isInside && isFree
+/** Moves the labels that are under a name to the nearest side of it with room */
+function avoidNames(column: Place[], names: Box[], room: Room) {
+  for (const [index, place] of column.entries()) {
+    if (!findName(place, place.y, names)) continue
+    const [best] = ([-1, 1] as const)
+      .flatMap((direction) => {
+        const moved = pushFrom(column, index, direction, names, room)
+        return moved ? [moved] : []
       })
-    place.y = free ?? place.y
+      .toSorted((a, b) => a.distance - b.distance)
+    best?.heights.forEach((y, other) => (column[other].y = y))
   }
+}
+
+const findName = ({ left, width }: Place, y: number, names: Box[]) =>
+  names.find((name) =>
+    overlaps({ x: left, y: y - ROW / 2, width, height: ROW }, name),
+  )
+
+/** The heights after a label goes up or down, with the next ones before it */
+function pushFrom(
+  column: Place[],
+  start: number,
+  direction: -1 | 1,
+  names: Box[],
+  [top, bottom]: Room,
+) {
+  const heights = column.map(({ y }) => y)
+  let distance = 0
+  let limit = heights[start]
+  for (let index = start; column[index]; index += direction) {
+    const place = column[index]
+    let y = direction * Math.max(direction * place.y, direction * limit)
+    for (let name = findName(place, y, names); name;) {
+      const edge = direction < 0 ? name.y : name.y + name.height
+      y = edge + direction * (ROW / 2 + 0.01)
+      name = findName(place, y, names)
+    }
+    if (y < top || y > bottom) return undefined
+    distance += Math.abs(y - place.y)
+    heights[index] = y
+    limit = y + direction * ROW
+  }
+  return { heights, distance }
 }
 
 /** The first place from the top where a text down along a line is free */
@@ -238,12 +258,10 @@ export function getFreeTop(
   return y + text.height <= plot.y + plot.height ? y : plot.y
 }
 
+type Room = [top: number, bottom: number]
+
 /** The highest and lowest place for a label in a column */
-function getRoom(
-  column: Place[],
-  plot: Box,
-  covers: Box[],
-): [top: number, bottom: number] {
+function getRoom(column: Place[], plot: Box, covers: Box[]): Room {
   const whole = [plot.y + ROW / 2, plot.y + plot.height - ROW / 2] as const
   let [top, bottom] = whole
   for (const cover of covers) {
