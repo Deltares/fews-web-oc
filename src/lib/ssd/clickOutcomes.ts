@@ -43,7 +43,7 @@ export function createClickOutcomes(onFailed: (objectId: string) => void) {
     const hasFailed = outcomes.some(
       (outcome) => !outcome || outcome === 'failed',
     )
-    const hasWorked = outcomes.some((outcome) => outcome === 'worked')
+    const hasWorked = outcomes.includes('worked')
     if (hasFailed && !hasWorked) onFailed(click.objectId)
   }
 
