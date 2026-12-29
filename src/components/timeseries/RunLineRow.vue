@@ -50,7 +50,7 @@
           variant="text"
           size="sm"
           class="tw:shrink-0"
-          :class="morePadding"
+          :class="[morePadding, INSET_RING]"
           :aria-label="moreLabel"
         >
           <RunLineMore
@@ -71,7 +71,7 @@
               variant="text"
               size="sm"
               class="tw:shrink-0"
-              :class="morePadding"
+              :class="[morePadding, INSET_RING]"
               :aria-label="moreLabel"
               data-testid="run-line-more"
             >
@@ -95,6 +95,7 @@
         size="sm"
         prepend-icon="mdi-cog-sync-outline"
         class="tw:ms-auto tw:shrink-0 tw:text-primary!"
+        :class="INSET_RING"
         :aria-label="t('runLine.newerRunInProgress')"
         :title="newerRun.hint"
         :data-testid="probe ? undefined : 'run-line-newer'"
@@ -121,7 +122,6 @@
         icon="mdi-table"
         :label="t('runComparison.show')"
         :is-on="comparison.isOn"
-        :show-text="switchText"
         :data-testid="probe ? undefined : 'run-line-comparison'"
         @click="emit('toggle-comparison')"
       />
@@ -131,7 +131,6 @@
         :label="t('previousRun.show')"
         :is-on="previousRun.isOn"
         :busy="previousRun.isBusy && !probe"
-        :show-text="switchText"
         :data-testid="probe ? undefined : 'run-line-previous'"
         @click="emit('toggle-previous-run')"
       />
@@ -153,7 +152,7 @@ import { selectShownRuns, type DisplayRun } from '@/lib/runs/displayRuns'
 import RunLineEntry from './RunLineEntry.vue'
 import RunLineMore from './RunLineMore.vue'
 import RunLineSwitch from './RunLineSwitch.vue'
-import type { PreviousRunAnswer } from '@/services/usePreviousRun'
+import type { PreviousRunMessage } from '@/services/usePreviousRun'
 import { RunLineLevel as Level } from './runLineLevel'
 
 const props = defineProps<{
@@ -166,13 +165,11 @@ const props = defineProps<{
   previousRun?: {
     isOn: boolean
     isBusy?: boolean
-    answer?: PreviousRunAnswer
+    message?: PreviousRunMessage
   } | null
   /** The switch for the comparison of the runs, when there is one */
   comparison?: { isOn: boolean } | null
   level: number
-  /** The switches have their text, and not their icon alone */
-  switchText: boolean
   /** The run index of the series names, also for a single run */
   showIndex: boolean
   /** The copy for measuring: no list, and nothing that tests look for */
@@ -198,15 +195,23 @@ const gap = computed(() =>
   props.level >= Level.Compact ? 'tw:gap-x-1' : 'tw:gap-x-3',
 )
 
+// The text of the line cuts off what is outside it, also the ring of a button
+// with the focus. So that ring is drawn inside the button
+const INSET_RING = 'tw:focus-visible:-outline-offset-2!'
+
 // Without room the button to the list is narrower
 const morePadding = computed(() =>
   props.level >= Level.Compact ? 'tw:px-1!' : '',
 )
 
 const previousRunText = computed(() => {
-  const { isBusy, answer } = props.previousRun ?? {}
+  const { isBusy, message } = props.previousRun ?? {}
   if (isBusy) return t('common.loading')
-  return answer ? t(`previousRun.state.${answer}`) : ''
+  if (!message) return ''
+  return t(
+    `previousRun.state.${message.type}`,
+    message.type === 'notInRun' ? { series: message.series } : {},
+  )
 })
 
 // The runs that are only in the list

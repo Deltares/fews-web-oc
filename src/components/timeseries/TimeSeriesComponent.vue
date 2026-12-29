@@ -689,7 +689,7 @@ const {
   toggle: togglePreviousRun,
   retry: retryPreviousRun,
   state: previousRunState,
-  answer: previousRunAnswer,
+  message: previousRunMessage,
   choices: previousRunChoices,
   choice: previousRunChoice,
   chooseSeries: choosePreviousRunOf,
@@ -714,7 +714,7 @@ const previousRunSwitch = computed(() =>
     ? {
         isOn: isPreviousRunOn.value,
         isBusy: isPreviousRunBusy.value,
-        answer: previousRunAnswer.value,
+        message: previousRunMessage.value,
       }
     : null,
 )

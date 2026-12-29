@@ -823,7 +823,7 @@
     "remove": "{name} aus dieser Liste entfernen",
     "answer": {
       "current": "Dies ist jetzt der aktuelle Lauf: Karte und Diagramme zeigen ihn.",
-      "currentBehindPicked": "Dies ist jetzt der aktuelle Lauf. Die Karte zeigt einen ausgewählten Lauf: Schalten Sie diesen aus, um den aktuellen zu sehen.",
+      "currentBehindOther": "Dies ist jetzt der aktuelle Lauf. Die Karte zeigt einen anderen Lauf: Schalten Sie diesen aus, um den aktuellen zu sehen.",
       "noData": "Diese Anzeige hat keine Daten dieses Laufs.",
       "elsewhere": "Der Lauf ist ausgewählt. Öffnen Sie die Karte oder die Diagramme, um ihn zu sehen.",
       "unknown": "FEWS kennt diesen Lauf nicht mehr.",

@@ -26,7 +26,7 @@ import { useTaskRunsStore } from '@/stores/taskRuns'
 export type ShowRunAnswer =
   | 'shown'
   | 'current'
-  | 'currentBehindPicked'
+  | 'currentBehindOther'
   | 'noData'
   | 'elsewhere'
   | 'unknown'
@@ -91,12 +91,11 @@ export function useShowRun() {
     if (!found) return isKnown ? 'noData' : 'unknown'
     taskRunsStore.renewTaskRuns([found])
     if (found.isCurrent) {
-      // A map that shows a picked run does not show this one
-      const { shownIds } = useMapRunsStore()
-      const isBehind = taskRunsStore.selectedTaskRunIds.some(
-        (id) => id !== found.taskRunId && shownIds.has(id),
+      // A map that was put on a run, a pick or a former current one, keeps it
+      const isBehind = [...useMapRunsStore().shownIds].some(
+        (id) => id !== undefined && id !== found.taskRunId,
       )
-      return isBehind ? 'currentBehindPicked' : 'current'
+      return isBehind ? 'currentBehindOther' : 'current'
     }
     await pick(found)
     return canShowRuns.value ? 'shown' : 'elsewhere'

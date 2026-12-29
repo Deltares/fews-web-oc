@@ -24,6 +24,7 @@ import TaskRunControl from '@/components/wms/TaskRunControl.vue'
 import type { RunComparison, RunMaximum } from '@/lib/charts/v5/runComparison'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import { setThemeSetting } from '@/services/useTheme'
+import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import { configManager } from '@/services/application-config'
 import {
   useDisplayConfig,
@@ -53,6 +54,7 @@ export const Window = defineComponent({
     width: { type: String, default: '900px' },
     height: { type: String, default: '560px' },
     engine: { type: String, default: 'v5' },
+    locale: { type: String, default: 'en-GB' },
     /** The display of a node in place of that of a filter */
     node: { type: Boolean, default: false },
     /** The task runs that the user picked */
@@ -65,6 +67,8 @@ export const Window = defineComponent({
   setup(props) {
     const taskRunsStore = useTaskRunsStore()
     taskRunsStore.clearSelectedTaskRuns()
+    // Also for the default: the language of an earlier story stays otherwise
+    void setI18nLanguage(i18n, props.locale)
     watchEffect(() =>
       setThemeSetting(props.theme === 'dark' ? 'dark' : 'light'),
     )

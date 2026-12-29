@@ -57,6 +57,12 @@ export type PreviousRunState =
   | { type: PreviousRunAnswer | 'notInDisplay' }
   | { type: 'notInRun'; series: string }
 
+/** The states that say something in words about what a press gave */
+export type PreviousRunMessage = Exclude<
+  PreviousRunState,
+  { type: 'choice' | 'searching' }
+>
+
 const isSeriesOfRun = (item: ChartSeries) =>
   (item.type === 'line' || item.type === 'bar') &&
   item.visibleInPlot !== false &&
@@ -76,6 +82,8 @@ export function usePreviousRun(options: PreviousRunOptions) {
   const chosen = ref<string>()
   /** The user chose the series in the note, which then stays */
   const isChosenInNote = ref(false)
+  /** The button was pressed in this display */
+  const isPressedHere = ref(false)
   const search = shallowRef<AbortController>()
   const isRetry = ref(false)
   const failure = ref<PreviousRunAnswer>()
@@ -186,6 +194,7 @@ export function usePreviousRun(options: PreviousRunOptions) {
     () => {
       chosen.value = undefined
       isChosenInNote.value = false
+      isPressedHere.value = false
     },
     { flush: 'sync' },
   )
@@ -228,6 +237,7 @@ export function usePreviousRun(options: PreviousRunOptions) {
     isRetry.value = retry
     const item = choice.value?.item
     if (!item) return
+    isPressedHere.value = true
     // The previous run of a run that the display does not know
     if (isReplaced.value) {
       failure.value = 'newerRun'
@@ -289,7 +299,8 @@ export function usePreviousRun(options: PreviousRunOptions) {
   const hasChoice = computed(
     () =>
       new Set(candidates.value.map((item) => item.taskRunId)).size > 1 &&
-      (isChosenInNote.value || !!pickedId.value || !!failure.value),
+      (isChosenInNote.value ||
+        (isPressedHere.value && (!!pickedId.value || !!failure.value))),
   )
 
   const state = computed<PreviousRunState | undefined>(() => {
@@ -310,7 +321,12 @@ export function usePreviousRun(options: PreviousRunOptions) {
     retry: () => void find({ retry: true }),
     state,
     /** For readers, who do not get what a note has when it appears */
-    answer: computed(() => (isAvailable.value ? failure.value : undefined)),
+    message: computed(() => {
+      const { value } = state
+      return value?.type === 'choice' || value?.type === 'searching'
+        ? undefined
+        : value
+    }),
     /** The series to choose from, when they are of more than one run */
     choices: computed<PreviousRunChoice[]>(() =>
       hasChoice.value

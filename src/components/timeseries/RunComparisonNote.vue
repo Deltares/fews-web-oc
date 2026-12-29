@@ -39,9 +39,10 @@
           })
         }}</span>
         <!-- Always there, as readers only follow a region that they know. Not for
-             the table, as all of that would be read after each zoom -->
+             the table, as all of that would be read after each zoom. What
+             "Previous run" says, the run line reads out -->
         <div
-          aria-live="polite"
+          :aria-live="isPreviousRun ? undefined : 'polite'"
           :class="{ 'tw:w-full': ready }"
           data-testid="previous-run-result"
         >

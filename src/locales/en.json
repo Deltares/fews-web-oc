@@ -824,7 +824,7 @@
     "remove": "Remove {name} from this list",
     "answer": {
       "current": "This is now the current run: the map and the charts show it.",
-      "currentBehindPicked": "This is now the current run. The map shows a run that was picked: switch that off to see this one.",
+      "currentBehindOther": "This is now the current run. The map shows another run: switch that off to see this one.",
       "noData": "This display has no data of this run.",
       "elsewhere": "The run is picked. Open the map or the charts to see it.",
       "unknown": "FEWS no longer knows this run.",

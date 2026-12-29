@@ -188,13 +188,13 @@ describe('usePreviousRun', () => {
   it('keeps the note while "Try again" searches', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     mocks.find.mockRejectedValueOnce(new Error('offline'))
-    const { press, state, retry, answer } = setup()
+    const { press, state, retry, message } = setup()
     await press()
-    expect(answer.value).toBe('failed')
+    expect(message.value).toEqual({ type: 'failed' })
     mocks.find.mockReturnValue(new Promise(() => {}))
     retry()
     expect(state.value).toEqual({ type: 'searching' })
-    expect(answer.value).toBeUndefined()
+    expect(message.value).toBeUndefined()
   })
 
   it.each([
@@ -262,11 +262,12 @@ describe('usePreviousRun', () => {
   })
 
   it('says that the display has no series of the run, once it is asked', async () => {
-    const { press, state, config, isOn } = setup()
+    const { press, state, config, isOn, message } = setup()
     await press()
     expect(state.value).toBeUndefined()
     config.value = { ...config.value, pickedTaskRunIds: ['before'] }
     expect(state.value).toEqual({ type: 'notInDisplay' })
+    expect(message.value).toEqual({ type: 'notInDisplay' })
     expect(isOn.value).toBe(true)
   })
 
@@ -328,6 +329,18 @@ describe('usePreviousRun', () => {
 
     config.value = { ...config.value, title: 'Other' }
     expect(state.value).toBeUndefined()
+  })
+
+  it('has no note unasked in another display with the same run', async () => {
+    const { press, setSeries, choices, state, config, isOn } = setup()
+    setSeries(series('flow', 'now'), series('level', 'inland'))
+    await press()
+    expect(state.value).toEqual({ type: 'choice' })
+
+    config.value = { ...config.value, title: 'Other' }
+    expect(isOn.value).toBe(true)
+    expect(state.value).toBeUndefined()
+    expect(choices.value).toEqual([])
   })
 
   it('has a choice for a display with several runs', async () => {

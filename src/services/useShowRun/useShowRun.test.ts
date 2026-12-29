@@ -115,7 +115,7 @@ test('picks nothing when it is the current run', async () => {
   setRuns(['run'], [], true)
   expect(await show('run')).toBe('current')
   useTaskRunsStore().toggleTaskRun(picked('other'))
-  expect(await show('run')).toBe('currentBehindPicked')
+  expect(await show('run')).toBe('currentBehindOther')
   expect(useTaskRunsStore().selectedTaskRunIds).toEqual(['other'])
   // Not on a map that the user put back on the current run
   shownOnMap.value = 'run'
@@ -127,7 +127,15 @@ test('says it when a map was put on a pick by hand', async () => {
   useTaskRunsStore().toggleTaskRun(picked('other'), { leaveMaps: true })
   expect(await show('run')).toBe('current')
   shownOnMap.value = 'other'
-  expect(await show('run')).toBe('currentBehindPicked')
+  expect(await show('run')).toBe('currentBehindOther')
+})
+
+test('says it when a map stays on a former current run', async () => {
+  setRuns(['run'], [], true)
+  useTaskRunsStore().toggleTaskRun(picked('other'), { leaveMaps: true })
+  // Put on the run that was current then, which is no pick
+  shownOnMap.value = 'old'
+  expect(await show('run')).toBe('currentBehindOther')
 })
 
 test('says where to look when the display does not show runs', async () => {

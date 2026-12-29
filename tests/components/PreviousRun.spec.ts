@@ -19,6 +19,7 @@ const button = (page: Page) =>
 const note = (page: Page) => page.getByTestId('previous-run-note')
 const chart = (page: Page) => page.locator('.chart-container > svg').first()
 const panel = (page: Page) => page.getByTestId('panel')
+const result = (page: Page) => page.getByTestId('previous-run-result')
 /** What the run line says to readers */
 const status = (page: Page) => page.getByTestId('run-line').getByRole('status')
 const card = (page: Page, id: string) =>
@@ -242,12 +243,15 @@ test('tries again after a failure', async ({ mount, page }) => {
   await button(page).click()
   await expect(note(page)).toContainText('could not be loaded')
   await expect(status(page)).toContainText('could not be loaded')
+  await expect(result(page)).not.toHaveAttribute('aria-live')
   fails = false
   await note(page).getByRole('button', { name: 'Try again' }).focus()
   await page.keyboard.press('Enter')
   await expect(note(page)).toContainText(COMPARED)
   // The button is gone, but not the place of the user on the page
   await expect(note(page)).toBeFocused()
+  // The words of the comparison are read out as they change
+  await expect(result(page)).toHaveAttribute('aria-live', 'polite')
 })
 
 test('says nothing failed for a button that is pressed by a tick', async ({
@@ -278,10 +282,16 @@ test('says that the display has no series of the run, which stays picked', async
 }) => {
   await mockWebService(page, { withheld: ['before'] })
   await mount(story)
+  await expect(chart(page)).toBeVisible()
+  // Readers only follow a region that was there before its text
+  await status(page).evaluate((node) => (node.dataset.seen = 'before'))
   await button(page).click()
-  await expect(note(page)).toContainText(
-    'This display has no series of the previous run.',
-  )
+  const text = 'This display has no series of the previous run.'
+  await expect(note(page)).toContainText(text)
+  await expect(status(page)).toHaveText(text)
+  await expect(status(page)).toHaveAttribute('data-seen', 'before')
+  // And not twice
+  await expect(result(page)).not.toHaveAttribute('aria-live')
   await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
   await button(page).click()
   await expect(note(page)).toHaveCount(0)
@@ -299,6 +309,10 @@ test('says that a series is not in the previous run', async ({
   await expect(note(page)).toContainText(
     'Flow north is not in the previous run.',
   )
+  await expect(status(page)).toHaveText(
+    'Flow north is not in the previous run.',
+  )
+  await expect(result(page)).not.toHaveAttribute('aria-live')
   await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('previous-run-note')).toHaveCount(1)
 })
@@ -437,7 +451,7 @@ for (const [width, hasText] of [
     await mockWebService(page)
     await mount(story, { width: `${width}px` })
     await expect(chart(page)).toBeVisible()
-    await expect(button(page)).toHaveText(hasText ? 'Previous run' : '')
+    expect((await button(page).boundingBox())!.width > 80).toBe(hasText)
     const line = page.getByTestId('run-line')
     const box = (await button(page).boundingBox())!
     const { height } = (await line.boundingBox())!
@@ -463,6 +477,55 @@ for (const [width, hasText] of [
     await click()
     await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
     expect(await button(page).boundingBox()).toEqual(box)
+  })
+}
+
+/** Whether a part of the run text does not fit where it stands */
+const isCutOff = (page: Page) =>
+  page.getByTestId('run-line').evaluate((line) => {
+    const text = line.querySelector(':scope > div > [data-run-text]')!
+    const parts = [text, ...text.querySelectorAll('[data-run-entry]')]
+    return parts.some((part) => part.scrollWidth > part.clientWidth)
+  })
+
+for (const [width, locale, density] of [
+  [660, 'en-GB', 'compact'],
+  [700, 'de', 'touch'],
+  [1360, 'de', 'touch'],
+] as const) {
+  test(`fits and stays put with text of twice the size, ${width} px ${locale} ${density}`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: width + 80, height: 900 })
+    await mockWebService(page)
+    await mount(story, {
+      width: `${width}px`,
+      height: '800px',
+      locale,
+      density,
+    })
+    // Twice the text size of the browser; all sizes of text are in rem
+    await page.evaluate(
+      () => (document.documentElement.style.fontSize = '32px'),
+    )
+    const previous = page.getByTestId('run-line-previous')
+    await expect(chart(page)).toBeVisible()
+    await expect.poll(() => isCutOff(page)).toBe(false)
+    const box = (await previous.boundingBox())!
+    // The text of the switches only from 40rem on, here 1280 px
+    expect(box.width > 160).toBe(width >= 1280)
+    const click = () =>
+      page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+
+    await click()
+    await expect(previous).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('run-line-comparison')).toBeVisible()
+    await expect(previous.locator('.mdi-check')).toBeVisible()
+    await expect.poll(() => isCutOff(page)).toBe(false)
+    expect(await previous.boundingBox()).toEqual(box)
+    await click()
+    await expect(previous).toHaveAttribute('aria-pressed', 'false')
   })
 }
 

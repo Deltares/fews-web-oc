@@ -1,7 +1,7 @@
 <template>
   <div
     :aria-busy="runs.length === 0"
-    class="tw:relative tw:shrink-0 tw:border-b tw:border-border tw:bg-surface tw:text-on-surface tw:text-(length:--ui-font-size)"
+    class="tw:@container tw:relative tw:shrink-0 tw:border-b tw:border-border tw:bg-surface tw:text-on-surface tw:text-(length:--ui-font-size)"
     data-testid="run-line"
   >
     <RunLineRow
@@ -11,7 +11,6 @@
       :previous-run="previousRun"
       :comparison="comparison"
       :level="level"
-      :switch-text="hasSwitchText"
       :show-index="showIndex"
       @open-task-overview="emit('open-task-overview')"
       @toggle-previous-run="emit('toggle-previous-run')"
@@ -35,7 +34,6 @@
         :previous-run="previousRun"
         :comparison="comparison"
         :level="probeLevel"
-        :switch-text="hasSwitchText"
         :show-index="showIndex"
         :class="isFitting ? '' : 'tw:w-max'"
         probe
@@ -65,7 +63,7 @@ import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
 import RunLineRow from './RunLineRow.vue'
-import type { PreviousRunAnswer } from '@/services/usePreviousRun'
+import type { PreviousRunMessage } from '@/services/usePreviousRun'
 import { RunLineLevel as Level } from './runLineLevel'
 
 const props = defineProps<{
@@ -78,7 +76,7 @@ const props = defineProps<{
   previousRun?: {
     isOn: boolean
     isBusy?: boolean
-    answer?: PreviousRunAnswer
+    message?: PreviousRunMessage
   } | null
   /** The switch for the comparison of the runs, when there is one */
   comparison?: { isOn: boolean } | null
@@ -94,9 +92,6 @@ const emit = defineEmits<{
   'toggle-previous-run': []
   'toggle-comparison': []
 }>()
-
-// Below this the two switches with their text leave too little for the runs
-const SWITCH_TEXT_WIDTH = 640
 
 const { locale } = useI18n()
 const showIndex = computed(() => props.severalRuns || props.runs.length > 1)
@@ -141,12 +136,10 @@ function isTooWide(row: HTMLElement): boolean {
   return [text, ...entries].some((part) => part.scrollWidth > part.clientWidth)
 }
 
-const width = ref(0)
-// Only the width of the line, so a switch keeps its size when the line says more
-const hasSwitchText = computed(() => width.value >= SWITCH_TEXT_WIDTH)
+let width = -1
 useResizeObserver(probe, ([entry]) => {
-  if (entry.contentRect.width === width.value) return
-  width.value = entry.contentRect.width
+  if (entry.contentRect.width === width) return
+  width = entry.contentRect.width
   void fit()
 })
 // The width of the content: another font that arrives late, another density

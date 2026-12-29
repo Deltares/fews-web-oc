@@ -346,6 +346,29 @@ test('a newer run in progress opens the task overview', async ({ mount }) => {
   if (shots) await component.screenshot({ path: `${shots}/newer.png` })
 })
 
+test('draws the focus ring inside what the line cuts off', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(story, {
+    case: 'many',
+    newerRun: true,
+    width: '900px',
+  })
+  // A ring is for the keyboard
+  await page.keyboard.press('Tab')
+  for (const name of ['run-line-more', 'run-line-newer']) {
+    const button = component.getByTestId(name)
+    await button.focus()
+    await expect(button).toHaveCSS('outline-style', 'solid')
+    const outside = await button.evaluate((node) => {
+      const { outlineOffset, outlineWidth } = getComputedStyle(node)
+      return parseFloat(outlineOffset) + parseFloat(outlineWidth)
+    })
+    expect(outside).toBeLessThanOrEqual(0)
+  }
+})
+
 test('keeps its height while the runs are loading', async ({ mount }) => {
   const loaded = await mount(story)
   const height = (await loaded.getByTestId('run-line').boundingBox())!.height
