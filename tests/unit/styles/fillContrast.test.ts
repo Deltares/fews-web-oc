@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vite-plus/test'
+import { destructiveButtonStyle } from '@/components/general/destructiveButtonStyle'
 import {
   chipColorStyle,
   chipFilledHoverClasses,
@@ -194,7 +195,6 @@ function pairs(tokens: Tokens): [string, number][] {
     const fill = color(name)
     add(name, text, fill)
     add(`${name}, hovered chip`, text, over(SHADE, fill))
-    // A button or close button in a filled alert or toast: 8% of the text
   }
   // A button in a filled alert or toast
   for (const name of ['error', 'warning', 'success', 'info']) {
@@ -216,6 +216,22 @@ function pairs(tokens: Tokens): [string, number][] {
     color('button-filled-text'),
     color('button-filled-hover-bg'),
     hover,
+  )
+  // The Delete button of DeleteDialog, which sets these on the button itself
+  const destructive = {
+    ...tokens,
+    ...Object.fromEntries(
+      Object.entries(destructiveButtonStyle).map(([name, value]) => [
+        name.replace('--ui-', ''),
+        value,
+      ]),
+    ),
+  }
+  add(
+    'delete button, hovered',
+    colorOf(destructive['button-filled-text'], destructive),
+    colorOf(destructive['button-filled-hover-bg'], destructive),
+    Number.parseFloat(destructive['button-filled-hover-brightness']) / 100,
   )
   add(
     'pressed toggle',

@@ -27,6 +27,7 @@
 import { useI18n } from 'vue-i18n'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiDialog from '@/components/ui/dialog/UiDialog.vue'
+import { destructiveButtonStyle } from './destructiveButtonStyle'
 
 defineProps<{ title: string }>()
 
@@ -35,13 +36,6 @@ const emit = defineEmits<{ confirm: [] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
-
-// The filled variant in the error colors.
-const destructiveButtonStyle = {
-  '--ui-button-filled-bg': 'var(--ui-error)',
-  '--ui-button-filled-hover-bg': 'var(--ui-error)',
-  '--ui-button-filled-text': 'var(--ui-on-error)',
-}
 
 function confirm() {
   open.value = false
