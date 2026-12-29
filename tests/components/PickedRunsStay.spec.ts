@@ -12,6 +12,7 @@ interface StoryService {
   runsFail: boolean
   runsWait: boolean
   isChosenUnlisted: boolean
+  currentRunsFail: boolean
   chosenRun?: Record<string, unknown>
   release: () => void
 }
@@ -210,7 +211,7 @@ test('no picture is asked for while the run is not known', async ({
 test('Share says what the link does with the runs', async ({ mount, page }) => {
   await mount(story, { ...base, address: chosen, panel: 'share' })
   await expect(said(page)).toHaveText(
-    /^Holds run Reach model, T0 .*With 1 picked run$/,
+    /^The map holds run Reach model, T0 25 Dec, 00:00$/,
   )
   await expect(shared(page)).toHaveValue(/\?runs=chosen&mapRun=chosen$/)
   await expectNoViolations(page, '[data-testid="panel"]')
@@ -236,8 +237,48 @@ test('Share holds the run that is the current one now', async ({
   await expect(said(page)).toHaveText('Follows the current run')
   await expect(shared(page)).toHaveValue(/^[^?]+$/)
   await expect.poll(() => getLastRun(page)).toBeNull()
-  await page.getByText('What I see now').click()
-  await expect(said(page)).toHaveText(/^Holds run Reach model, T0 /)
+  await page.getByText('Runs shown now').click()
+  await expect(said(page)).toHaveText(
+    /^The map holds run Reach model, T0 26 Dec, 00:00\s*Does not hold the time$/,
+  )
   await expect(shared(page)).toHaveValue(/\?runs=run-00&mapRun=run-00$/)
   await expect(address(page)).toHaveText('/')
+})
+
+test('without a link there is nothing to copy, and a retry keeps the focus', async ({
+  mount,
+  page,
+}) => {
+  const props = { width: 1200, height: 560, layer: 'model', address: '/' }
+  await mount(story, { ...props, panel: 'share' })
+  await expect.poll(() => getLastRun(page)).toBeNull()
+  await change(page, { currentRunsFail: true })
+  await page.getByText('Runs shown now').click()
+  await expect(said(page)).toHaveText(
+    'The run that is shown could not be loaded',
+  )
+  await expect(shared(page)).toHaveValue('')
+  await expect(
+    page.getByRole('button', { name: 'Copy to clipboard' }),
+  ).toBeDisabled()
+
+  const again = panel(page).getByRole('button', { name: 'Try again' })
+  await again.focus()
+  await page.keyboard.press('Enter')
+  await expect(said(page)).toHaveText(
+    'The run that is shown could not be loaded',
+  )
+  await expect(again).toBeFocused()
+  await change(page, { currentRunsFail: false })
+  await page.keyboard.press('Enter')
+  await expect(shared(page)).toHaveValue(/\?runs=run-00&mapRun=run-00$/)
+  await expect(again).toHaveCount(0)
+  await expect(
+    panel(page)
+      .locator('[tabindex="-1"]')
+      .filter({ has: said(page) }),
+  ).toBeFocused()
+  await expect(
+    page.getByRole('button', { name: 'Copy to clipboard' }),
+  ).toBeEnabled()
 })

@@ -15,6 +15,8 @@ export interface MapOfRuns {
   fetchCurrentRun?: () => Promise<TaskRun | undefined>
   /** The T0 of the picture, which changes with another current run */
   getTimeZero?: () => number | undefined
+  /** The kept picture B is on screen in place of the one of its run */
+  isKeptShown?: () => boolean
 }
 
 /** The maps on the page, so the panel can say and choose what they show */

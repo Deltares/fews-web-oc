@@ -21,7 +21,11 @@
           :items="linkRunChoices"
           :label="t('share.runs.label')"
         />
-        <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2">
+        <div
+          ref="runTexts"
+          tabindex="-1"
+          class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:outline-none"
+        >
           <output class="tw:text-sm" data-testid="share-runs">
             <span v-for="text in linkRunTexts" :key="text" class="tw:block">{{
               text
@@ -29,9 +33,10 @@
           </output>
           <UiButton
             v-if="hasRunsFailed"
+            :loading="areRunsLoading"
             size="sm"
             variant="outlined"
-            @click="retryRuns"
+            @click="tryAgain"
             >{{ t('charts.tryAgain') }}</UiButton
           >
         </div>
@@ -118,7 +123,7 @@ import UserSettingsBoolean from '@/components/user-settings/UserSettingsBoolean.
 import UserSettingsOneOfMultiple from '@/components/user-settings/UserSettingsOneOfMultiple.vue'
 import { useRunsOfLink } from '@/services/useRunsOfLink'
 import { useUserSettingsStore } from '@/stores/userSettings'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const route = useRoute()
@@ -172,8 +177,19 @@ const {
   texts: linkRunTexts,
   query: runsQuery,
   hasFailed: hasRunsFailed,
+  isLoading: areRunsLoading,
   retry: retryRuns,
-} = useRunsOfLink()
+} = useRunsOfLink(() => route.query)
+
+const runTexts = useTemplateRef<HTMLElement>('runTexts')
+/** The button goes after an answer: the focus goes to what is said then */
+async function tryAgain() {
+  const hadFocus = runTexts.value?.contains(document.activeElement)
+  await retryRuns()
+  await nextTick()
+  const isLost = document.activeElement === document.body
+  if (hadFocus && isLost) runTexts.value?.focus()
+}
 
 const embedUrl = computed(() => {
   // Not a link that does something else than what is said of it

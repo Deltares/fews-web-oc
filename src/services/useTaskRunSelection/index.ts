@@ -12,7 +12,10 @@ import { useMapRunsStore, type MapOfRuns } from '@/stores/mapRuns'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 import type { TaskRun } from '@/lib/taskruns'
 
-interface Options extends Pick<MapOfRuns, 'fetchCurrentRun' | 'getTimeZero'> {
+interface Options extends Pick<
+  MapOfRuns,
+  'fetchCurrentRun' | 'getTimeZero' | 'isKeptShown'
+> {
   /** When the current run is chosen */
   onPickCurrent?: () => void
   /**
@@ -77,6 +80,7 @@ export function useTaskRunSelection(
     select,
     fetchCurrentRun: options.fetchCurrentRun,
     getTimeZero: options.getTimeZero,
+    isKeptShown: options.isKeptShown,
   })
 
   // Only a pick is kept by its id: the choice of the current run is one of

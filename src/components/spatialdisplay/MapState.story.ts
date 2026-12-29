@@ -86,6 +86,8 @@ const service = {
   /** Requests for runs by id fail, or wait */
   runsFail: false,
   runsWait: false,
+  /** Requests for the current runs fail */
+  currentRunsFail: false,
   /** The layer is observed: it has no run */
   observed: false,
   /** What FEWS says of the run to choose; without it that is not known */
@@ -439,7 +441,7 @@ function answerRunsRequest(
     ...(hasIds && { taskRunIds: ids.join(',') }),
   })
   let kind: Answer = 'ok'
-  if (hasIds && service.runsFail) kind = 'fail'
+  if (hasIds ? service.runsFail : service.currentRunsFail) kind = 'fail'
   else if (hasIds && service.runsWait) kind = 'wait'
   const answer = () => Response.json({ taskRuns: answerRuns(query) })
   return answerWith(kind, answer, signal)
@@ -520,6 +522,7 @@ function mockRequests(locations: [number, number][]) {
   service.chosenIsCurrent = undefined
   service.runsFail = false
   service.runsWait = false
+  service.currentRunsFail = false
   service.observed = false
   service.velocities = undefined
   service.times = undefined

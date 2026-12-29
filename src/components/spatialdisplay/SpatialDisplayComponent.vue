@@ -714,6 +714,7 @@ const { toggleTaskRun } = useTaskRunSelection(chosenRunId, {
   getShownId: () => taskRunId.value,
   fetchCurrentRun: fetchRunOfPicture,
   getTimeZero: () => runStart.value?.getTime(),
+  isKeptShown: () => isKeptShown.value,
 })
 /** Not one that is newer than the picture, which is not renewed yet */
 async function fetchRunOfPicture() {
