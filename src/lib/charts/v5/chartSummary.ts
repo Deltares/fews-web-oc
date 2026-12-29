@@ -1,5 +1,5 @@
 import { median } from 'd3'
-import { isReliableData } from '@/lib/charts/dataFromResources'
+import { isValue } from '@/lib/charts/dataFromResources'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
@@ -14,11 +14,13 @@ import type { Series } from '@/lib/timeseries/timeSeries'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
 import { getResources } from './chartMarks'
 import type { LegendItem } from './legend'
+import { getLevelFacts, type LevelFact } from './levelFacts'
 import { scanLevel, type LevelScan } from './levelPassages'
 import {
   createLegendLookup,
   getDrawnSeries,
   getLevelReport,
+  getLongestStep,
   getTimeStep,
   type LevelReport,
   type LoadState,
@@ -34,33 +36,13 @@ export interface ValueAt {
 
 /**
  * What the values do at their end:
- * - `rising`: the last value is the highest one, as in the comparison of runs;
- *   or the values only go up in the last part, by a visible amount
+ * - `rising`: the last value is the highest one, after a visible rise; or the
+ *   values only go up in the last part, by a visible amount
  * - `falling`: the values only go down in the last part, by a visible amount
  * - `steady`: the values hardly change in the last part
  * - `atHighest`: the last value is as high as the highest one, which was earlier
  */
 export type Trend = 'rising' | 'falling' | 'steady' | 'atHighest'
-
-/** What a series does with a level, in all of its values in view */
-export type LevelFact = {
-  /** The name and value of the level */
-  name: string
-  text: string
-} & (
-  | { type: 'stays' }
-  | {
-      type: 'above' | 'below'
-      from: number
-      until: number
-      /** The last value is at this side too: when it ends is not known */
-      isOpen: boolean
-      /** That last value is the one at the end of the period */
-      isUntilPeriodEnd: boolean
-      /** It comes at this side again after this time */
-      isAgain: boolean
-    }
-)
 
 /** Of which time the values are; without a run there is no T0 */
 export type ValuesPart =
@@ -97,6 +79,8 @@ export type SeriesProblem =
   | 'failed'
   | 'partlyFailed'
   | 'noValues'
+  /** A line between two values can still go through the period in view */
+  | 'onlyAround'
   | 'unreliable'
   | 'ensemble'
   | 'area'
@@ -146,6 +130,8 @@ export interface ChartSummary {
   period?: [Date, Date]
   /** See `LevelReport` */
   imprecision?: number
+  /** Whether the values of the series are in the table */
+  inTable?: 'all' | 'some'
 }
 
 export interface ChartSummaryOptions {
@@ -177,6 +163,10 @@ const NO_CHANGE = 0.01
 const MIN_GAP = 3
 /** The view and the period of the values are not exactly equal */
 const PERIOD_TOLERANCE = 60_000
+/** At most, of a value without a fixed time step to be the one of now */
+const NOW_DISTANCE = 3_600_000
+/** More than the legend has, only to tell a value from a level */
+const MORE_DIGITS = 6
 /** Not a level: only for the highest value */
 const NO_LEVEL = Infinity
 
@@ -189,8 +179,9 @@ const isCircular = (
   unit: string,
   { header }: Series,
 ): boolean =>
-  /^(°|º|deg(ree)?s?|grad)([ _]?(n|t|north|nord|true))?$/i.test(unit) ||
-  /direction|richtung/i.test(`${name} ${header.parameter ?? ''}`)
+  /^(°|º|deg(ree)?s?|gra(ad|den|d))([ _]?(n|t|north|nord|true))?$/i.test(
+    unit,
+  ) || /direction|richtung|richting/i.test(`${name} ${header.parameter ?? ''}`)
 
 /** Kept by what they are made of, as a scan is kept by its values */
 const clippedSeries = new WeakMap<Series, { key: string; series: Series }>()
@@ -220,30 +211,8 @@ function sliceFrom(data: SeriesData[], start: number): SeriesData[] {
   return later
 }
 
-const negatedValues = new WeakMap<SeriesData[], SeriesData[]>()
-
-/** To find when a series is below a level by the same rules as above it */
-function negate(data: SeriesData[]): SeriesData[] {
-  let negated = negatedValues.get(data)
-  if (!negated) {
-    negated = data.map((event) => ({
-      ...event,
-      y: event.y === null ? null : -event.y,
-    }))
-    negatedValues.set(data, negated)
-  }
-  return negated
-}
-
-const isValue = (event: SeriesData): event is SeriesData & { y: number } =>
-  event.x !== null &&
-  event.y !== null &&
-  Number.isFinite(event.y) &&
-  isReliableData(event)
-
 interface Points {
   values: ValueAt[]
-  min: number
   sum: number
   /** The usual time between two of all time steps, also without a value */
   usualStep: number
@@ -258,7 +227,6 @@ function getPoints(data: SeriesData[]): Points {
       .map(({ x, y }) => ({ time: Number(x), value: y }))
     points = {
       values,
-      min: values.reduce((min, { value }) => Math.min(min, value), Infinity),
       sum: values.reduce((sum, { value }) => sum + value, 0),
       usualStep:
         median(
@@ -273,45 +241,70 @@ function getPoints(data: SeriesData[]): Points {
 
 /**
  * The value at a time, by the rule of the legend: that of the nearest time step.
- * Undefined when that one is missing, when a time step is missing there, and
- * before the first and after the last value.
+ * Undefined when that one is missing, when it is not near, and before the first
+ * and after the last value.
  */
 function getValueAt(
   data: SeriesData[],
   time: number,
-  step: number | undefined,
+  distance: number,
 ): number | undefined {
   const next = data.findIndex(({ x }) => x !== null && Number(x) >= time)
   if (next < 0) return undefined
   const after = Number(data[next].x) - time
   if (next === 0 && after > 0) return undefined
   const before = next === 0 ? Infinity : time - Number(data[next - 1].x)
-  if (step && Math.min(before, after) > step / 2) return undefined
+  if (Math.min(before, after) > distance) return undefined
   const nearest = data[after < before ? next : next - 1]
   return isValue(nearest) ? nearest.y : undefined
 }
 
-/**
- * Only what is clear. A last value that is the highest one is still rising, as
- * the comparison of runs says too. Else the last tenth of the time decides, with
- * four values at least: these only go up or only go down, together by 5% of the
- * range of all values or more; or all of these are within 1% of that range.
- */
-export function getTrend(data: SeriesData[]): Trend | undefined {
-  const scan = scanLevel(data, NO_LEVEL)
-  if (!scan) return undefined
-  if (scan.endsAtMax) return scan.maxTime === scan.last ? 'rising' : 'atHighest'
-  const { values, min } = getPoints(data)
-  const start = scan.last - (scan.last - scan.first) * END_PART
+const isSameText = (a: number, b: number, digits: number) =>
+  a.toFixed(digits) === b.toFixed(digits)
+
+/** The last tenth of the time, with four values at least */
+function getEnd(values: ValueAt[], { first, last }: LevelScan): ValueAt[] {
+  const start = last - (last - first) * END_PART
   const count = values.filter(({ time }) => time >= start).length
-  const end = values.slice(-Math.max(count, MIN_END_VALUES))
+  return values.slice(-Math.max(count, MIN_END_VALUES))
+}
+
+/** Not when it was almost the same as its last value for a while */
+function isStillChanging(
+  values: ValueAt[],
+  { min, max, first, last }: LevelScan,
+  digits: number,
+): boolean {
+  const end = values.at(-1)!.value
+  const isOther = ({ value }: ValueAt) =>
+    Math.abs(value - end) > (max - min) * NO_CHANGE &&
+    !isSameText(value, end, digits)
+  const reached = values[values.findLastIndex(isOther) + 1]
+  return last - reached.time <= ((last - first) * END_PART) / 2
+}
+
+/** The last value is the only highest one, by a visible amount */
+function isNewHighest(
+  end: ValueAt[],
+  { min, max, maxTime, endsAtMax, last }: LevelScan,
+): boolean {
+  const lowest = Math.min(...end.map(({ value }) => value))
+  const isVisible = max - lowest >= (max - min) * VISIBLE_CHANGE
+  return endsAtMax && maxTime === last && isVisible
+}
+
+function getEndTrend(
+  data: SeriesData[],
+  values: ValueAt[],
+  end: ValueAt[],
+  range: number,
+): Trend | undefined {
   if (end.length < MIN_END_VALUES || end.length === values.length)
     return undefined
   // A value is missing in between
   if (data.some((event) => Number(event.x) > end[0].time && !isValue(event)))
     return undefined
 
-  const range = scan.max - min
   const levels = end.map(({ value }) => value)
   if (Math.max(...levels) - Math.min(...levels) <= range * NO_CHANGE)
     return 'steady'
@@ -323,6 +316,30 @@ export function getTrend(data: SeriesData[]): Trend | undefined {
   )
   if (!isOneWay) return undefined
   return change > 0 ? 'rising' : 'falling'
+}
+
+/**
+ * Only what is clear, from the last tenth of the time, with four values at
+ * least. It is steady when all of these are within 1% of the range of all
+ * values. It is rising or falling when these only go one way, together by 5% of
+ * that range, and also rising when the last value is higher than all others and
+ * that much above the lowest one of these. But not when it was almost the same,
+ * by what can be seen, for more than half of that time.
+ */
+export function getTrend(
+  data: SeriesData[],
+  digits: number,
+): Trend | undefined {
+  const scan = scanLevel(data, NO_LEVEL)
+  if (!scan) return undefined
+  const { values } = getPoints(data)
+  const end = getEnd(values, scan)
+  const trend = isNewHighest(end, scan)
+    ? 'rising'
+    : getEndTrend(data, values, end, scan.max - scan.min)
+  if (trend === 'steady' || (trend && isStillChanging(values, scan, digits)))
+    return trend
+  return scan.endsAtMax ? 'atHighest' : undefined
 }
 
 /** What is known of a series before it is described */
@@ -369,7 +386,8 @@ const getUsualStep = ({ series, step = 0 }: Member) =>
   Math.max(step, getPoints(series.data!).usualStep)
 
 /** Some of the time steps are not in the chart, as for a long period */
-const isThinned = ({ scan, step }: Member) => !!step && scan.longestStep > step
+const isThinned = ({ scan, step }: Member) =>
+  !!step && scan.longestStep > getLongestStep(step)
 
 /** Without a value in between, or without the time steps for a longer time */
 const hasGaps = (member: Member) =>
@@ -383,7 +401,7 @@ function getMissingEnds(
 ): Pick<ValuesSummary, 'noneBefore' | 'noneAfter'> {
   if (!view) return {}
   const { scan, run } = member
-  const step = getUsualStep(member)
+  const step = getLongestStep(getUsualStep(member))
   let [start, end] = view.map(Number)
   // A forecast has no values before its T0, a hindcast none after it
   const t0 = run?.t0.getTime()
@@ -437,9 +455,25 @@ function getNow(
 ): Pick<ValuesSummary, 'now' | 'last'> {
   if (isShort || now === undefined) return {}
   if (view && (now < Number(view[0]) || now > Number(view[1]))) return {}
-  const value = getValueAt(series.data!, now, step)
+  const distance = step
+    ? getLongestStep(step) / 2
+    : Math.min(getPoints(series.data!).usualStep, NOW_DISTANCE)
+  const value = getValueAt(series.data!, now, distance)
   if (value !== undefined) return { now: value }
   return now > scan.last ? { last } : {}
+}
+
+/** Since when it is as high, when that is not only its last value */
+function getHighest(
+  values: ValueAt[],
+  { max, maxTime, endsAtMax }: LevelScan,
+  trend: Trend | undefined,
+  digits: number,
+): ValueAt {
+  const isSame = ({ value }: ValueAt) => isSameText(value, max, digits)
+  const isReached = endsAtMax && trend !== 'rising'
+  const time = isReached ? values.find(isSame)!.time : maxTime
+  return { value: max, time }
 }
 
 function describeValues(
@@ -453,7 +487,7 @@ function describeValues(
   const isAccumulation = series.header.valueType === 'accumulative'
   const data = getValues(member, start, view, isAccumulation)
   const own = scanLevel(data, NO_LEVEL)!
-  const { values, min } = getPoints(data)
+  const { values } = getPoints(data)
   const isPerStep = item.type === 'bar' || isAccumulation
   const circular = isCircular(item, unit, series)
   const summary: ValuesSummary = {
@@ -463,19 +497,20 @@ function describeValues(
   }
   const last = values.at(-1)!
   const hasEarlier =
-    start !== undefined && !circular && !isSameValue(scan.max, own.max)
+    start !== undefined && !circular && !isSameText(scan.max, own.max, digits)
   if (hasEarlier) summary.earlier = { value: scan.max, time: scan.maxTime }
   if (values.length === 1) return { ...summary, single: last }
   // Also when the difference is not to be seen, in the chart or the legend
-  const isEqual = min.toFixed(digits) === own.max.toFixed(digits)
-  if (isEqual) return { ...summary, equal: own.max }
+  if (isSameText(own.min, own.max, digits))
+    return { ...summary, equal: own.max }
 
   const current = isPerStep ? {} : getNow(member, last, context)
   // It has no highest value: 359 degrees is next to 1 degree
   if (circular)
     return { ...summary, ...(current.now === undefined ? { last } : current) }
 
-  const highest = { value: own.max, time: own.maxTime }
+  const trend = getTrend(data, digits)
+  const highest = getHighest(values, own, trend, digits)
   // Not the same value twice
   if (highest.time === last.time) delete current.last
   const described: ValuesSummary = {
@@ -489,75 +524,43 @@ function describeValues(
   if (isAccumulation) described.total = getTotal(member, data, unit)
   // Between the values that are left out it can go the other way
   const hasTrend = !isPerStep && !described.isAbout
-  return hasTrend ? { ...described, trend: getTrend(data) } : described
+  return hasTrend ? { ...described, trend } : described
 }
 
-/**
- * The levels that say the most about a series. Nothing tells the chart which
- * level is one for low water, so the side is that of the values: a series that
- * starts above a level goes below it, and one that starts below goes above.
- */
-function getLevelFacts(
-  report: LevelReport,
-  id: string,
-  data: SeriesData[],
-  numbers: Map<string, number>,
-): LevelFact[] {
-  const found = report.passages.flatMap(({ levels, above }) => {
-    const series = above.find((candidate) => candidate.id === id)
-    return series
-      ? levels.map((level) => ({
-          level: {
-            value: numbers.get(level.id)!,
-            name: level.name,
-            text: level.value,
-          },
-          series,
-        }))
-      : []
-  })
-  found.sort((a, b) => b.level.value - a.level.value)
-  const always = found.filter(
-    ({ series }) =>
-      series.startsAbove && series.endsAbove && series.passages === 1,
+/** Whether each value is at the same side of the levels in the text as it is */
+function isAtItsSide(
+  { single, equal, now, last, highest, earlier }: ValuesSummary,
+  digits: number,
+  levels: LevelFact[],
+): boolean {
+  const values = [single, last, highest, earlier]
+    .map((one) => one?.value)
+    .concat(equal, now)
+    .filter((value) => value !== undefined)
+  const isRight = (value: number, level: number) =>
+    isSameValue(value, level) ||
+    Math.sign(Number(value.toFixed(digits)) - level) ===
+      Math.sign(value - level)
+  return levels.every((level) =>
+    values.every((value) => isRight(value, level.value)),
   )
-  const up = found.find(({ series }) => !series.startsAbove)
-  const downs = found.filter(
-    (entry) => entry.series.startsAbove && !always.includes(entry),
-  )
-  const facts: LevelFact[] = []
-  if (up) {
-    const { level, series } = up
-    facts.push({
-      type: 'above',
-      name: level.name,
-      text: level.text,
-      from: series.start!,
-      until: series.end!,
-      isOpen: series.endsAbove,
-      isUntilPeriodEnd: series.isUntilPeriodEnd,
-      isAgain: series.passages > 1,
-    })
+}
+
+/** With more decimals when "always 4.0" would be above a level of 4 */
+function describeWithLevels(
+  member: Member,
+  unit: string,
+  context: DescribeContext,
+  levels: LevelFact[],
+): Pick<SeriesSummary, 'values' | 'digits'> {
+  let { digits } = context
+  const most = digits + MORE_DIGITS
+  let values = describeValues(member, unit, context)
+  while (digits < most && !isAtItsSide(values, digits, levels)) {
+    digits++
+    values = describeValues(member, unit, { ...context, digits })
   }
-  // The lowest one that it is really below, not only equal to
-  for (const { level, series } of downs.toReversed()) {
-    const scan = scanLevel(negate(data), -level.value)
-    if (!scan?.passages) continue
-    facts.push({
-      type: 'below',
-      name: level.name,
-      text: level.text,
-      from: scan.start!,
-      until: scan.end!,
-      isOpen: scan.endsAbove,
-      isUntilPeriodEnd: series.valuesUntil === undefined,
-      isAgain: scan.passages > 1,
-    })
-    break
-  }
-  if (facts.length > 0 || always.length === 0) return facts
-  const [{ level }] = always
-  return [{ type: 'stays', name: level.name, text: level.text }]
+  return { values, digits }
 }
 
 const isWithin = (
@@ -614,7 +617,9 @@ export function getChartSummary(options: ChartSummaryOptions): ChartSummary {
     const index = config.series.indexOf(item)
     const id = `${index}:${item.id}`
     const loaded = getResources(item.dataResources[0], resources)
-    const problem = getProblem(item, loaded, getStates(item))
+    const problem =
+      getProblem(item, loaded, getStates(item)) ??
+      getNoValues(loaded[0], options.resources[item.dataResources[0]], view)
     const [series] = loaded
     const run = seriesRuns[index]?.run
     const member: Member | undefined = problem
@@ -655,8 +660,10 @@ export function getChartSummary(options: ChartSummaryOptions): ChartSummary {
       (a, b) =>
         getLevelRank(a.levels) - getLevelRank(b.levels) || a.place - b.place,
     )
-  const shown = described.slice(0, MAX_SERIES)
-  const others = described.slice(MAX_SERIES)
+  // A failed one is always named, and not instead of one with values
+  const known = described.filter((entry) => !isFailed(entry))
+  const shown = [...known.slice(0, MAX_SERIES), ...described.filter(isFailed)]
+  const others = known.slice(MAX_SERIES)
 
   const isSeveral = new Set(shown.flatMap(({ run }) => run ?? [])).size > 1
   summary.series = shown.map(
@@ -669,27 +676,26 @@ export function getChartSummary(options: ChartSummaryOptions): ChartSummary {
       return {
         name,
         unit,
-        digits,
         run,
         isShort,
         runText: isNamed ? later : 'all',
         problem,
-        values:
-          member &&
-          describeValues(member, unit, {
-            latestT0,
-            view,
-            now: options.now,
-            isShort,
-            digits,
-          }),
+        digits,
         levels,
+        ...(member &&
+          describeWithLevels(
+            member,
+            unit,
+            { latestT0, view, now: options.now, isShort, digits },
+            levels,
+          )),
       }
     },
   )
   summary.more = others.length
   summary.moreWithLevels = others.filter(({ levels }) => levels.length).length
   Object.assign(summary, compareWithLevels(report, entries, view, options))
+  summary.inTable = getInTable(visible, config)
   const imprecision = Math.max(
     0,
     ...members
@@ -698,6 +704,23 @@ export function getChartSummary(options: ChartSummaryOptions): ChartSummary {
   )
   if (imprecision > 0) summary.imprecision = imprecision
   return summary
+}
+
+const isFailed = ({ problem }: Entry) =>
+  problem === 'failed' || problem === 'partlyFailed'
+
+function getInTable(
+  visible: ChartSeries[],
+  { series }: ChartConfig,
+): ChartSummary['inTable'] {
+  const getKey = ({ dataResources }: ChartSeries) => dataResources.join()
+  // A line and its points can be two items for the same values
+  const keys = new Set(
+    series.filter(({ visibleInTable }) => visibleInTable).map(getKey),
+  )
+  const count = visible.filter((item) => keys.has(getKey(item))).length
+  if (count === 0) return undefined
+  return count === visible.length ? 'all' : 'some'
 }
 
 function getProblem(
@@ -710,12 +733,23 @@ function getProblem(
       ? 'failed'
       : 'partlyFailed'
   if (item.dataResources.length > 1) return 'area'
-  if (loaded.some(({ ensemble }) => ensemble)) return 'ensemble'
-  const data = loaded[0]?.data ?? []
+  return loaded.some(({ ensemble }) => ensemble) ? 'ensemble' : undefined
+}
+
+/** Why a series has no value in view; undefined when it has one */
+function getNoValues(
+  inView: Series | undefined,
+  whole: Series | undefined,
+  view: [Date, Date] | undefined,
+): SeriesProblem | undefined {
+  const data = inView?.data ?? []
   if (data.some(isValue)) return undefined
-  return data.some(({ y }) => y !== null && Number.isFinite(y))
-    ? 'unreliable'
-    : 'noValues'
+  if (data.some(({ y }) => y !== null && Number.isFinite(y)))
+    return 'unreliable'
+  const times = (whole?.data ?? []).filter(isValue).map(({ x }) => Number(x))
+  const isAround =
+    view && times[0] < Number(view[0]) && times.at(-1)! > Number(view[1])
+  return isAround ? 'onlyAround' : 'noValues'
 }
 
 /** The current run first, then by number, then the newest */
@@ -738,7 +772,7 @@ function getPlace({ run, member }: Entry, runs: DisplayRun[]): number {
 /** A series that crosses a level first, then one that stays above it */
 function getLevelRank(facts: LevelFact[]): number {
   if (facts.length === 0) return 2
-  return facts[0].type === 'stays' ? 1 : 0
+  return facts.every(({ type }) => type === 'stays') ? 1 : 0
 }
 
 interface Entry {

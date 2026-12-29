@@ -119,6 +119,12 @@ export function getTimeStep({ header }: Series): number | undefined {
   return Number.isFinite(step) ? step : undefined
 }
 
+const HOUR = 3_600_000
+
+/** A day has an hour more when the clock goes back, so no step is left out */
+export const getLongestStep = (step: number) =>
+  step >= 24 * HOUR ? step + HOUR : step
+
 /** The item of the legend with the marks of a series of the chart */
 export function createLegendLookup(items: LegendItem[], config: ChartConfig) {
   const byMark = new Map(
@@ -248,7 +254,8 @@ export function getLevelReport({
 
   function addScan(result: LevelPassages, item: ChartSeries, scan: LevelScan) {
     const step = getTimeStep(resources[item.dataResources[0]])
-    if (step) imprecision = Math.max(imprecision, scan.longestStep - step)
+    if (step && scan.longestStep > getLongestStep(step))
+      imprecision = Math.max(imprecision, scan.longestStep - step)
     const coverage = getCoverage(scan, period, step)
     if (scan.passages > 0) {
       result.above.push({

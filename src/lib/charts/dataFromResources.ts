@@ -17,6 +17,15 @@ export function isReliableData(data: SeriesArrayData | SeriesData) {
   return !unreliableFlags.includes(data.flag)
 }
 
+/** A number that a chart draws: not missing and not unreliable */
+export const isValue = (
+  event: SeriesData,
+): event is SeriesData & { y: number } =>
+  event.x !== null &&
+  event.y !== null &&
+  Number.isFinite(event.y) &&
+  isReliableData(event)
+
 /**
  *
  * Creates an array of unique dates from the data in the chart series.

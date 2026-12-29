@@ -1318,20 +1318,30 @@
           "again": "Mehrmals über {level}, zuerst vom {from} bis {until}.",
           "againAtEnd": "Mehrmals über {level}, zuerst vom {from} bis {until}, und auch beim letzten Wert."
         },
+        "fromStart": {
+          "until": "Über {level} von Beginn an bis {until}.",
+          "again": "Mehrmals über {level}, zuerst von Beginn an bis {until}.",
+          "againAtEnd": "Mehrmals über {level}, zuerst von Beginn an bis {until}, und auch beim letzten Wert."
+        },
         "below": {
           "until": "Unter {level} vom {from} bis {until}.",
           "open": "Unter {level} vom {from} bis zum Ende.",
           "untilLastValue": "Unter {level} vom {from} bis zum letzten Wert, {until}.",
           "again": "Mehrmals unter {level}, zuerst vom {from} bis {until}.",
           "againAtEnd": "Mehrmals unter {level}, zuerst vom {from} bis {until}, und auch beim letzten Wert."
+        },
+        "also": {
+          "first": "Anfangs darüber.",
+          "last": "Beim letzten Wert darüber.",
+          "both": "Anfangs und beim letzten Wert darüber."
         }
       },
       "noCrossing": {
-        "none": "Kein Schwellenwert über- oder unterschritten.",
-        "shown": "Die angezeigten Reihen über- oder unterschreiten keinen der angezeigten Schwellenwerte.",
-        "comparable": "Die verglichenen Reihen über- oder unterschreiten keinen der angezeigten Schwellenwerte.",
-        "missing": "Die verglichenen Werte über- oder unterschreiten keinen der angezeigten Schwellenwerte, aber einige Werte fehlen.",
-        "reached": "Die verglichenen Werte erreichen einen Schwellenwert, über- oder unterschreiten aber keinen der angezeigten."
+        "none": "Kein Schwellenwert über- oder unterschritten: Alle Werte liegen unter ihren Schwellenwerten.",
+        "shown": "Alle angezeigten Werte liegen unter ihren angezeigten Schwellenwerten.",
+        "comparable": "Die verglichenen Reihen liegen unter ihren angezeigten Schwellenwerten.",
+        "missing": "Die verglichenen Werte liegen unter ihren angezeigten Schwellenwerten, aber einige Werte fehlen.",
+        "reached": "Die verglichenen Werte erreichen einen Schwellenwert, liegen aber über keinem der angezeigten."
       },
       "notCompared": "{count} Reihe wird nicht mit einem Schwellenwert verglichen. | {count} Reihen werden nicht mit einem Schwellenwert verglichen.",
       "problem": {
@@ -1340,13 +1350,17 @@
         "noValues": "{series}: keine Werte.",
         "unreliable": "{series}: nur unzuverlässige Werte.",
         "ensemble": "{series}: ein Ensemble, hier nicht beschrieben.",
-        "area": "{series}: eine Fläche zwischen zwei Reihen, hier nicht beschrieben."
+        "area": "{series}: eine Fläche zwischen zwei Reihen, hier nicht beschrieben.",
+        "onlyAround": "{series}: kein Wert im sichtbaren Zeitraum, nur davor und danach."
       },
       "more": "Und {count} weitere Reihe. | Und {count} weitere Reihen.",
       "moreWithLevels": "{count} davon liegt über einem Schwellenwert oder kreuzt einen. | {count} davon liegen über einem Schwellenwert oder kreuzen einen.",
       "imprecise": "Das Diagramm hat für diesen Zeitraum nicht jeden Zeitschritt: Zeiten können um bis zu {duration} abweichen, und kurze Spitzen können fehlen.",
       "period": "Sichtbarer Zeitraum: {start} bis {end}.",
-      "table": "Alle Werte stehen in der Ansicht „{view}“."
+      "table": {
+        "all": "Die Werte stehen in der Ansicht „{view}“.",
+        "some": "Die Werte einiger Reihen stehen in der Ansicht „{view}“."
+      }
     }
   },
   "taskStatus": {

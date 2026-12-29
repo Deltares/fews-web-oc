@@ -1,11 +1,11 @@
 import type { DisplayRun } from '@/lib/runs/displayRuns'
 import type {
   ChartSummary,
-  LevelFact,
   SeriesSummary,
   ValueAt,
   ValuesSummary,
 } from './chartSummary'
+import type { LevelFact } from './levelFacts'
 
 type Translate = {
   (key: string, plural: number): string
@@ -14,8 +14,8 @@ type Translate = {
 
 export interface ChartWords {
   t: Translate
-  /** "1 Jan, 18:00" */
-  formatTime: (time: number | Date) => string
+  /** "1 Jan, 18:00", or "1 Jan 2027, 18:00" with the year */
+  formatTime: (time: number | Date, hasYear?: boolean) => string
   formatT0: (t0: Date) => string
   formatDuration: (duration: number) => string
   /** The name of the view with all values, when the chart has them there */
@@ -23,6 +23,17 @@ export interface ChartWords {
 }
 
 const KEY = 'charts.inWords'
+
+/** In a longer period a date without its year is not clear */
+const LONG_PERIOD = 300 * 86_400_000
+
+/** With the year in each date of a long period */
+function addYears(words: ChartWords, { period }: ChartSummary): ChartWords {
+  if (!period || Number(period[1]) - Number(period[0]) <= LONG_PERIOD)
+    return words
+  const formatTime = (time: number | Date) => words.formatTime(time, true)
+  return { ...words, formatTime, formatT0: formatTime }
+}
 
 /** Without the spaces and full stops of parts that are not there */
 const join = (parts: (string | undefined)[], separator: string) =>
@@ -129,11 +140,13 @@ function getLevelText(fact: LevelFact, { t, formatTime }: ChartWords): string {
   let key = 'until'
   if (isAgain) key = isOpen ? 'againAtEnd' : 'again'
   else if (isOpen) key = isUntilPeriodEnd ? 'open' : 'untilLastValue'
-  return t(`${KEY}.levels.${fact.type}.${key}`, {
+  const side = fact.isFromStart ? 'fromStart' : fact.type
+  const text = t(`${KEY}.levels.${side}.${key}`, {
     level,
     from: formatTime(from),
     until: formatTime(until),
   })
+  return fact.above ? `${text} ${t(`${KEY}.levels.also.${fact.above}`)}` : text
 }
 
 function getSeriesText(series: SeriesSummary, words: ChartWords): string {
@@ -154,8 +167,9 @@ function getSeriesText(series: SeriesSummary, words: ChartWords): string {
  */
 export function getChartInWords(
   summary: ChartSummary,
-  words: ChartWords,
+  chartWords: ChartWords,
 ): string {
+  const words = addYears(chartWords, summary)
   const { t, formatTime, formatDuration, tableView } = words
   const { state, series, more, moreWithLevels } = summary
   const { noCrossing, notCompared } = summary
@@ -179,7 +193,9 @@ export function getChartInWords(
       start && end
         ? t(`${KEY}.period`, { start: formatTime(start), end: formatTime(end) })
         : undefined,
-      tableView ? t(`${KEY}.table`, { view: tableView }) : undefined,
+      tableView && summary.inTable
+        ? t(`${KEY}.table.${summary.inTable}`, { view: tableView })
+        : undefined,
     ],
     ' ',
   )

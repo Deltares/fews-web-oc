@@ -93,7 +93,7 @@ test('the current run comes first, and the others are short', async ({
       `${FORECAST} ${HINDCAST} ` +
         '[2] Forecast [m³/s], T0 28 Dec, 00:00. Forecast from 28 Dec, 12:00: highest 4.15 on 30 Dec, 07:00, no values after 31 Dec, 04:00. ' +
         '[3] Forecast [m³/s], T0 27 Dec, 12:00. Forecast from 28 Dec, 12:00: highest 3.90 on 30 Dec, 10:00, no values after 31 Dec, 02:00. ' +
-        'And 2 more series. The compared series cross none of the levels shown. 5 series are not compared with a level. ' +
+        'And 2 more series. The compared series are below their levels shown. 5 series are not compared with a level. ' +
         PERIOD,
     ])
 })
@@ -202,7 +202,7 @@ test('a chart with a message has that as its description', async ({
     .toEqual([
       'No values from 3 to 22 May 2026.',
       expect.stringMatching(
-        /^Level second \[m\]\. .* All values are in the view “Table”\.$/,
+        /^Level second \[m\]\. .* The values are in the view “Table”\.$/,
       ),
     ])
 })

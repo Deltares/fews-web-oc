@@ -64,7 +64,8 @@ export function useChartInWords(
     const summary = getChartSummary({ ...options, runs: getRuns() })
     return getChartInWords(summary, {
       t,
-      formatTime: (time) => d(time, 'shortDateTime'),
+      formatTime: (time, hasYear) =>
+        d(time, hasYear ? 'dateTime' : 'shortDateTime'),
       formatT0,
       formatDuration: (duration) => formatHours(duration, n),
       tableView: options.hasTable ? t('charts.displayType.table') : undefined,

@@ -1319,20 +1319,30 @@
           "again": "Above {level} more than once, first from {from} until {until}.",
           "againAtEnd": "Above {level} more than once, first from {from} until {until}, and also at its last value."
         },
+        "fromStart": {
+          "until": "Above {level} from the start until {until}.",
+          "again": "Above {level} more than once, first from the start until {until}.",
+          "againAtEnd": "Above {level} more than once, first from the start until {until}, and also at its last value."
+        },
         "below": {
           "until": "Below {level} from {from} until {until}.",
           "open": "Below {level} from {from} until the end.",
           "untilLastValue": "Below {level} from {from} until its last value, {until}.",
           "again": "Below {level} more than once, first from {from} until {until}.",
           "againAtEnd": "Below {level} more than once, first from {from} until {until}, and also at its last value."
+        },
+        "also": {
+          "first": "Above it at first.",
+          "last": "Above it at its last value.",
+          "both": "Above it at first and at its last value."
         }
       },
       "noCrossing": {
-        "none": "No level crossed.",
-        "shown": "The series shown cross none of the levels shown.",
-        "comparable": "The compared series cross none of the levels shown.",
-        "missing": "The compared values cross none of the levels shown, but some values are missing.",
-        "reached": "The compared values reach a level, but cross none of the levels shown."
+        "none": "No level crossed: all values are below their levels.",
+        "shown": "All values shown are below their levels shown.",
+        "comparable": "The compared series are below their levels shown.",
+        "missing": "The compared values are below their levels shown, but some values are missing.",
+        "reached": "The compared values reach a level, but are not above any level shown."
       },
       "notCompared": "{count} series is not compared with a level. | {count} series are not compared with a level.",
       "problem": {
@@ -1341,13 +1351,17 @@
         "noValues": "{series}: no values.",
         "unreliable": "{series}: only unreliable values.",
         "ensemble": "{series}: an ensemble, not described here.",
-        "area": "{series}: an area between two series, not described here."
+        "area": "{series}: an area between two series, not described here.",
+        "onlyAround": "{series}: no value in the period in view, only before and after it."
       },
       "more": "And {count} more series. | And {count} more series.",
       "moreWithLevels": "{count} of these is above a level or crosses one. | {count} of these are above a level or cross one.",
       "imprecise": "The chart does not have every time step for this period: times can be up to {duration} off, and short peaks can be missing.",
       "period": "Period in view: {start} to {end}.",
-      "table": "All values are in the view “{view}”."
+      "table": {
+        "all": "The values are in the view “{view}”.",
+        "some": "The values of some of the series are in the view “{view}”."
+      }
     }
   },
   "taskStatus": {

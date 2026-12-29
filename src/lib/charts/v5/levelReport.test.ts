@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import type { LegendItem } from './legend'
-import { getLevelReport, type LoadState } from './levelReport'
+import { getLevelReport, getLongestStep, type LoadState } from './levelReport'
 import { getThresholdLevels } from './thresholds'
 
 const HOUR = 3_600_000
@@ -310,5 +310,8 @@ describe('getLevelReport', () => {
     expect(report([{ values: [1, 1], step: 12 }], [0, 12]).imprecision).toBe(
       11 * HOUR,
     )
+    // A day has 25 hours when the clock goes back, but a time step of an hour
+    expect(getLongestStep(24 * HOUR)).toBe(25 * HOUR)
+    expect(getLongestStep(HOUR)).toBe(HOUR)
   })
 })

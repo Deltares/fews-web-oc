@@ -1,6 +1,6 @@
 import type { CrossSectionSample } from '@deltares/fews-web-oc-charts'
 import { bisector, max, min, precisionFixed } from 'd3'
-import { isReliableData } from '@/lib/charts/dataFromResources'
+import { isValue } from '@/lib/charts/dataFromResources'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
 import { findBarRow, type BarRows } from './barRows'
 import type { MarkSource } from './chartMarks'
@@ -37,12 +37,6 @@ function getSingleData(source: MarkSource | undefined) {
   const [resource] = source.resources
   return resource.ensemble ? undefined : resource.data
 }
-
-const isValue = (event: SeriesData): event is SeriesData & { y: number } =>
-  event.x !== null &&
-  event.y !== null &&
-  Number.isFinite(event.y) &&
-  isReliableData(event)
 
 interface Extent {
   min: number
