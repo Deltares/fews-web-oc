@@ -5,7 +5,7 @@
     class="tw:flex tw:h-full tw:min-h-0 tw:w-full tw:min-w-0 tw:flex-col"
   >
     <RunLine
-      v-if="(showRunLine || isPreviousRunOn) && isRunLineTab"
+      v-if="showRunLine && isRunLineTab"
       :runs="runs"
       :several-runs="severalRuns"
       :now="now"
@@ -48,8 +48,8 @@
               maximizedChartSubplotId === null ||
               maximizedChartSubplotId === subplot.id
             "
-            :config="shownCharts.get(subplot.id) ?? subplot"
-            :series="shownChartSeries"
+            :config="styledCharts.get(subplot.id) ?? subplot"
+            :series="chartSeries"
             :highlightTime="selectedDate"
             :group="chartGroup"
             :settings="settings.timeSeriesChart"
@@ -179,22 +179,20 @@
       </UiWindowItem>
     </UiWindow>
     <RunComparisonNote
-      v-if="comparison"
-      v-model:choice="comparisonChoice"
-      :state="comparison.state"
-      :names="comparison.names"
+      v-if="comparisonState"
+      ref="comparisonNote"
+      :choice="comparisonChoice"
+      :state="comparisonState"
       :choices="comparisonChoices"
       :has-ensembles="hasComparedEnsembles"
+      @update:choice="chooseComparedSeries"
     />
-    <!-- With a comparison only what that does not say, e.g. that it loads -->
     <RunComparisonNote
-      v-if="
-        previousRunState && !(comparison && previousRunState.type === 'ready')
-      "
+      v-if="previousRunState"
+      ref="previousRunNote"
       v-model:choice="previousRunChoice"
       :state="previousRunState"
-      :choices="comparison ? [] : previousRunChoices"
-      :has-ensembles="hasEnsembles && !comparison"
+      :choices="previousRunChoices"
       @retry="retryPreviousRun"
     />
   </div>
@@ -239,7 +237,7 @@ import RunLine from './RunLine.vue'
 import { useOverviewPeaks } from '@/services/useOverviewPeaks'
 import { usePreviousRun } from '@/services/usePreviousRun'
 import { useDisplayRuns } from '@/services/useDisplayRuns'
-import { useRunComparison, type NamedRun } from '@/services/useRunComparison'
+import { useRunComparison } from '@/services/useRunComparison'
 import { useRunStyles } from '@/services/useRunStyles'
 import type { DynamicReportPanelConfig } from '@/services/useDynamicReport'
 import {
@@ -659,44 +657,12 @@ const styledCharts = computed(
 )
 
 const {
-  isAvailable: hasPreviousRun,
-  isOn: isPreviousRunOn,
-  toggle: togglePreviousRun,
-  choices: previousRunChoices,
-  choice: previousRunChoice,
-  hasEnsembles,
-  state: previousRunState,
-  retry: retryPreviousRun,
-  addTo: addPreviousRunTo,
-  series: previousRunSeries,
-  added: addedRun,
-  chooseSeries: choosePreviousRunOf,
-} = usePreviousRun({
-  baseUrl,
-  // The other engine does not draw what is added to a chart
-  enabled: () =>
-    tab.value === DisplayType.TimeSeriesChart &&
-    userSettings.chartEngine === 'v5',
-  config: () => props.config,
-  charts: shownSubplots,
-  runs,
-  replacedRunIds,
-  series: chartSeries,
-  status: chartLoadStatus,
-  query: chartOptions,
-  period: fullDomain,
-})
-const previousRunSwitch = computed(() =>
-  hasPreviousRun.value ? { isOn: isPreviousRunOn.value } : null,
-)
-
-const {
   isAvailable: hasComparison,
   isOn: isComparisonOn,
   toggle: toggleComparison,
+  show: showComparison,
   choices: comparisonChoices,
   choice: comparisonChoice,
-  sourceKey: comparedSeriesKey,
   hasEnsembles: hasComparedEnsembles,
   state: comparisonState,
 } = useRunComparison({
@@ -711,41 +677,70 @@ const {
   series: chartSeries,
   status: chartLoadStatus,
   period: fullDomain,
-  added: addedRun,
-  hasPreviousRun: () => previousRunState.value?.type === 'alreadyShown',
 })
 const comparisonSwitch = computed(() =>
   hasComparison.value ? { isOn: isComparisonOn.value } : null,
 )
-const NO_NAME: NamedRun = { name: '', title: '', state: 'loaded' }
-/** Two runs are compared in sentences, more in a table */
-const comparison = computed(() => {
-  const { value: state } = comparisonState
-  if (!state) return undefined
-  if (state.type === 'several') return { state }
-  const [current, previous] =
-    state.type === 'two' ? state.runs : [NO_NAME, NO_NAME]
-  const names = { current, previous }
-  return state.type === 'two'
-    ? { state: { ...state, type: 'ready' as const, t0: '' }, names }
-    : { state, names }
+
+const {
+  isAvailable: hasPreviousRun,
+  isOn: isPreviousRunOn,
+  isBusy: isPreviousRunBusy,
+  toggle: togglePreviousRun,
+  retry: retryPreviousRun,
+  state: previousRunState,
+  message: previousRunMessage,
+  choices: previousRunChoices,
+  choice: previousRunChoice,
+  chooseSeries: choosePreviousRunOf,
+} = usePreviousRun({
+  baseUrl,
+  // The other engine has no words for what differs
+  enabled: () =>
+    tab.value === DisplayType.TimeSeriesChart &&
+    userSettings.chartEngine === 'v5',
+  config: () => props.config,
+  charts: shownSubplots,
+  replacedRunIds,
+  series: chartSeries,
+  // The words for what differs are about the same series
+  onAsk: (identity) => {
+    showComparison()
+    if (identity !== undefined) comparisonChoice.value = identity
+  },
 })
-// The previous run is one of the same series
-watch([isPreviousRunOn, comparedSeriesKey], ([isOn, key]) => {
-  if (isOn && key !== undefined) choosePreviousRunOf(key)
+const previousRunSwitch = computed(() =>
+  hasPreviousRun.value
+    ? {
+        isOn: isPreviousRunOn.value,
+        isBusy: isPreviousRunBusy.value,
+        message: previousRunMessage.value,
+      }
+    : null,
+)
+// "Try again" can take its note away before there is another one: the note
+// that comes next takes the focus, unless the user moved on
+const comparisonNote = useTemplateRef('comparisonNote')
+const previousRunNote = useTemplateRef('previousRunNote')
+let isNoteFocusLost = false
+watch(previousRunState, (state) => {
+  if (!state && previousRunNote.value?.hasFocus()) isNoteFocusLost = true
 })
-const shownCharts = computed(
-  () =>
-    new Map(
-      runCharts.value.map((chart) => [chart.id, addPreviousRunTo(chart)]),
-    ),
+watch(
+  [previousRunNote, comparisonNote],
+  () => {
+    const note = previousRunNote.value ?? comparisonNote.value
+    if (!isNoteFocusLost || !note) return
+    isNoteFocusLost = false
+    if (document.activeElement === document.body) note.focus()
+  },
+  { flush: 'post' },
 )
-// The same object without a previous run, so the charts have nothing to update
-const shownChartSeries = computed(() =>
-  isPreviousRunOn.value
-    ? { ...chartSeries.value, ...previousRunSeries.value }
-    : chartSeries.value,
-)
+/** The previous run is one of the series that are compared */
+function chooseComparedSeries(identity: string | undefined) {
+  comparisonChoice.value = identity
+  if (identity !== undefined) choosePreviousRunOf(identity)
+}
 
 const elevationChartSubplots = computed(() => {
   if (props.elevationChartConfig) {

@@ -1,11 +1,9 @@
 import { test, expect as baseExpect, type Page } from '@playwright/test'
 import { expectNoViolations } from './axe'
-import { getBarImages } from './barCharts'
 import {
   T0,
   defaultRuns,
   mockWebService,
-  peak,
   taskRun,
   type MockOptions,
 } from './runMocks'
@@ -19,152 +17,189 @@ test.use({ timezoneId: 'UTC' })
 const button = (page: Page) =>
   page.getByRole('button', { name: 'Previous run', exact: true })
 const note = (page: Page) => page.getByTestId('previous-run-note')
-/** The lines of series, by whether they are dashed */
-const dashed = (page: Page) =>
-  page.locator('.chart-container path[stroke-dasharray="5 4"]')
-const legendNames = (page: Page) =>
-  page.locator('[data-name="chart-legend-v5"], .chart-v5').first()
+const chart = (page: Page) => page.locator('.chart-container > svg').first()
+const panel = (page: Page) => page.getByTestId('panel')
+const result = (page: Page) => page.getByTestId('previous-run-result')
+/** What the run line says to readers */
+const status = (page: Page) => page.getByTestId('run-line').getByRole('status')
+const card = (page: Page, id: string) =>
+  panel(page).locator(`[data-task-run-id="run-${id}"]`)
+const onMap = (page: Page) =>
+  page.getByTestId('map').getByRole('button', { name: 'Show task runs' })
+const entry = (page: Page, number: number) =>
+  page.locator('[data-legend-entry]').filter({ hasText: `[${number}]` })
 
-test('asks nothing before it is switched on, and shows both runs with T0', async ({
+const COMPARED = '[1] 26 Dec, 08:00 compared with [2] 25 Dec, 20:00'
+
+/** The requests for the runs of the workflow, which only a search makes */
+const searches = (requests: string[]) =>
+  requests.filter((request) => request.includes('workflowId'))
+
+/** The panel says what is current relative to now */
+async function mountWithPanel(page: Page, mount: (props: object) => unknown) {
+  // A clock that runs: a fixed one stops the checkbox of the panel
+  await page.clock.install({ time: new Date('2026-12-26T12:00:00Z') })
+  await page.setViewportSize({ width: 1320, height: 700 })
+  await mount({ panel: true })
+  await expect(card(page, 'before')).toBeVisible()
+}
+
+test('asks nothing before it is pressed, and picks the previous run', async ({
   mount,
   page,
 }) => {
   const requests = await mockWebService(page)
   await mount(story)
   await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
-  await expect(page.locator('.chart-container > svg')).toBeVisible()
+  await expect(chart(page)).toBeVisible()
   await expect(note(page)).toHaveCount(0)
-  await expect(dashed(page)).toHaveCount(0)
   expect(requests).toEqual([])
 
   await button(page).click()
   await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
-  await expect(note(page)).toContainText(
-    'Compared with the previous run, T0 25 Dec, 20:00',
-  )
+  await expect(note(page)).toContainText(COMPARED)
   await expect(note(page)).toContainText(
     '26 Dec, 08:00 – 4 Jan, 08:00, the forecast time that both runs have',
   )
   await expect(note(page)).toContainText(
-    'Above 390 High: this run first on 29 Dec, 06:00; previous run first on 1 Jan, 22:00 (this run 3 d 16 h earlier)',
+    'Above 390 High: [1] first on 29 Dec, 06:00; [2] first on 1 Jan, 22:00 ([1] 3 d 16 h earlier)',
   )
   await expect(note(page)).toContainText(
-    'Both runs stay below 900 Extreme in this time.',
+    'Highest in this time: [1] 500 m3/s on 31 Dec, 12:00; [2] 420 m3/s on 2 Jan, 12:00 ([1] 80 m3/s higher, 2 d earlier)',
   )
-  await expect(note(page)).toContainText(
-    'Highest in this time: this run 500 m3/s on 31 Dec, 12:00; previous run 420 m3/s on 2 Jan, 12:00 (this run 80 m3/s higher, 2 d earlier)',
-  )
-  await expect(dashed(page)).not.toHaveCount(0)
-  await expect(legendNames(page)).toContainText('T0 26 Dec, 08:00')
-  await expect(legendNames(page)).toContainText(
-    'Previous run, T0 25 Dec, 20:00',
-  )
+  await expect(note(page)).toHaveCount(1)
+  // All series of the display have that run
+  await expect(entry(page, 2).first()).toContainText('Flow north [2]')
+  await expect(entry(page, 2).nth(1)).toContainText('Level north [2]')
+  // One run is searched, and each series of it is asked once, as for a tick
+  expect(searches(requests)).toHaveLength(1)
+  expect(
+    requests.filter((request) => request.includes('.before')),
+  ).toHaveLength(2)
   await expectNoViolations(page, '[data-testid="previous-run-note"]')
   await expectNoViolations(page, '[data-testid="run-line"]')
-  if (shots) await page.screenshot({ path: `${shots}/window.png` })
 
   await button(page).click()
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
   await expect(note(page)).toHaveCount(0)
-  await expect(dashed(page)).toHaveCount(0)
-  await expect(legendNames(page)).not.toContainText('Previous run, T0')
+  await expect(entry(page, 2)).toHaveCount(0)
 })
 
-test('hides, names and zooms as any other series', async ({ mount, page }) => {
-  const requests = await mockWebService(page)
-  await mount(story)
-  await button(page).click()
-  await expect(note(page)).toContainText('Highest in this time: this run 500')
-  // The lines of the thresholds come later. The note then grows and the plot
-  // shrinks, and a plot that is resized during a drag drops the drag.
-  await expect(note(page)).toContainText('Both runs stay below 900 Extreme')
-  const plot = page.locator('.chart-container > svg')
-  const box = (await plot.boundingBox())!
-  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-  await page.mouse.move(middle.x, middle.y)
-  await expect(
-    page.getByText('Flow north · Previous run, T0 25 Dec, 20:00').last(),
-  ).toBeVisible()
-  await expect(
-    page.getByText('Flow north [1] · T0 26 Dec, 08:00').last(),
-  ).toBeVisible()
-
-  // Another period of the same runs
-  const count = requests.length
-  await page.mouse.down()
-  await page.mouse.move(middle.x + box.width / 4, middle.y, { steps: 5 })
-  await page.mouse.up()
-  await expect(page.getByRole('button', { name: /Reset zoom/ })).toBeVisible()
-  await expect(note(page)).not.toContainText('26 Dec, 08:00 –')
-  await expect(note(page)).toContainText('the forecast time that both runs')
-  const more = requests.slice(count)
-  expect(more.length).toBeGreaterThan(0)
-  expect(more.every((request) => request.startsWith('timeseries'))).toBe(true)
-  await page.getByRole('button', { name: /Reset zoom/ }).click()
-  await expect(note(page)).toContainText('26 Dec, 08:00 – 4 Jan, 08:00')
-
-  const entry = page.getByRole('button', { name: /Previous run, T0/ }).first()
-  await entry.click()
-  await expect(entry).toHaveAttribute('aria-pressed', 'false')
-  await expect(
-    page.getByRole('button', { name: /T0 26 Dec, 08:00/ }).first(),
-  ).toHaveAttribute('aria-pressed', 'true')
-})
-
-test('has another series when the user chooses it', async ({ mount, page }) => {
+test('is a pick in the panel, and leaves the map on the current run', async ({
+  mount,
+  page,
+}) => {
   await mockWebService(page)
-  await mount(story)
+  await mountWithPanel(page, (props) => mount(story, props))
   await button(page).click()
-  await expect(note(page)).toContainText('Highest in this time: this run 500')
-  await note(page).getByRole('combobox').click()
-  await page.getByRole('option', { name: 'Level north [1]' }).click()
-  await expect(note(page)).toContainText(
-    '200 m3/s on 26 Dec, 08:00 (equally high',
-  )
+  await expect(note(page)).toContainText(COMPARED)
+  await expect(panel(page)).toContainText('1 picked')
+  await expect(card(page, 'before').getByRole('checkbox')).toBeChecked()
+  await expect(card(page, 'before').getByTestId('run-mark')).toHaveText('[2]')
+  // The map can show a run now, and does not
+  await expect(onMap(page)).toHaveAttribute('aria-pressed', 'false')
+
+  await panel(page).getByRole('button', { name: 'Clear picked runs' }).click()
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect(note(page)).toHaveCount(0)
 })
 
-test('shows the previous run of bars as light bars', async ({
+test('is pressed for a tick once a search found the previous run', async ({
   mount,
   page,
 }) => {
-  await mockWebService(page, { bars: true })
-  await mount(story)
+  const requests = await mockWebService(page, {
+    taskRuns: [taskRun('now'), taskRun('before'), taskRun('first')],
+  })
+  await mountWithPanel(page, (props) => mount(story, props))
+  const tick = (id: string) => card(page, id).getByRole('checkbox').click()
+  // The panel lists only the runs with data for its place, so it does not tell
+  await tick('before')
+  await expect(panel(page)).toContainText('1 picked')
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
   await button(page).click()
-  // First the line, as before
-  await expect(note(page)).toContainText('Highest in this time: this run 500')
-  expect(await getBarImages(page)).toEqual([])
-  await note(page).getByRole('combobox').click()
-  await page.getByRole('option', { name: 'Level north [1]' }).click()
-  await expect(note(page)).toContainText('(equally high')
-  // Narrow bars are one image
-  await expect.poll(() => getBarImages(page)).toEqual([true])
-  await expect(
-    legendNames(page).locator('svg rect[fill-opacity="0.35"]'),
-  ).toHaveCount(1)
-  await expect(legendNames(page)).toContainText(
-    'Previous run, T0 25 Dec, 20:00',
-  )
-  if (shots) await page.screenshot({ path: `${shots}/bars.png` })
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel(page)).toContainText('1 picked')
+
+  await button(page).click()
+  await expect(panel(page)).not.toContainText('1 picked')
+  await tick('first')
+  await expect(panel(page)).toContainText('1 picked')
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+  await tick('before')
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  expect(searches(requests)).toHaveLength(1)
 })
 
-test('does not compare the maximum of a run that ends while it rises', async ({
+test('has no second copy of a run that is picked already', async ({
   mount,
   page,
 }) => {
-  await mockWebService(page, {
-    runs: { before: { ...defaultRuns.before, end: '2027-01-01T08:00:00Z' } },
+  const requests = await mockWebService(page)
+  await mount(story, { picked: ['run-before'] })
+  await expect(note(page)).toContainText(COMPARED)
+  // Only the press can tell that it is the previous one
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+  const count = requests.length
+  await button(page).click()
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(note(page)).toContainText(COMPARED)
+  expect(requests.slice(count)).toEqual(searches(requests))
+})
+
+test('shows that it searches, and a second press stops it', async ({
+  mount,
+  page,
+}) => {
+  const { promise, resolve } = Promise.withResolvers<void>()
+  const stopped: string[] = []
+  page.on('requestfailed', (request) => stopped.push(request.url()))
+  const requests = await mockWebService(page, {
+    onRequest: async (_name, url) => {
+      if (url.searchParams.has('workflowId')) await promise
+    },
+  })
+  await mount(story)
+  const before = (await button(page).boundingBox())!
+  await button(page).click()
+  await expect(button(page)).toHaveAttribute('aria-busy', 'true')
+  await expect(status(page)).toHaveText('Loading')
+  expect(await button(page).boundingBox()).toEqual(before)
+  await expect.poll(() => requests.length).toBe(1)
+  await button(page).click()
+  await expect(button(page)).not.toHaveAttribute('aria-busy', 'true')
+  await expect
+    .poll(() => stopped.some((url) => url.includes('workflowId')))
+    .toBe(true)
+  resolve()
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect(entry(page, 2)).toHaveCount(0)
+  expect(requests).toHaveLength(1)
+})
+
+test('a late answer does not pick a run in another display', async ({
+  mount,
+  page,
+}) => {
+  const { promise, resolve } = Promise.withResolvers<void>()
+  const requests = await mockWebService(page, {
+    onRequest: async (_name, url) => {
+      if (url.searchParams.has('workflowId')) await promise
+    },
   })
   await mount(story)
   await button(page).click()
-  await expect(note(page)).toContainText(
-    'The previous run has values until 1 Jan, 08:00 and is still rising there, so its maximum cannot be compared.',
-  )
-  await expect(note(page)).not.toContainText('higher')
-  await expect(note(page)).toContainText(
-    'Above 390 High: this run first on 29 Dec, 06:00; previous run not above in this time',
-  )
+  await expect.poll(() => requests.length).toBe(1)
+  await page.getByRole('button', { name: 'Other location' }).click()
+  await expect(button(page)).not.toHaveAttribute('aria-busy', 'true')
+  resolve()
+  await expect(entry(page, 1).first()).toContainText('south')
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect(note(page)).toHaveCount(0)
+  expect(requests).toHaveLength(1)
 })
 
-test.describe('says why there is nothing to compare', () => {
+test.describe('says why nothing is picked', () => {
   const cases: [string, MockOptions, string][] = [
     [
       'no earlier run',
@@ -181,17 +216,6 @@ test.describe('says why there is nothing to compare', () => {
       },
       'No earlier run available',
     ],
-    [
-      'a series with other qualifiers',
-      { runs: { before: { ...defaultRuns.before, qualifiers: ['raw'] } } },
-      'This series is not in the previous run.',
-    ],
-    [
-      'another unit',
-      { runs: { before: { ...defaultRuns.before, unit: 'ft3/s' } } },
-      'in another unit',
-    ],
-    ['an ensemble', { ensemble: true }, 'Ensembles cannot be compared yet.'],
   ]
   for (const [name, options, text] of cases) {
     test(name, async ({ mount, page }) => {
@@ -199,7 +223,12 @@ test.describe('says why there is nothing to compare', () => {
       await mount(story)
       await button(page).click()
       await expect(note(page)).toContainText(text)
-      await expect(dashed(page)).toHaveCount(0)
+      await expect(status(page)).toContainText(text)
+      await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+      await expect(entry(page, 2)).toHaveCount(0)
+      // The next press closes the answer
+      await button(page).click()
+      await expect(note(page)).toHaveCount(0)
     })
   }
 })
@@ -213,218 +242,124 @@ test('tries again after a failure', async ({ mount, page }) => {
   await mount(story)
   await button(page).click()
   await expect(note(page)).toContainText('could not be loaded')
+  await expect(status(page)).toContainText('could not be loaded')
+  await expect(result(page)).not.toHaveAttribute('aria-live')
   fails = false
   await note(page).getByRole('button', { name: 'Try again' }).focus()
   await page.keyboard.press('Enter')
-  await expect(note(page)).toContainText('Highest in this time: this run 500')
+  await expect(note(page)).toContainText(COMPARED)
   // The button is gone, but not the place of the user on the page
   await expect(note(page)).toBeFocused()
+  // The words of the comparison are read out as they change
+  await expect(result(page)).toHaveAttribute('aria-live', 'polite')
 })
 
-/** Zooms in on the part of the chart after its middle */
-async function zoom(page: Page) {
-  // The chart can still be giving room to the note, so that a drag is lost
-  await expect(async () => {
-    const plot = page.locator('.chart-container > svg')
-    const box = (await plot.boundingBox())!
-    const y = box.y + box.height / 2
-    await page.mouse.move(box.x + box.width / 2, y)
-    await page.mouse.down()
-    await page.mouse.move(box.x + box.width * 0.75, y, { steps: 5 })
-    await page.mouse.up()
-    await expect(page.getByRole('button', { name: /Reset zoom/ })).toBeVisible({
-      timeout: 1000,
-    })
-  }).toPass()
-}
-
-test('leaves room for the time axis in a low window', async ({
-  mount,
-  page,
-}) => {
-  await mockWebService(page)
-  await mount(story, { width: '390px', height: '400px' })
-  await button(page).click()
-  await expect(note(page)).toContainText('Highest in this time')
-  await expect
-    .poll(async () => {
-      const plot = await page.locator('.chart-container > svg').boundingBox()
-      const text = await note(page).boundingBox()
-      return text!.y - (plot!.y + plot!.height)
-    })
-    .toBeGreaterThanOrEqual(0)
-  // The rest of the text can be reached with the keyboard
-  await expect(note(page)).toHaveAttribute('tabindex', '0')
-})
-
-test('says that this run could not be loaded, not the previous one', async ({
+test('says nothing failed for a button that is pressed by a tick', async ({
   mount,
   page,
 }) => {
   let fails = false
   await mockWebService(page, {
     onRequest: async (_name, url) =>
-      fails && url.searchParams.get('timeSeriesIds')?.endsWith('.now')
-        ? 'fail'
-        : undefined,
+      fails && url.searchParams.has('workflowId') ? 'fail' : undefined,
   })
-  await mount(story)
+  await mountWithPanel(page, (props) => mount(story, props))
   await button(page).click()
-  await expect(note(page)).toContainText('Highest in this time: this run 500')
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  await button(page).click()
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
   fails = true
-  await zoom(page)
-  await expect(note(page)).toContainText(
-    'The values of this run could not be loaded.',
-  )
-  fails = false
-  await note(page).getByRole('button', { name: 'Try again' }).click()
-  await expect(note(page)).toContainText('Highest in this time: this run')
+  await button(page).click()
+  await expect(note(page)).toContainText('could not be loaded')
+  await card(page, 'before').getByRole('checkbox').click()
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(note(page)).not.toContainText(['could not be loaded'])
 })
 
-test('says that the chart has a newer run than its display', async ({
+test('says that the display has no series of the run, which stays picked', async ({
   mount,
   page,
 }) => {
-  let forecastT0 = T0.now
-  await mockWebService(page, { forecastT0: () => forecastT0 })
+  await mockWebService(page, { withheld: ['before'] })
   await mount(story)
+  await expect(chart(page)).toBeVisible()
+  // Readers only follow a region that was there before its text
+  await status(page).evaluate((node) => (node.dataset.seen = 'before'))
   await button(page).click()
-  await expect(note(page)).toContainText('Highest in this time: this run 500')
-  forecastT0 = T0.new
-  await zoom(page)
-  await expect(note(page)).toContainText('values of a newer run')
-  await expect(dashed(page)).toHaveCount(0)
+  const text = 'This display has no series of the previous run.'
+  await expect(note(page)).toContainText(text)
+  await expect(status(page)).toHaveText(text)
+  await expect(status(page)).toHaveAttribute('data-seen', 'before')
+  // And not twice
+  await expect(result(page)).not.toHaveAttribute('aria-live')
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
   await button(page).click()
   await expect(note(page)).toHaveCount(0)
 })
 
-test('compares nothing when only some series have the newer run', async ({
-  mount,
-  page,
-}) => {
-  // The level still has the run of the display, the flow a later one
-  const requests = await mockWebService(page, {
-    forecastT0: (parameter) => (parameter === 'level' ? T0.now : T0.new),
-  })
-  await mount(story)
-  await button(page).click()
-  await expect(note(page)).toContainText('values of a newer run')
-  await expect(dashed(page)).toHaveCount(0)
-  expect(requests).toEqual([])
-})
-
-test('names a level that this run passes after the shared time', async ({
+test('says that a series is not in the previous run', async ({
   mount,
   page,
 }) => {
   await mockWebService(page, {
-    runs: {
-      now: { values: peak(500, '2027-01-02T12:00:00Z') },
-      before: { values: () => 200, end: '2026-12-30T08:00:00Z' },
-    },
+    runs: { before: { ...defaultRuns.before, qualifiers: ['raw'] } },
   })
   await mount(story)
   await button(page).click()
   await expect(note(page)).toContainText(
-    'Above 390 High: this run only after this time, on 31 Dec, 06:00; previous run not above in this time',
+    'Flow north is not in the previous run.',
   )
-  await expect(note(page)).not.toContainText('below 390')
-  await expect(note(page)).toContainText(
-    'This run gets higher after this time: 500 m3/s on 2 Jan, 12:00.',
+  await expect(status(page)).toHaveText(
+    'Flow north is not in the previous run.',
   )
-  await expect(note(page)).not.toContainText('m3/s higher')
-  if (shots) await page.screenshot({ path: `${shots}/later.png` })
+  await expect(result(page)).not.toHaveAttribute('aria-live')
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('previous-run-note')).toHaveCount(1)
 })
 
-test('finds the previous run in the display of a node', async ({
+test('picks the run of ensembles, which are not compared', async ({
   mount,
   page,
 }) => {
-  const requests = await mockWebService(page)
-  await mount(story, { node: true })
+  await mockWebService(page, { ensemble: true })
+  await mount(story)
   await button(page).click()
-  await expect(note(page)).toContainText('Highest in this time: this run 500')
-  const actions = requests.filter((request) => request.startsWith('actions'))
-  expect(actions).toHaveLength(1)
-  expect(actions[0]).toContain('nodeId=coast')
-  expect(actions[0]).toContain('taskRunIds=run-before')
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(note(page)).toContainText('Ensembles cannot be compared yet.')
+  await expect(note(page)).toHaveCount(1)
 })
 
-test('keeps the text of the switch while there is room', async ({
+test('shows the comparison again after it was switched off', async ({
   mount,
   page,
 }) => {
   await mockWebService(page)
-  for (const theme of ['light', 'dark']) {
-    await mount(story, { width: '600px', theme })
-    const off = (await button(page).boundingBox())!
-    await expect(button(page)).toHaveText('Previous run')
-    await expect(button(page).locator('[data-name="ui-icon"]')).toHaveCount(1)
-    await button(page).click()
-    await expect(button(page)).toHaveText('Previous run')
-    // On is not only another colour: it has a check mark too
-    await expect(button(page).locator('[data-name="ui-icon"]')).toHaveCount(2)
-    expect((await button(page).boundingBox())!.x).toBe(off.x)
-    await expect(note(page)).toContainText('Highest in this time: this run 500')
-    if (shots)
-      await page.screenshot({ path: `${shots}/switch-600-${theme}.png` })
-  }
+  await mount(story)
+  await button(page).click()
+  await expect(note(page)).toContainText(COMPARED)
+  const comparison = page.getByRole('button', { name: 'Compare runs' })
+  await comparison.click()
+  await expect(note(page)).toHaveCount(0)
+  await button(page).click()
+  await button(page).click()
+  await expect(note(page)).toContainText(COMPARED)
 })
 
-test('a late answer does not land in another chart', async ({
+test('picks nothing when the chart has a newer run than its display', async ({
   mount,
   page,
 }) => {
-  let release = () => {}
-  const held = new Promise<void>((resolve) => (release = resolve))
-  const stopped: string[] = []
-  page.on('requestfailed', (request) => stopped.push(request.url()))
-  const requests = await mockWebService(page, {
-    onRequest: async (_name, url) => {
-      if (url.searchParams.has('workflowId')) await held
-    },
-  })
+  const requests = await mockWebService(page, { forecastT0: () => T0.new })
   await mount(story)
+  await expect(chart(page)).toBeVisible()
+  await expect(page.getByTestId('run-line')).toContainText('26 Dec 2026, 20:00')
   await button(page).click()
-  await expect(note(page)).toContainText('Loading')
-  await expect.poll(() => requests.length).toBe(1)
-  await page.getByRole('button', { name: 'Other location' }).click()
+  await expect(note(page)).toContainText('values of a newer run')
   await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
-  await expect
-    .poll(() => stopped.some((url) => url.includes('workflowId')))
-    .toBe(true)
-  release()
-  await expect(legendNames(page)).toContainText('south')
-  await expect(note(page)).toHaveCount(0)
-  await expect(dashed(page)).toHaveCount(0)
-  expect(requests).toHaveLength(1)
+  expect(requests).toEqual([])
 })
 
-test('stops loading when it is switched off', async ({ mount, page }) => {
-  const stopped: string[] = []
-  page.on('requestfailed', (request) => stopped.push(request.url()))
-  const requests = await mockWebService(page, {
-    onRequest: async (name, url) => {
-      const isSeries = url.searchParams.get('timeSeriesIds')?.endsWith('before')
-      if (
-        name === 'timeseries' &&
-        isSeries &&
-        !url.searchParams.has('onlyHeaders')
-      )
-        await new Promise(() => {})
-    },
-  })
-  await mount(story)
-  await button(page).click()
-  await expect.poll(() => requests.length).toBe(4)
-  await button(page).click()
-  await expect
-    .poll(() => stopped.some((url) => url.includes('.before')))
-    .toBe(true)
-  expect(requests).toHaveLength(4)
-})
-
-test('the current run becomes the previous one after a new run', async ({
+test('is released by a newer run, and the pick stays', async ({
   mount,
   page,
 }) => {
@@ -435,13 +370,41 @@ test('the current run becomes the previous one after a new run', async ({
   })
   await mount(story)
   await button(page).click()
-  await expect(note(page)).toContainText('T0 25 Dec, 20:00')
+  await expect(note(page)).toContainText(COMPARED)
   current = 'new'
   await page.getByRole('button', { name: 'Ask again' }).click()
-  await expect(note(page)).toContainText('previous run, T0 26 Dec, 08:00')
   await expect(note(page)).toContainText(
-    'Highest in this time: this run 480 m3/s on 31 Dec, 12:00; previous run 500 m3/s on 31 Dec, 12:00 (this run 20 m3/s lower, at the same time)',
+    '[1] 26 Dec, 20:00 compared with [2] 25 Dec, 20:00',
   )
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('has the previous run of the series that the user chooses', async ({
+  mount,
+  page,
+}) => {
+  const other = { workflowId: 'inland' }
+  await mockWebService(page, {
+    shown: ['now', 'before'],
+    taskRuns: [
+      taskRun('now'),
+      taskRun('before', other),
+      taskRun('first', other),
+    ],
+    runs: {
+      before: { ...defaultRuns.before, taskRun: other },
+      first: { ...defaultRuns.first, taskRun: other },
+    },
+  })
+  await mount(story)
+  await button(page).click()
+  await expect(note(page).last()).toContainText('No earlier run available')
+  await note(page).last().getByRole('combobox').click()
+  await page.getByRole('option', { name: 'Flow north [2]' }).click()
+  await expect(note(page)).not.toContainText(['No earlier run'])
+  await button(page).click()
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(entry(page, 3).first()).toBeVisible()
 })
 
 test('is not in the table and not in the older charts', async ({
@@ -455,7 +418,6 @@ test('is not in the table and not in the older charts', async ({
   await component.getByRole('radio', { name: 'Table' }).click()
   await expect(note(page)).toHaveCount(0)
   await expect(page.getByRole('table')).toBeVisible()
-  await expect(page.getByRole('table')).not.toContainText('Previous run')
   await expect(button(page)).toHaveCount(0)
 
   await mount(story, { engine: 'v4' })
@@ -463,12 +425,116 @@ test('is not in the table and not in the older charts', async ({
   await expect(button(page)).toHaveCount(0)
 })
 
+test('asks the display of a node for the run', async ({ mount, page }) => {
+  const requests = await mockWebService(page)
+  await mount(story, { node: true })
+  await button(page).click()
+  await expect(note(page)).toContainText(COMPARED)
+  const actions = requests.filter((request) => request.startsWith('actions'))
+  expect(actions).toHaveLength(1)
+  expect(actions[0]).toContain('nodeId=coast')
+  expect(actions[0]).toContain('taskRunIds=run-before')
+})
+
+for (const [width, hasText] of [
+  [1360, true],
+  [700, true],
+  [440, false],
+  [390, false],
+] as const) {
+  test(`stays under the pointer when it is pressed, at ${width} px`, async ({
+    mount,
+    page,
+  }) => {
+    // The window of the story has a margin of its own
+    await page.setViewportSize({ width: width + 40, height: 844 })
+    await mockWebService(page)
+    await mount(story, { width: `${width}px` })
+    await expect(chart(page)).toBeVisible()
+    expect((await button(page).boundingBox())!.width > 80).toBe(hasText)
+    const line = page.getByTestId('run-line')
+    const box = (await button(page).boundingBox())!
+    const { height } = (await line.boundingBox())!
+    const click = () =>
+      page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+
+    await click()
+    await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+    const comparison = page.getByRole('button', { name: 'Compare runs' })
+    await expect(comparison).toBeVisible()
+    // A check mark, not only a colour
+    await expect(button(page).locator('.mdi-check')).toBeVisible()
+    await expect(note(page)).toContainText('Highest in this time')
+    expect(await button(page).boundingBox()).toEqual(box)
+    // At 390 px the runs are a few pixels from a second line, which a wider
+    // font than that of this computer takes
+    if (width >= 440) expect((await line.boundingBox())!.height).toBe(height)
+    const other = (await comparison.boundingBox())!
+    expect(other.x + other.width).toBeLessThanOrEqual(box.x)
+    expect(other.y).toBe(box.y)
+    await expectNoViolations(page, '[data-testid="run-line"]')
+
+    await click()
+    await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+    expect(await button(page).boundingBox()).toEqual(box)
+  })
+}
+
+/** Whether a part of the run text does not fit where it stands */
+const isCutOff = (page: Page) =>
+  page.getByTestId('run-line').evaluate((line) => {
+    const text = line.querySelector(':scope > div > [data-run-text]')!
+    const parts = [text, ...text.querySelectorAll('[data-run-entry]')]
+    return parts.some((part) => part.scrollWidth > part.clientWidth)
+  })
+
+for (const [width, locale, density] of [
+  [660, 'en-GB', 'compact'],
+  [700, 'de', 'touch'],
+  [1360, 'de', 'touch'],
+] as const) {
+  test(`fits and stays put with text of twice the size, ${width} px ${locale} ${density}`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: width + 80, height: 900 })
+    await mockWebService(page)
+    await mount(story, {
+      width: `${width}px`,
+      height: '800px',
+      locale,
+      density,
+    })
+    // Twice the text size of the browser; all sizes of text are in rem
+    await page.evaluate(
+      () => (document.documentElement.style.fontSize = '32px'),
+    )
+    const previous = page.getByTestId('run-line-previous')
+    await expect(chart(page)).toBeVisible()
+    await expect.poll(() => isCutOff(page)).toBe(false)
+    const box = (await previous.boundingBox())!
+    // The text of the switches only from 40rem on, here 1280 px
+    expect(box.width > 160).toBe(width >= 1280)
+    const click = () =>
+      page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+
+    await click()
+    await expect(previous).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('run-line-comparison')).toBeVisible()
+    await expect(previous.locator('.mdi-check')).toBeVisible()
+    await expect.poll(() => isCutOff(page)).toBe(false)
+    expect(await previous.boundingBox()).toEqual(box)
+    await click()
+    await expect(previous).toHaveAttribute('aria-pressed', 'false')
+  })
+}
+
 test('fits on a phone', async ({ mount, page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await mockWebService(page)
   await mount(story, { theme: 'dark', width: '100%' })
   await button(page).click()
-  await expect(note(page)).toContainText('Highest in this time: this run 500')
+  await expect(note(page)).toContainText('Highest in this time')
   const box = (await note(page).boundingBox())!
   expect(box.x + box.width).toBeLessThanOrEqual(390)
   expect(

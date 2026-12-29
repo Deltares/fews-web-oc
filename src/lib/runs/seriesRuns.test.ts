@@ -7,8 +7,8 @@ import { getSeriesRuns } from './seriesRuns'
 const OLD = new Date('2026-12-28T00:00:00Z')
 const NEW = new Date('2026-12-28T12:00:00Z')
 
-const item = (name: string, taskRunId?: string, isPreviousRun = false) =>
-  ({ dataResources: [name], name, taskRunId, isPreviousRun }) as ChartSeries
+const item = (name: string, taskRunId?: string) =>
+  ({ dataResources: [name], name, taskRunId }) as ChartSeries
 const run = (key: string, t0: Date, index?: number, taskRunId?: string) =>
   ({ key, t0, index, taskRunId }) as DisplayRun
 
@@ -35,16 +35,8 @@ describe('getSeriesRuns', () => {
     ])
   })
 
-  it('keeps the run of a previous run, and has none for measurements', () => {
-    const series = [
-      item('Level [1]', 'a'),
-      item('Previous [1]', 'a', true),
-      item('Measured'),
-    ]
-    expect(getKeys(series, { 'Previous [1]': NEW, Measured: NEW })).toEqual([
-      'a',
-      'a',
-      undefined,
-    ])
+  it('has none for measurements', () => {
+    const series = [item('Level [1]', 'a'), item('Measured')]
+    expect(getKeys(series, { Measured: NEW })).toEqual(['a', undefined])
   })
 })

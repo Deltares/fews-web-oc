@@ -5,7 +5,7 @@ import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
 import type { SeriesLoadStatus } from '@/lib/timeseries/loadStatus'
 import type { Series } from '@/lib/timeseries/timeSeries'
-import { useRunComparison, type AddedRun, type RunComparisonState } from '.'
+import { useRunComparison, type RunComparisonState } from '.'
 
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -47,7 +47,6 @@ function setup({
   runs = [createRun(1), createRun(2), createRun(3)],
   series = {} as Record<string, Series>,
   picked = [] as string[],
-  added = undefined as AddedRun | undefined,
   /** The runs that the display was made with, when those are others */
   displayRunIds = undefined as string[] | undefined,
   failedKeys = [] as string[],
@@ -103,7 +102,6 @@ function setup({
   }
   const viewKey = ref('north')
   const pickedRunIds = ref(picked)
-  const hasPreviousRun = ref(false)
   scope = effectScope()
   const comparison = scope.run(() =>
     useRunComparison({
@@ -112,15 +110,13 @@ function setup({
       charts: [chart],
       runs,
       pickedRunIds,
-      hasPreviousRun,
       forecastLegend: undefined,
       series: resources,
       status,
       period,
-      added,
     }),
   )!
-  return { ...comparison, viewKey, pickedRunIds, hasPreviousRun }
+  return { ...comparison, viewKey, pickedRunIds }
 }
 let scope = effectScope()
 afterEach(() => scope.stop())
@@ -200,27 +196,6 @@ describe('useRunComparison', () => {
       '[1] 2026-12-28T00 Example model',
       '[2] runNotice.whatIf 2026-12-27T18 Other',
     ])
-  })
-
-  it('has the previous run as one more, unless it is there already', () => {
-    const getAdded = (taskRunId: string): AddedRun => ({
-      taskRunId,
-      t0: new Date(T0 - 24 * HOUR),
-      sourceKey: 'flow-1',
-      key: 'previous',
-      series: createSeries(3),
-      state: 'loaded',
-    })
-    const options = {
-      runs: [createRun(1), createRun(2)],
-      picked: ['run-2'],
-    }
-    expect(
-      getNames(setup({ ...options, added: getAdded('run-9') }).state.value),
-    ).toEqual(['[1]', '[2]', 'previousRun.show'])
-    expect(
-      getNames(setup({ ...options, added: getAdded('run-2') }).state.value),
-    ).toEqual(['[1]', '[2]'])
   })
 
   it('does not compare ensembles, and says so', () => {
@@ -343,29 +318,6 @@ describe('useRunComparison', () => {
     expect(get()).toEqual(Array(3).fill(until.getTime()))
   })
 
-  it.each(['loading', 'failed'] as const)(
-    'does not compare values of the previous run of another period: %s',
-    (state) => {
-      const { value: result } = setup({
-        picked: ['run-2'],
-        added: {
-          taskRunId: 'run-9',
-          t0: new Date(T0 - 24 * HOUR),
-          sourceKey: 'flow-1',
-          key: 'previous',
-          series: createSeries(3),
-          state,
-        },
-      }).state
-      if (result?.type !== 'several') throw new Error('No table')
-      expect(result.runs[3].state).toBe(state)
-      expect(result.comparison.runs[3]).toEqual({
-        type: 'noValues',
-        passages: [],
-      })
-    },
-  )
-
   it('starts with a series that has a forecast, not with a hindcast', () => {
     const toHindcast = () => {
       const series = createSeries(8, {
@@ -446,21 +398,17 @@ describe('useRunComparison', () => {
     expect(isOn.value).toBe(false)
   })
 
-  it('is on for a previous run that the display has already', async () => {
-    const { isOn, hasPreviousRun, toggle } = setup()
-    expect(isOn.value).toBe(false)
-    hasPreviousRun.value = true
-    await nextTick()
-    expect(isOn.value).toBe(true)
-    hasPreviousRun.value = false
-    await nextTick()
-    expect(isOn.value).toBe(false)
-    // Also after it was switched off, as the user asks for it now
-    toggle()
+  it('is on when it is asked for, also after it was switched off', async () => {
+    const { isOn, show, toggle, pickedRunIds } = setup({ picked: ['run-2'] })
     toggle()
     expect(isOn.value).toBe(false)
-    hasPreviousRun.value = true
-    await nextTick()
+    show()
     expect(isOn.value).toBe(true)
+    // Without a pick there is nothing to show by itself
+    toggle()
+    pickedRunIds.value = []
+    await nextTick()
+    show()
+    expect(isOn.value).toBe(false)
   })
 })

@@ -50,7 +50,9 @@ test('several runs: the newest and the oldest, the rest in a list', async ({
 }) => {
   const component = await mount(story, { case: 'many', width: '1200px' })
   const line = component.getByTestId('run-line')
-  const entries = line.locator('> div > [data-testid="run-line-entry"]')
+  const entries = line.locator(
+    '> div > [data-run-text] > [data-testid="run-line-entry"]',
+  )
   await expect(entries).toHaveCount(2)
   await expect(entries.nth(0)).toContainText('[1]')
   await expect(entries.nth(0)).toContainText('Current')
@@ -275,7 +277,9 @@ test('a narrow window shows one run and keeps the age', async ({ mount }) => {
     newerRun: true,
   })
   const line = component.getByTestId('run-line')
-  const entries = line.locator('> div > [data-testid="run-line-entry"]')
+  const entries = line.locator(
+    '> div > [data-run-text] > [data-testid="run-line-entry"]',
+  )
   await expect(entries).toHaveCount(1)
   await expect(entries.nth(0)).toBeVisible()
   // The second run moved to the list
@@ -340,6 +344,29 @@ test('a newer run in progress opens the task overview', async ({ mount }) => {
   await newer.press('Enter')
   await expect(component.getByTestId('opened')).toHaveText('1')
   if (shots) await component.screenshot({ path: `${shots}/newer.png` })
+})
+
+test('draws the focus ring inside what the line cuts off', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(story, {
+    case: 'many',
+    newerRun: true,
+    width: '900px',
+  })
+  // A ring is for the keyboard
+  await page.keyboard.press('Tab')
+  for (const name of ['run-line-more', 'run-line-newer']) {
+    const button = component.getByTestId(name)
+    await button.focus()
+    await expect(button).toHaveCSS('outline-style', 'solid')
+    const outside = await button.evaluate((node) => {
+      const { outlineOffset, outlineWidth } = getComputedStyle(node)
+      return parseFloat(outlineOffset) + parseFloat(outlineWidth)
+    })
+    expect(outside).toBeLessThanOrEqual(0)
+  }
 })
 
 test('keeps its height while the runs are loading', async ({ mount }) => {

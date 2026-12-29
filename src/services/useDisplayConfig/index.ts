@@ -89,9 +89,10 @@ export function useDisplayConfig(
       )
 
       return () => {
-        displays.value = withFilter(
+        displays.value = withRequest(
           actionsResponseToDisplayConfig(response, nodeId),
           _filter,
+          _taskRunIds,
         )
         const scalarDisplays = actionsResponseToScalar1DDisplayConfig(
           response,
@@ -148,6 +149,7 @@ export function useDisplayConfigFilter(
   const response = ref<ActionsResponse>()
   /** Of the response; not for a grid, which has no request for another run */
   let responseFilter: DisplayFilter | undefined
+  let responsePicks: string[] | undefined
 
   // A grid has no request for another run, so picks change nothing there
   const picks = () => {
@@ -170,6 +172,7 @@ export function useDisplayConfigFilter(
         )
         return () => {
           responseFilter = _filter
+          responsePicks = _taskRunIds
           response.value = _response
         }
       }
@@ -183,6 +186,7 @@ export function useDisplayConfigFilter(
           addFilterPeriodToConfig(_response.results, _filter)
           addIndexToKeys(_response.results)
           responseFilter = undefined
+          responsePicks = undefined
           response.value = _response
         }
       }
@@ -205,9 +209,10 @@ export function useDisplayConfigFilter(
       return
     }
 
-    const _displays = withFilter(
+    const _displays = withRequest(
       actionsResponseToDisplayConfig(_reponse, undefined),
       responseFilter,
+      responsePicks,
     )
     displays.value = _displays
     displayConfig.value = _displays[0]
@@ -305,39 +310,14 @@ function watchActions<F>(
   return computed(() => failure.value !== undefined)
 }
 
-function withFilter(
+/** With what was asked for them */
+function withRequest(
   displays: DisplayConfig[],
   filter: DisplayFilter | undefined,
+  pickedTaskRunIds: string[] | undefined,
 ): DisplayConfig[] {
-  return displays.map((display) => ({ ...display, filter }))
-}
-
-/**
- * The displays of a filter with the series of one task run in place of the
- * current ones. The requests of these series only give that run.
- */
-export async function fetchDisplaysOfRun(
-  baseUrl: string,
-  filter: DisplayFilter,
-  taskRunId: string,
-  controller?: AbortController,
-): Promise<DisplayConfig[]> {
-  const piProvider = new PiWebserviceProvider(baseUrl, {
-    transformRequestFn: createTransformRequestFn({ controller }),
-  })
-  if ('nodeId' in filter) {
-    const response = await piProvider.getTopologyActions({
-      ...filter,
-      // An array, as in `useDisplayConfig`
-      taskRunIds: [taskRunId],
-    })
-    return actionsResponseToDisplayConfig(response, filter.nodeId)
-  }
-  const response = await piProvider.getFilterActions({
-    ...filter,
-    taskRunIds: taskRunId,
-  })
-  return actionsResponseToDisplayConfig(response, undefined)
+  const picks = pickedTaskRunIds?.length ? { pickedTaskRunIds } : {}
+  return displays.map((display) => ({ ...display, filter, ...picks }))
 }
 
 export function fetchActions(

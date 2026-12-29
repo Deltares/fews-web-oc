@@ -9,7 +9,6 @@ import {
   type PlacedBars,
 } from './barLayout'
 import { getBarGroups } from './barRows'
-import { addPreviousRun } from './previousRunSeries'
 
 const HOUR = 3_600_000
 
@@ -356,32 +355,6 @@ describe('getBarLayout', () => {
       true,
       true,
     ])
-  })
-
-  it.each([
-    ['Rain', 'Snow'],
-    ['Rain', 'Rain'],
-  ])('has the previous run over its series: %s, %s', (...names) => {
-    const items = names.map((name) => ({
-      name,
-      run: 'a',
-      values: every(1, 0, 3),
-    }))
-    const chart = getChart(items)
-    const withPrevious = addPreviousRun(chart, {
-      item: chart.series[1],
-      key: 'previous',
-      taskRunId: 'b',
-      currentName: 'Snow · T0 2 Jan',
-      previousName: 'Snow · T0 1 Jan',
-    })
-    const resources = getResources(items)
-    const [first, second, previous] = getLayout(items, {
-      chart: withPrevious,
-      resources: { ...resources, previous: resources.s1 },
-    })
-    expectBeside([first, second], 2)
-    expectNested([second, previous], 2)
   })
 
   it('has the measurements before the runs, which are over each other', () => {

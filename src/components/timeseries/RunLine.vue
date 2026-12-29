@@ -1,7 +1,7 @@
 <template>
   <div
     :aria-busy="runs.length === 0"
-    class="tw:relative tw:shrink-0 tw:border-b tw:border-border tw:bg-surface tw:text-on-surface tw:text-(length:--ui-font-size)"
+    class="tw:@container tw:relative tw:shrink-0 tw:border-b tw:border-border tw:bg-surface tw:text-on-surface tw:text-(length:--ui-font-size)"
     data-testid="run-line"
   >
     <RunLineRow
@@ -63,6 +63,7 @@ import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
 import RunLineRow from './RunLineRow.vue'
+import type { PreviousRunMessage } from '@/services/usePreviousRun'
 import { RunLineLevel as Level } from './runLineLevel'
 
 const props = defineProps<{
@@ -71,8 +72,12 @@ const props = defineProps<{
   now: Date
   /** A newer run of a shown workflow that has not finished */
   newerRun?: { hint: string } | null
-  /** The switch for the previous run in the chart, when it can have one */
-  previousRun?: { isOn: boolean } | null
+  /** The switch that picks the previous run, when there can be one */
+  previousRun?: {
+    isOn: boolean
+    isBusy?: boolean
+    message?: PreviousRunMessage
+  } | null
   /** The switch for the comparison of the runs, when there is one */
   comparison?: { isOn: boolean } | null
   /**
@@ -124,12 +129,11 @@ async function fit(): Promise<void> {
   if (current === fits) contentWidth = probeRow()?.offsetWidth ?? -1
 }
 
-/** The row, or an entry that had to give way to the rest of the row. */
-function isTooWide(element: HTMLElement): boolean {
-  const entries = element.querySelectorAll(':scope > [data-run-entry]')
-  return [element, ...entries].some(
-    (part) => part.scrollWidth > part.clientWidth,
-  )
+/** The text of the row, or an entry that had to give way to the rest of it. */
+function isTooWide(row: HTMLElement): boolean {
+  const text = row.querySelector(':scope > [data-run-text]')!
+  const entries = text.querySelectorAll(':scope > [data-run-entry]')
+  return [text, ...entries].some((part) => part.scrollWidth > part.clientWidth)
 }
 
 let width = -1

@@ -15,6 +15,7 @@ import {
   type TaskRun,
 } from '@/lib/taskruns'
 import { configManager } from '@/services/application-config'
+import { useMapRunsStore } from '@/stores/mapRuns'
 import { useTaskRunColorsStore } from '@/stores/taskRunColors'
 import { useTaskRunsStore } from '@/stores/taskRuns'
 
@@ -25,7 +26,7 @@ import { useTaskRunsStore } from '@/stores/taskRuns'
 export type ShowRunAnswer =
   | 'shown'
   | 'current'
-  | 'currentBehindPicked'
+  | 'currentBehindOther'
   | 'noData'
   | 'elsewhere'
   | 'unknown'
@@ -90,8 +91,11 @@ export function useShowRun() {
     if (!found) return isKnown ? 'noData' : 'unknown'
     taskRunsStore.renewTaskRuns([found])
     if (found.isCurrent) {
-      const isBehind = hasMap.value && taskRunsStore.selectedTaskRuns.length > 0
-      return isBehind ? 'currentBehindPicked' : 'current'
+      // A map that was put on a run, a pick or a former current one, keeps it
+      const isBehind = [...useMapRunsStore().shownIds].some(
+        (id) => id !== undefined && id !== found.taskRunId,
+      )
+      return isBehind ? 'currentBehindOther' : 'current'
     }
     await pick(found)
     return canShowRuns.value ? 'shown' : 'elsewhere'
@@ -112,13 +116,15 @@ export function useShowRun() {
     }
     // Charts show all picked runs, but a map one of them: the first one that is
     // picked while there is none, see useTaskRunSelection
+    const mapIds = new Set(taskRunsStore.mapTaskRunIds)
     taskRunsStore.clearSelectedTaskRuns()
     await nextTick()
     taskRunsStore.toggleTaskRun(run)
     await nextTick()
     for (const other of picked) {
       if (!taskRunsStore.taskRunIsSelected(other)) {
-        taskRunsStore.toggleTaskRun(other)
+        const leaveMaps = !mapIds.has(other.taskRunId)
+        taskRunsStore.toggleTaskRun(other, { leaveMaps })
       }
     }
   }

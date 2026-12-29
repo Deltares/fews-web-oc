@@ -2,118 +2,139 @@
   <div
     ref="row"
     tabindex="-1"
-    class="tw:flex tw:min-h-(--ui-item-height) tw:items-center tw:overflow-hidden tw:px-2 tw:outline-none"
-    :class="[
-      level >= Level.Compact ? 'tw:gap-x-1' : 'tw:gap-x-3',
-      level >= Level.Wrap ? 'tw:flex-wrap' : '',
-    ]"
+    class="tw:flex tw:items-start tw:overflow-hidden tw:px-2 tw:outline-none"
+    :class="gap"
     :data-level="probe ? undefined : level"
   >
-    <!-- Says what the line is about to someone who cannot see where it is -->
-    <span class="tw:sr-only">{{ t('runLine.label') }}</span>
-    <RunLineEntry
-      v-if="newest"
-      :run="newest"
-      :now="now"
-      :show-index="showIndex"
-      :name="nameRoom"
-      :status-text="level < Level.Icons"
-      :compact="level >= Level.Compact"
-      :multiline="level >= Level.Wrap"
-      :probe="probe"
-    />
-    <!--
-      With less room the oldest run is short: it still says how old it is
-      and whether it is current, so "Current" of the newest run is not read
-      as all there is
-    -->
-    <RunLineEntry
-      v-if="oldest && level < Level.List"
-      :run="oldest"
-      :now="now"
-      show-index
-      :short="level >= Level.Short"
-      :name="nameRoom"
-      :probe="probe"
-      :test-id="
-        level >= Level.Short ? 'run-line-entry-short' : 'run-line-entry'
-      "
-    />
-    <template v-if="listCount > 0">
-      <!-- The copy for measuring has the button without its list -->
+    <!-- What the line says. It shows less or wraps beside the switches, which
+         stay where they are -->
+    <div
+      class="tw:flex tw:min-h-(--ui-item-height) tw:min-w-0 tw:flex-auto tw:items-center tw:overflow-hidden"
+      :class="[gap, level >= Level.Wrap ? 'tw:flex-wrap' : '']"
+      data-run-text
+    >
+      <!-- Says what the line is about to someone who cannot see where it is -->
+      <span class="tw:sr-only">{{ t('runLine.label') }}</span>
+      <RunLineEntry
+        v-if="newest"
+        :run="newest"
+        :now="now"
+        :show-index="showIndex"
+        :name="nameRoom"
+        :status-text="level < Level.Icons"
+        :compact="level >= Level.Compact"
+        :multiline="level >= Level.Wrap"
+        :probe="probe"
+      />
+      <!--
+        With less room the oldest run is short: it still says how old it is
+        and whether it is current, so "Current" of the newest run is not read
+        as all there is
+      -->
+      <RunLineEntry
+        v-if="oldest && level < Level.List"
+        :run="oldest"
+        :now="now"
+        show-index
+        :short="level >= Level.Short"
+        :name="nameRoom"
+        :probe="probe"
+        :test-id="
+          level >= Level.Short ? 'run-line-entry-short' : 'run-line-entry'
+        "
+      />
+      <template v-if="listCount > 0">
+        <!-- The copy for measuring has the button without its list -->
+        <UiButton
+          v-if="probe"
+          variant="text"
+          size="sm"
+          class="tw:shrink-0"
+          :class="[morePadding, INSET_RING]"
+          :aria-label="moreLabel"
+        >
+          <RunLineMore
+            :text="moreShown"
+            :warning="listHasNonCurrent"
+            :warning-text="level < Level.Icons"
+            probe
+          />
+        </UiButton>
+        <UiPopover
+          v-else
+          v-model:open="isListOpen"
+          :title="t('runLine.allRuns')"
+        >
+          <template #activator="{ props: activator }">
+            <UiButton
+              v-bind="activator"
+              variant="text"
+              size="sm"
+              class="tw:shrink-0"
+              :class="[morePadding, INSET_RING]"
+              :aria-label="moreLabel"
+              data-testid="run-line-more"
+            >
+              <RunLineMore
+                :text="moreShown"
+                :warning="listHasNonCurrent"
+                :warning-text="level < Level.Icons"
+              />
+            </UiButton>
+          </template>
+          <ul class="tw:m-0 tw:flex tw:list-none tw:flex-col tw:gap-y-1 tw:p-0">
+            <li v-for="run in runsByIndex" :key="run.key">
+              <RunLineEntry :run="run" :now="now" show-index wrap />
+            </li>
+          </ul>
+        </UiPopover>
+      </template>
       <UiButton
-        v-if="probe"
+        v-if="newerRun"
         variant="text"
         size="sm"
-        class="tw:shrink-0"
-        :aria-label="moreLabel"
+        prepend-icon="mdi-cog-sync-outline"
+        class="tw:ms-auto tw:shrink-0 tw:text-primary!"
+        :class="INSET_RING"
+        :aria-label="t('runLine.newerRunInProgress')"
+        :title="newerRun.hint"
+        :data-testid="probe ? undefined : 'run-line-newer'"
+        @click="emit('open-task-overview')"
       >
-        <RunLineMore
-          :text="moreShown"
-          :warning="listHasNonCurrent"
-          :warning-text="level < Level.Icons"
-          probe
-        />
+        <span v-if="level < Level.LinkIcon">
+          {{ t('runLine.newerRunInProgress') }}
+        </span>
       </UiButton>
-      <UiPopover v-else v-model:open="isListOpen" :title="t('runLine.allRuns')">
-        <template #activator="{ props: activator }">
-          <UiButton
-            v-bind="activator"
-            variant="text"
-            size="sm"
-            class="tw:shrink-0"
-            :aria-label="moreLabel"
-            data-testid="run-line-more"
-          >
-            <RunLineMore
-              :text="moreShown"
-              :warning="listHasNonCurrent"
-              :warning-text="level < Level.Icons"
-            />
-          </UiButton>
-        </template>
-        <ul class="tw:m-0 tw:flex tw:list-none tw:flex-col tw:gap-y-1 tw:p-0">
-          <li v-for="run in runsByIndex" :key="run.key">
-            <RunLineEntry :run="run" :now="now" show-index wrap />
-          </li>
-        </ul>
-      </UiPopover>
-    </template>
-    <RunLineSwitch
-      v-if="previousRun"
-      icon="mdi-history"
-      :label="t('previousRun.show')"
-      :is-on="previousRun.isOn"
-      :show-text="hasSwitchText"
-      :probe="probe"
-      :data-testid="probe ? undefined : 'run-line-previous'"
-      @click="emit('toggle-previous-run')"
-    />
-    <RunLineSwitch
-      v-if="comparison"
-      icon="mdi-table"
-      :label="t('runComparison.show')"
-      :is-on="comparison.isOn"
-      :show-text="hasSwitchText"
-      :probe="probe"
-      :data-testid="probe ? undefined : 'run-line-comparison'"
-      @click="emit('toggle-comparison')"
-    />
-    <UiButton
-      v-if="newerRun"
-      variant="text"
-      size="sm"
-      prepend-icon="mdi-cog-sync-outline"
-      class="tw:ms-auto tw:shrink-0 tw:text-primary!"
-      :aria-label="t('runLine.newerRunInProgress')"
-      :title="newerRun.hint"
-      :data-testid="probe ? undefined : 'run-line-newer'"
-      @click="emit('open-task-overview')"
+    </div>
+    <!-- The spinner in the button says nothing to a screen reader, and a note
+         that appears with its text is not read -->
+    <output v-if="previousRun && !probe" class="tw:sr-only">{{
+      previousRunText
+    }}</output>
+    <!-- "Previous run" is at the end, so it does not move when the other one
+         appears or the line says more -->
+    <div
+      v-if="previousRun || comparison"
+      class="tw:flex tw:min-h-(--ui-item-height) tw:shrink-0 tw:items-center tw:gap-x-1"
     >
-      <span v-if="level < Level.LinkIcon">
-        {{ t('runLine.newerRunInProgress') }}
-      </span>
-    </UiButton>
+      <RunLineSwitch
+        v-if="comparison"
+        icon="mdi-table"
+        :label="t('runComparison.show')"
+        :is-on="comparison.isOn"
+        :data-testid="probe ? undefined : 'run-line-comparison'"
+        @click="emit('toggle-comparison')"
+      />
+      <RunLineSwitch
+        v-if="previousRun"
+        icon="mdi-history"
+        :label="t('previousRun.show')"
+        :is-on="previousRun.isOn"
+        :busy="previousRun.isBusy && !probe"
+        :data-testid="probe ? undefined : 'run-line-previous'"
+        @click="emit('toggle-previous-run')"
+      />
+    </div>
   </div>
 </template>
 
@@ -131,6 +152,7 @@ import { selectShownRuns, type DisplayRun } from '@/lib/runs/displayRuns'
 import RunLineEntry from './RunLineEntry.vue'
 import RunLineMore from './RunLineMore.vue'
 import RunLineSwitch from './RunLineSwitch.vue'
+import type { PreviousRunMessage } from '@/services/usePreviousRun'
 import { RunLineLevel as Level } from './runLineLevel'
 
 const props = defineProps<{
@@ -139,8 +161,12 @@ const props = defineProps<{
   now: Date
   /** A newer run of a shown workflow that has not finished */
   newerRun?: { hint: string } | null
-  /** The switch for the previous run in the chart, when it can have one */
-  previousRun?: { isOn: boolean } | null
+  /** The switch that picks the previous run, when there can be one */
+  previousRun?: {
+    isOn: boolean
+    isBusy?: boolean
+    message?: PreviousRunMessage
+  } | null
   /** The switch for the comparison of the runs, when there is one */
   comparison?: { isOn: boolean } | null
   level: number
@@ -165,7 +191,28 @@ const nameRoom = computed(() => {
   return props.level >= Level.ShortNames ? 'short' : 'full'
 })
 
-const hasSwitchText = computed(() => props.level < Level.Compact)
+const gap = computed(() =>
+  props.level >= Level.Compact ? 'tw:gap-x-1' : 'tw:gap-x-3',
+)
+
+// The text of the line cuts off what is outside it, also the ring of a button
+// with the focus. So that ring is drawn inside the button
+const INSET_RING = 'tw:focus-visible:-outline-offset-2!'
+
+// Without room the button to the list is narrower
+const morePadding = computed(() =>
+  props.level >= Level.Compact ? 'tw:px-1!' : '',
+)
+
+const previousRunText = computed(() => {
+  const { isBusy, message } = props.previousRun ?? {}
+  if (isBusy) return t('common.loading')
+  if (!message) return ''
+  return t(
+    `previousRun.state.${message.type}`,
+    message.type === 'notInRun' ? { series: message.series } : {},
+  )
+})
 
 // The runs that are only in the list
 const listCount = computed(() => {

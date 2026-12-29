@@ -24,12 +24,14 @@ import TaskRunControl from '@/components/wms/TaskRunControl.vue'
 import type { RunComparison, RunMaximum } from '@/lib/charts/v5/runComparison'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import { setThemeSetting } from '@/services/useTheme'
+import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import { configManager } from '@/services/application-config'
 import {
   useDisplayConfig,
   useDisplayConfigFilter,
 } from '@/services/useDisplayConfig'
 import type { PreviousRunState } from '@/services/usePreviousRun'
+import type { NamedRun, RunComparisonState } from '@/services/useRunComparison'
 import type { TaskRun } from '@/lib/taskruns'
 import { useTaskRunSelection } from '@/services/useTaskRunSelection'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
@@ -52,6 +54,7 @@ export const Window = defineComponent({
     width: { type: String, default: '900px' },
     height: { type: String, default: '560px' },
     engine: { type: String, default: 'v5' },
+    locale: { type: String, default: 'en-GB' },
     /** The display of a node in place of that of a filter */
     node: { type: Boolean, default: false },
     /** The task runs that the user picked */
@@ -64,6 +67,8 @@ export const Window = defineComponent({
   setup(props) {
     const taskRunsStore = useTaskRunsStore()
     taskRunsStore.clearSelectedTaskRuns()
+    // Also for the default: the language of an earlier story stays otherwise
+    void setI18nLanguage(i18n, props.locale)
     watchEffect(() =>
       setThemeSetting(props.theme === 'dark' ? 'dark' : 'light'),
     )
@@ -108,9 +113,10 @@ export const Window = defineComponent({
       // Another object, so the display is asked again
       ...(refreshes.value > 0 ? { useDisplayUnits: true } : {}),
     }))
+    const picks = () => taskRunsStore.selectedTaskRunIds
     const { displayConfig } = props.node
-      ? useDisplayConfig(baseUrl, { nodeId: 'coast' }, 'station')
-      : useDisplayConfigFilter(baseUrl, filter)
+      ? useDisplayConfig(baseUrl, { nodeId: 'coast' }, 'station', picks)
+      : useDisplayConfigFilter(baseUrl, filter, picks)
 
     const button = (text: string, onClick: () => void) =>
       h('button', { type: 'button', onClick }, text)
@@ -201,22 +207,26 @@ const comparison: RunComparison = {
   previous: maximum(422.18, 180),
   difference: { value: 69.36, time: 11 * HOUR },
 }
-const ready = (options: Partial<RunComparison> = {}): PreviousRunState => ({
-  type: 'ready',
-  t0: 'T0 25 Dec, 09:00',
+const run = (name: string, title: string): NamedRun => ({
+  name,
+  title: `${name} ${title}`,
+  state: 'loaded',
+})
+const two = (options: Partial<RunComparison> = {}): RunComparisonState => ({
+  type: 'two',
+  runs: [run('[1]', '26 Dec, 08:00'), run('[2]', '25 Dec, 09:00')],
   unit: 'm³/s',
   comparison: { ...comparison, ...options },
 })
-const t0 = 'T0 25 Dec, 09:00'
 
-const states: Record<string, PreviousRunState> = {
-  ready: ready(),
-  rising: ready({
+const states: Record<string, RunComparisonState | PreviousRunState> = {
+  ready: two(),
+  rising: two({
     current: maximum(491.54, 191),
     previous: maximum(422.18, 196, { isRising: true, endsAt: at(196) }),
     difference: undefined,
   }),
-  laterLevel: ready({
+  laterLevel: two({
     levels: [
       {
         levels: [{ value: 390, names: ['High'] }],
@@ -228,7 +238,7 @@ const states: Record<string, PreviousRunState> = {
     previous: maximum(350, 180),
     difference: undefined,
   }),
-  imprecise: ready({
+  imprecise: two({
     current: maximum(491.54, 191, {
       hasGaps: true,
       later: { max: 530, maxTime: at(210) },
@@ -236,8 +246,8 @@ const states: Record<string, PreviousRunState> = {
     difference: undefined,
     imprecision: 5 * HOUR,
   }),
-  withoutLevels: ready({ levels: [] }),
-  manyLevels: ready({
+  withoutLevels: two({ levels: [] }),
+  manyLevels: two({
     levels: Array.from({ length: 14 }, (_, index) => ({
       levels: [
         { value: 300 + 10 * index, names: [`Warning level ${index + 1}`] },
@@ -246,18 +256,14 @@ const states: Record<string, PreviousRunState> = {
       previous: { type: 'fromStart' },
     })),
   }),
-  loading: { type: 'loading' },
+  searching: { type: 'searching' },
   failed: { type: 'failed' },
-  currentFailed: { type: 'currentFailed', t0 },
-  bothFailed: { type: 'bothFailed', t0 },
   none: { type: 'none' },
   unknownRun: { type: 'unknownRun' },
   newerRun: { type: 'newerRun' },
-  notInRun: { type: 'notInRun', t0 },
-  otherUnit: { type: 'otherUnit', t0 },
-  noValues: { type: 'noValues', t0 },
-  noSharedTime: { type: 'noSharedTime', t0 },
-  onlyEnsembles: { type: 'onlyEnsembles' },
+  notInDisplay: { type: 'notInDisplay' },
+  notInRun: { type: 'notInRun', series: 'Water level Forecast' },
+  choice: { type: 'choice' },
 }
 
 const choices = [
@@ -284,7 +290,7 @@ export const States = defineComponent({
           },
           h(RunComparisonNote, {
             state,
-            choices: name === 'imprecise' ? choices : [],
+            choices: name === 'imprecise' || name === 'choice' ? choices : [],
             choice: choices[0].value,
             hasEnsembles: name === 'imprecise',
           }),

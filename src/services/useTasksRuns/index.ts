@@ -344,7 +344,7 @@ async function convertTaskRunsWithWhatIfScenario(
   )
 }
 
-async function fetchWhatIfScenarioForTaskRun(
+export async function fetchWhatIfScenarioForTaskRun(
   piProvider: PiWebserviceProvider,
   fetchedTaskRun: FewsPiTaskRun,
 ): Promise<WhatIfScenarioDescriptor | null> {

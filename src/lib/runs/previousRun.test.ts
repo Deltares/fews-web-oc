@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
-import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
-import type { DisplayConfig } from '@/lib/display/DisplayConfig'
 import { getSeriesIdentity } from '@/lib/timeseries/seriesIdentity'
-import {
-  findPreviousRun,
-  getNameWithoutIndex,
-  getSeriesOfRun,
-  type ModelRun,
-} from './previousRun'
+import { findPreviousRun, type ModelRun } from './previousRun'
 
 const run = (id: string, time0: string, options: object = {}) =>
   ({
@@ -80,63 +73,6 @@ describe('findPreviousRun of a what-if run', () => {
     const other = run('other', '25T20', { whatIfId: 'dry' })
     expect(findPreviousRun(current, [other])).toBe(other)
   })
-})
-
-describe('getSeriesOfRun', () => {
-  const series = (key: string, name: string, options: object = {}) =>
-    ({
-      name,
-      dataResources: [key],
-      locationId: 'north',
-      taskRunId: 'run-1',
-      ...options,
-    }) as ChartSeries
-  const display = (options: object = {}) =>
-    ({
-      plotId: 'plot',
-      title: 'Plot',
-      index: 0,
-      requests: ['a', 'b', 'c', 'd'].map((key) => ({
-        key,
-        request: `?${key}`,
-      })),
-      subplots: [
-        {
-          series: [
-            series('a', 'Flow [2]'),
-            series('b', 'Flow raw [2]'),
-            series('c', 'Flow [1]', { taskRunId: 'run-2' }),
-            series('d', 'Flow [2]', { locationId: 'south' }),
-          ],
-        },
-      ],
-      ...options,
-    }) as DisplayConfig
-  const item = series('x', 'Flow [1]')
-
-  it('gives the series of the run at the location, by name first', () => {
-    expect(getSeriesOfRun([display()], display(), item, 'run-1')).toEqual({
-      sameName: ['?a'],
-      others: ['?b'],
-    })
-  })
-
-  it('finds a plot without an id of its own by title and place', () => {
-    const displays = [
-      display({ plotId: 'x', title: 'Other' }),
-      display({ plotId: 'y' }),
-    ]
-    expect(getSeriesOfRun(displays, display(), item, 'run-1').sameName).toEqual(
-      ['?a'],
-    )
-    expect(
-      getSeriesOfRun(displays.slice(0, 1), display(), item, 'run-1'),
-    ).toEqual({ sameName: [], others: [] })
-  })
-})
-
-it('leaves the number of the run out of a name', () => {
-  expect(getNameWithoutIndex('Flow [2] Forecast')).toBe('Flow Forecast')
 })
 
 describe('getSeriesIdentity', () => {

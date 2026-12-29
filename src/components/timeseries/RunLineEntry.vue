@@ -6,8 +6,9 @@
     that and shows less.
   -->
   <span
-    class="tw:flex tw:items-center tw:gap-x-1.5 tw:overflow-hidden tw:whitespace-nowrap"
+    class="tw:flex tw:items-center tw:overflow-hidden tw:whitespace-nowrap"
     :class="[
+      compact ? 'tw:gap-x-1' : 'tw:gap-x-1.5',
       wrap || multiline ? 'tw:flex-wrap' : '',
       canShrink || multiline ? 'tw:min-w-0' : 'tw:shrink-0',
     ]"

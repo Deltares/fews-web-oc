@@ -9,7 +9,6 @@ import {
 } from '@/lib/series/seriesHeaderName'
 import { getSeriesPlace } from '@/lib/timeseries/seriesIdentity'
 import type { Series } from '@/lib/timeseries/timeSeries'
-import { isSolid } from './previousRunSeries'
 import { getRunPattern } from './runPattern'
 
 export interface RunStyleOptions {
@@ -40,7 +39,9 @@ interface KnownPair {
 }
 
 const isDrawn = (item: ChartSeries) =>
-  item.visibleInPlot !== false && item.type !== 'dummy' && !item.isPreviousRun
+  item.visibleInPlot !== false && item.type !== 'dummy'
+
+const isSolid = (dash: unknown) => !dash || dash === 'none' || dash === '0'
 
 /** What is asked of a series for each pair that it is in */
 interface SeriesFacts {

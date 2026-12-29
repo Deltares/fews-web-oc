@@ -130,9 +130,8 @@ function createLegendLookup(items: LegendItem[], config: ChartConfig) {
   }
 }
 
-/** The previous run has a comparison of its own */
-const isDrawn = ({ visibleInPlot, type, isPreviousRun }: ChartSeries) =>
-  visibleInPlot !== false && type !== 'dummy' && !isPreviousRun
+const isDrawn = ({ visibleInPlot, type }: ChartSeries) =>
+  visibleInPlot !== false && type !== 'dummy'
 
 /** A line and its points can be two items for the same values */
 function getUnique(items: ChartSeries[]): ChartSeries[] {
