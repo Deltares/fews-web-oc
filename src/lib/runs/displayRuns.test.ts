@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { TaskStatus, type TaskRun } from '@/lib/taskruns'
+import {
+  convertFewsPiTaskRunToTaskRun,
+  TaskStatus,
+  type TaskRun,
+} from '@/lib/taskruns'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { SeriesUrlRequest } from '@/lib/timeseries/timeSeriesResource'
 import {
@@ -469,13 +473,50 @@ describe('getDisplayRuns', () => {
       forecastLegend: LEGEND,
     })
 
-    it('leaves out a run whose series can be of a newer run', () => {
+    // What is drawn: module and forecast date of the series, nothing else
+    const newer = {
+      key: `1:${LATER.getTime()}`,
+      index: 1,
+      name: 'CoastalFc',
+      t0: LATER,
+      taskRunId: undefined,
+      workflowId: undefined,
+      isCurrent: undefined,
+    }
+
+    it('names a newer run only by what its series say', () => {
       // The request follows the current run, and the data has a later T0
-      expect(getDisplayRuns(input('/timeseries?locationIds=x'))).toEqual([])
-      // Another task run than the one of the series
-      expect(getDisplayRuns(input('/timeseries?taskRunIds=run-b'))).toEqual([])
+      for (const request of [
+        '/timeseries?locationIds=x',
+        // Another task run than the one of the series
+        '/timeseries?taskRunIds=run-b',
+      ]) {
+        expect(getDisplayRuns(input(request))).toStrictEqual([newer])
+      }
       // No requests known: nothing says the series stay of this run
-      expect(getDisplayRuns({ ...input(''), requests: undefined })).toEqual([])
+      expect(
+        getDisplayRuns({ ...input(''), requests: undefined }),
+      ).toStrictEqual([newer])
+    })
+
+    it('names a newer run once for several replaced runs', () => {
+      const runs = getDisplayRuns({
+        ...input('/timeseries?locationIds=x'),
+        series: [
+          item('Level Forecast', 'a', 'run-a'),
+          item('Level Hindcast', 'b', 'run-b'),
+        ],
+        resources: {
+          a: resource({ forecastDate: LATER, source: 'CoastalFc' }),
+          b: resource({ forecastDate: LATER, source: 'CoastalHind' }),
+        },
+        taskRuns: [taskRun(), taskRun({ taskRunId: 'run-b' })],
+        requests: [],
+        forecastLegend: undefined,
+      })
+      expect(runs.map((r) => [r.name, r.t0, r.taskRunId])).toEqual([
+        ['CoastalFc, CoastalHind', LATER, undefined],
+      ])
     })
 
     it('names the runs that it leaves out', () => {
@@ -515,23 +556,34 @@ describe('getDisplayRuns', () => {
       }
     })
 
-    it('leaves out the run when one of its series is newer', () => {
-      const runs = getDisplayRuns({
-        ...input('/timeseries?locationIds=x'),
-        series: [
-          item('Level [1] Forecast', 'a', 'run-a'),
-          item('Level [1] Hindcast', 'b', 'run-a'),
-        ],
-        resources: {
-          a: resource({ forecastDate: T0 }),
-          b: resource({ forecastDate: LATER }),
-        },
-        requests: [
-          { key: 'a', request: '/timeseries?taskRunIds=run-a' },
-          { key: 'b', request: '/timeseries?locationIds=x' },
-        ],
-      })
-      expect(runs).toEqual([])
+    it('names both runs when only some series are newer', () => {
+      const mixed = (isCurrent: boolean) =>
+        getDisplayRuns({
+          ...input('/timeseries?locationIds=x'),
+          series: [
+            item('Level [1] Forecast', 'a', 'run-a'),
+            item('Level [1] Hindcast', 'b', 'run-a'),
+          ],
+          resources: {
+            a: resource({ forecastDate: T0, source: 'CoastalHind' }),
+            b: resource({ forecastDate: LATER, source: 'CoastalFc' }),
+          },
+          taskRuns: [taskRun({ isCurrent })],
+          requests: [
+            { key: 'a', request: '/timeseries?taskRunIds=run-a' },
+            { key: 'b', request: '/timeseries?locationIds=x' },
+          ],
+        })
+      // The newer one first; two runs cannot have index 1
+      expect(
+        mixed(true).map((r) => [r.taskRunId, r.name, r.t0, r.index]),
+      ).toEqual([
+        [undefined, 'CoastalFc', LATER, undefined],
+        ['run-a', 'coastal', T0, undefined],
+      ])
+      // "Current" was answered before the newer series came
+      expect(mixed(true)[1].isCurrent).toBeUndefined()
+      expect(mixed(false)[1].isCurrent).toBe(false)
     })
   })
 
@@ -673,6 +725,32 @@ describe('findNewerRun', () => {
       run({ workflowId: 'coastal' }),
     ]
     expect(findNewerRun(runs, [taskRun()])).toBeUndefined()
+  })
+
+  it('does not offer a what-if run as a newer forecast', () => {
+    const whatIf = taskRun({
+      taskRunId: 'what-if',
+      timeZeroTimestamp: later + 3_600_000,
+      isWhatIf: true,
+    })
+    expect(findNewerRun(shown, [whatIf])).toBeUndefined()
+    const forecast = taskRun({ taskRunId: 'new', timeZeroTimestamp: later })
+    expect(findNewerRun(shown, [whatIf, forecast])?.taskRunId).toBe('new')
+  })
+
+  it.each([
+    { whatIfScenarioId: 'scenario' },
+    { whatIfId: 'scenario' },
+    { whatIfTemplateId: 'gates' },
+  ])('knows a what-if run of the answer of FEWS by %o', (whatIf) => {
+    const answered = convertFewsPiTaskRunToTaskRun({
+      id: 'what-if',
+      workflowId: 'coastal',
+      status: 'running',
+      time0: new Date(later).toISOString(),
+      ...whatIf,
+    } as never)
+    expect(findNewerRun(shown, [answered])).toBeUndefined()
   })
 
   it('finds nothing when the workflow of the runs is not known', () => {

@@ -48,3 +48,41 @@ it('switches off, and on again with the same run', () => {
     expect(taskRunId.value).toBe(id)
   }
 })
+
+it('stays on a current run that was chosen while runs are picked', async () => {
+  const taskRunId = ref<string>()
+  useTaskRunSelection(taskRunId)
+  const store = useTaskRunsStore()
+  store.selectedTaskRuns = [run('a', 1)]
+  await nextTick()
+
+  taskRunId.value = 'current'
+  await nextTick()
+  for (const picks of [[run('a', 1), run('b', 2)], [run('b', 2)]]) {
+    store.selectedTaskRuns = picks
+    await nextTick()
+    expect(taskRunId.value).toBe('current')
+  }
+  // Without picks there is no control to leave that run with
+  store.selectedTaskRuns = []
+  await nextTick()
+  expect(taskRunId.value).toBeUndefined()
+})
+
+it('follows a pick that is replaced in one step, unless it is off', async () => {
+  const taskRunId = ref<string>()
+  const { toggleTaskRun } = useTaskRunSelection(taskRunId)
+  const store = useTaskRunsStore()
+  store.selectedTaskRuns = [run('a', 1), run('b', 2)]
+  await nextTick()
+
+  taskRunId.value = 'b'
+  store.selectedTaskRuns = [run('a', 1), run('c', 3)]
+  await nextTick()
+  expect(taskRunId.value).toBe('a')
+
+  toggleTaskRun()
+  store.selectedTaskRuns = [run('d', 1)]
+  await nextTick()
+  expect(taskRunId.value).toBeUndefined()
+})

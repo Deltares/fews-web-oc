@@ -383,3 +383,74 @@ describe('useTasksRuns', () => {
     )
   })
 })
+
+describe('useTasksRuns when a request fails', () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve))
+
+  async function loadThenFail(node = ref('node')) {
+    const getTaskRuns = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getTaskRuns')
+      .mockResolvedValue(createTaskRunsResponse([createRawTaskRun()]))
+    const tasks = createTasksRuns({ topologyNodeId: node })
+    await vi.waitFor(() => expect(tasks.allTaskRuns.value).toHaveLength(1))
+    getTaskRuns.mockRejectedValue(new Error('offline'))
+    return { tasks, getTaskRuns, node }
+  }
+
+  it('says so and keeps the list until an answer comes again', async () => {
+    const { tasks, getTaskRuns } = await loadThenFail()
+    await expect(tasks.fetch()).rejects.toThrow('offline')
+    await vi.waitFor(() => expect(tasks.hasFailed.value).toBe(true))
+    expect(tasks.allTaskRuns.value).toHaveLength(1)
+    expect(tasks.lastUpdatedTimestamp.value).not.toBeNull()
+
+    getTaskRuns.mockResolvedValue(createTaskRunsResponse([]))
+    await tasks.fetch()
+    await vi.waitFor(() => expect(tasks.hasFailed.value).toBe(false))
+    expect(tasks.allTaskRuns.value).toEqual([])
+  })
+
+  it('does not let a slow answer for another node fill the list', async () => {
+    // The what-if scenarios are asked beside the task runs
+    vi.spyOn(configManager, 'get').mockReturnValue('https://example.test/rest')
+    let answerScenario!: () => void
+    vi.spyOn(
+      PiWebserviceProvider.prototype,
+      'getWhatIfScenarios',
+    ).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answerScenario = () =>
+            resolve({ whatIfScenarioDescriptors: [] } as never)
+        }),
+    )
+    const getTaskRuns = vi
+      .spyOn(PiWebserviceProvider.prototype, 'getTaskRuns')
+      .mockResolvedValue(
+        createTaskRunsResponse([
+          createRawTaskRun({ whatIfScenarioId: 'scenario' } as never),
+        ]),
+      )
+    const node = ref('node')
+    const tasks = createTasksRuns({ topologyNodeId: node })
+    await vi.waitFor(() => expect(answerScenario).toBeDefined())
+
+    getTaskRuns.mockRejectedValue(new Error('offline'))
+    node.value = 'other'
+    await vi.waitFor(() => expect(tasks.hasFailed.value).toBe(true))
+    answerScenario()
+    await settle()
+
+    expect(tasks.allTaskRuns.value).toEqual([])
+    expect(tasks.isLoading.value).toBe(false)
+  })
+
+  it('does not keep the list of another node', async () => {
+    const { tasks, node } = await loadThenFail()
+    node.value = 'other'
+    await settle()
+    await vi.waitFor(() => expect(tasks.hasFailed.value).toBe(true))
+    expect(tasks.allTaskRuns.value).toEqual([])
+    expect(tasks.lastUpdatedTimestamp.value).toBeNull()
+  })
+})

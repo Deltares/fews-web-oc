@@ -4,6 +4,7 @@ import {
 } from '@deltares/fews-pi-requests'
 
 import { TaskRun, TaskStatus } from './types'
+import { isWhatIfRun } from './whatIf'
 
 export function convertFewsPiTaskRunToTaskRun(
   taskRun: FewsPiTaskRun,
@@ -38,6 +39,7 @@ export function convertFewsPiTaskRunToTaskRun(
     outputStartTimestamp,
     outputEndTimestamp,
     whatIfScenario,
+    ...(isWhatIfRun(taskRun) && { isWhatIf: true }),
   }
 }
 

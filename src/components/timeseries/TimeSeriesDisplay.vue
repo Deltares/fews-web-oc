@@ -214,6 +214,7 @@ const { displayConfig: brushChartConfig } = useDisplayConfig(
   brushFilter,
   selectedPlotId,
   () => taskRunsStore.selectedTaskRunIds,
+  'overview',
 )
 
 watch([() => props.plotId, nodeId], ([plotId]) => {

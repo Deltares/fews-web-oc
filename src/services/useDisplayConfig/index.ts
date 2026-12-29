@@ -18,6 +18,30 @@ import {
   addFilterPeriodToConfig,
   addIndexToKeys,
 } from '@/lib/display'
+import { i18n } from '@/plugins/i18n'
+import { useLoadAlert } from './loadAlert'
+import { tryOnScopeDispose } from '@vueuse/core'
+import { isEqual } from 'lodash-es'
+
+/**
+ * What the loaded config is for, which says what a failure leaves the user
+ * without: the display itself, the overview under a chart, which only takes
+ * the full period from it, or the vertical profile.
+ */
+export type DisplayRole = 'display' | 'overview' | 'profile'
+
+/**
+ * The texts of a failed request: when what was on screen is gone, and when an
+ * earlier choice of runs stays. Without the latter nothing is lost then.
+ */
+const failureTexts: Record<DisplayRole, { gone: string; kept?: string }> = {
+  display: { gone: 'timeSeries.notLoaded', kept: 'timeSeries.picksNotLoaded' },
+  overview: { gone: 'timeSeries.fullPeriodNotLoaded' },
+  profile: {
+    gone: 'timeSeries.profileNotLoaded',
+    kept: 'timeSeries.profilePicksNotLoaded',
+  },
+}
 
 export interface UseDisplayConfigReturn {
   displayConfig: Ref<DisplayConfig | null>
@@ -32,6 +56,7 @@ export interface UseDisplayConfigReturn {
  * @param filter  filter for the topology actions.
  * @param plotId  number of the plot node of a display group.
  * @param taskRunIds  list of task run ids to filter the actions by.
+ * @param role  what the config is for, for the message when it fails.
  * @returns An object with `displays` and `displayConfig` properties.
  */
 export function useDisplayConfig(
@@ -39,19 +64,17 @@ export function useDisplayConfig(
   filter: MaybeRefOrGetter<TopologyActionFilter | undefined>,
   plotId: MaybeRefOrGetter<string | undefined>,
   taskRunIds?: MaybeRefOrGetter<string[]>,
+  role: DisplayRole = 'display',
 ): UseDisplayConfigReturn {
   const piProvider = new PiWebserviceProvider(baseUrl, {
     transformRequestFn: createTransformRequestFn(),
   })
 
-  const response = ref<ActionsResponse>()
   const displays = ref<DisplayConfig[] | null>(null)
   const scalar1DDisplayConfig = ref<DisplayConfig | null>(null)
 
-  watch(
-    [() => toValue(filter), () => toValue(taskRunIds)],
-    async ([_filter, _taskRunIds]) => {
-      if (_filter === undefined) return
+  watchActions(filter, taskRunIds, role, {
+    async load(_filter, _taskRunIds) {
       const nodeId = _filter.nodeId
       const taskRunsFilter = {
         ..._filter,
@@ -59,26 +82,32 @@ export function useDisplayConfig(
         taskRunIds: _taskRunIds,
         currentForecastsAlwaysVisible: true,
       }
-      response.value = await piProvider.getTopologyActions(
+      const response = await piProvider.getTopologyActions(
         _taskRunIds?.length ? taskRunsFilter : _filter,
       )
 
-      displays.value = withFilter(
-        actionsResponseToDisplayConfig(response.value, nodeId),
-        _filter,
-      )
-      const scalarDisplays = actionsResponseToScalar1DDisplayConfig(
-        response.value,
-        nodeId,
-      )
-      scalar1DDisplayConfig.value = scalarDisplays[0] ?? null
+      return () => {
+        displays.value = withFilter(
+          actionsResponseToDisplayConfig(response, nodeId),
+          _filter,
+        )
+        const scalarDisplays = actionsResponseToScalar1DDisplayConfig(
+          response,
+          nodeId,
+        )
+        scalar1DDisplayConfig.value = scalarDisplays[0] ?? null
+      }
     },
-    { immediate: true },
-  )
+    clear() {
+      displays.value = null
+      scalar1DDisplayConfig.value = null
+    },
+  })
 
   const displayConfig = computed<DisplayConfig | null>((oldDisplayConfig) => {
     const _plotId = toValue(plotId)
-    if (!displays.value) return null
+    // Not the old one for a node without displays: that is of another node
+    if (!displays.value?.length) return null
     return (
       displays.value.find((d) => d.plotId === _plotId) ??
       oldDisplayConfig ??
@@ -104,6 +133,7 @@ export function useDisplayConfigFilter(
   baseUrl: string,
   filter: MaybeRefOrGetter<Filter | undefined>,
   taskRunIds?: MaybeRefOrGetter<string[]>,
+  role: DisplayRole = 'display',
 ): UseDisplayConfigReturn {
   const piProvider = new PiWebserviceProvider(baseUrl, {
     transformRequestFn: createTransformRequestFn(),
@@ -115,16 +145,9 @@ export function useDisplayConfigFilter(
   /** Of the response; not for a grid, which has no request for another run */
   let responseFilter: DisplayFilter | undefined
 
-  watch(
-    [() => toValue(filter), () => toValue(taskRunIds)],
-    async ([_filter, _taskRunIds]) => {
-      if (_filter === undefined) return
-      if (isFilterActionsFilter(_filter)) {
-        if (!_filter.filterId) {
-          response.value = undefined
-          return
-        }
-
+  watchActions(filter, taskRunIds, role, {
+    async load(_filter, _taskRunIds) {
+      if (isFilterActionsFilter(_filter) && _filter.filterId) {
         const taskRunsFilter = {
           ..._filter,
           taskRunIds: _taskRunIds?.join(','),
@@ -133,26 +156,33 @@ export function useDisplayConfigFilter(
         const _response = await piProvider.getFilterActions(
           _taskRunIds?.length ? taskRunsFilter : _filter,
         )
-        responseFilter = _filter
-        response.value = _response
-      } else if (isTimeSeriesGridActionsFilter(_filter)) {
+        return () => {
+          responseFilter = _filter
+          response.value = _response
+        }
+      }
+      if (isTimeSeriesGridActionsFilter(_filter)) {
         const _response = await piProvider.getTimeSeriesGridActions(_filter)
-        // Grid actions normally do not return a period, if that is the case,
-        // we add the requested period from the filter to the config.
-        // This is done to have a default period for necessary for resetting
-        // the domain of a chart after zooming in.
-        addFilterPeriodToConfig(_response.results, _filter)
-        addIndexToKeys(_response.results)
-        responseFilter = undefined
-        response.value = _response
-      } else {
-        displayConfig.value = null
-        displays.value = null
-        return
+        return () => {
+          // Grid actions normally do not return a period, if that is the case,
+          // we add the requested period from the filter to the config.
+          // This is done to have a default period for necessary for resetting
+          // the domain of a chart after zooming in.
+          addFilterPeriodToConfig(_response.results, _filter)
+          addIndexToKeys(_response.results)
+          responseFilter = undefined
+          response.value = _response
+        }
+      }
+      // Nothing to ask for
+      return () => {
+        response.value = undefined
       }
     },
-    { immediate: true },
-  )
+    clear() {
+      response.value = undefined
+    },
+  })
 
   // Use a second watchEffect to not trigger a fetch on these reactive variables
   watch(response, (_reponse) => {
@@ -184,6 +214,68 @@ export function useDisplayConfigFilter(
   }
 
   return shell
+}
+
+interface ActionsLoader<F> {
+  /** Asks FEWS, and gives what puts the answer on screen */
+  load: (filter: F, taskRunIds: string[] | undefined) => Promise<() => void>
+  /** Takes what is on screen away */
+  clear: () => void
+}
+
+/**
+ * Loads the actions again when the filter or the picked runs change. Only the
+ * answer of the last request is used, so a late one for an earlier node,
+ * filter or pick never takes its place.
+ *
+ * When that request fails, the display stays if it is of the same filter, so
+ * only the picks differ. Otherwise it goes: it would be read as the data of
+ * what was chosen since. The message of the failure goes with the next good
+ * answer.
+ */
+function watchActions<F>(
+  filter: MaybeRefOrGetter<F | undefined>,
+  taskRunIds: MaybeRefOrGetter<string[]> | undefined,
+  role: DisplayRole,
+  { load, clear }: ActionsLoader<F>,
+): void {
+  const alert = useLoadAlert()
+  let lastRequest = 0
+  /** What was asked for what is on screen */
+  let shown: { filter: F; taskRunIds: string[] | undefined } | undefined
+
+  watch(
+    [() => toValue(filter), () => toValue(taskRunIds)],
+    async ([_filter, _taskRunIds]) => {
+      const request = ++lastRequest
+      if (_filter === undefined) return alert.withdraw()
+      try {
+        const show = await load(_filter, _taskRunIds)
+        if (request !== lastRequest) return
+        show()
+        shown = { filter: _filter, taskRunIds: _taskRunIds }
+        alert.withdraw()
+      } catch (error) {
+        if (request !== lastRequest) return
+        console.error('Failed to load the display.', error)
+        const isKept = isEqual(shown?.filter, _filter)
+        if (!isKept) {
+          clear()
+          shown = undefined
+        }
+        // With the same picks too, what is on screen is what was asked
+        const isMissing = !isKept || !isEqual(shown?.taskRunIds, _taskRunIds)
+        const text = failureTexts[role][isKept ? 'kept' : 'gone']
+        if (isMissing && text) alert.tell(i18n.global.t(text))
+        else alert.withdraw()
+      }
+    },
+    { immediate: true },
+  )
+  tryOnScopeDispose(() => {
+    lastRequest++
+    alert.withdraw()
+  })
 }
 
 function withFilter(

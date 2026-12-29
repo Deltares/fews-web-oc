@@ -72,6 +72,7 @@ const { displayConfig: elevationChartDisplayconfigFromGrid } =
     baseUrl,
     () => props.elevationChartFilter ?? {},
     () => taskRunsStore.selectedTaskRunIds,
+    'profile',
   )
 
 const elevationChartDisplayconfig = computed(
@@ -83,6 +84,7 @@ const { displayConfig: brushChartConfig } = useDisplayConfigFilter(
   baseUrl,
   () => props.brushFilter ?? {},
   () => taskRunsStore.selectedTaskRunIds,
+  'overview',
 )
 
 const { tooltip } = useLocationTooltip({

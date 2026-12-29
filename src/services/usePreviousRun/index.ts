@@ -166,9 +166,12 @@ export function usePreviousRun(options: PreviousRunOptions) {
         const key = `${item.locationId}|${getNameWithoutIndex(name)}`
         const count = seen.get(key) ?? 0
         seen.set(key, count + 1)
-        const run = toValue(options.runs).find(
-          ({ taskRunId }) => taskRunId === item.taskRunId,
-        )
+        // Its values can be of a newer run, also while its own is in `runs`
+        const run = toValue(options.replacedRunIds).includes(item.taskRunId!)
+          ? undefined
+          : toValue(options.runs).find(
+              ({ taskRunId }) => taskRunId === item.taskRunId,
+            )
         return { value: `${key}|${count}`, label: name, item, run }
       })
     return found.map((choice) => {

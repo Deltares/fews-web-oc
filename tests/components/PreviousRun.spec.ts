@@ -41,7 +41,7 @@ interface RunMock {
 
 interface MockOptions {
   /** The T0 in the headers of the current run, when that is another one */
-  forecastT0?: () => number
+  forecastT0?: (parameter: string) => number
   /** The current run of the display */
   current?: () => string
   runs?: Record<string, RunMock>
@@ -149,7 +149,7 @@ function timeSeries(url: URL, options: MockOptions) {
     startDate: piDate(start),
     endDate: piDate(end),
     forecastDate: piDate(
-      (run === 'now' ? options.forecastT0?.() : undefined) ?? T0[run],
+      (run === 'now' ? options.forecastT0?.(parameter) : undefined) ?? T0[run],
     ),
     missVal: '-999.0',
     stationName: location,
@@ -493,6 +493,21 @@ test('says that the chart has a newer run than its display', async ({
   await expect(dashed(page)).toHaveCount(0)
   await button(page).click()
   await expect(note(page)).toHaveCount(0)
+})
+
+test('compares nothing when only some series have the newer run', async ({
+  mount,
+  page,
+}) => {
+  // The level still has the run of the display, the flow a later one
+  const requests = await mockWebService(page, {
+    forecastT0: (parameter) => (parameter === 'level' ? T0.now : T0.new),
+  })
+  await mount(story)
+  await button(page).click()
+  await expect(note(page)).toContainText('values of a newer run')
+  await expect(dashed(page)).toHaveCount(0)
+  expect(requests).toEqual([])
 })
 
 test('names a level that this run passes after the shared time', async ({

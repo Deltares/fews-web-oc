@@ -18,17 +18,15 @@ export function useTaskRunSelection(taskRunId: Ref<string | undefined>) {
     },
   )
 
+  // Only away from a run that was picked and is no longer: the current run
+  // that the user chose stays, as long as there are picks to choose from
   watch(
-    taskRuns,
-    (newRuns) => {
-      if (
-        taskRunId.value &&
-        !newRuns.some((taskRun) => taskRun.taskRunId === taskRunId.value)
-      ) {
-        taskRunId.value = newRuns[0]?.taskRunId
-      }
+    () => taskRunsStore.selectedTaskRunIds,
+    (ids, oldIds) => {
+      const shown = taskRunId.value
+      if (!shown || ids.includes(shown)) return
+      if (ids.length === 0 || oldIds.includes(shown)) taskRunId.value = ids[0]
     },
-    { deep: true },
   )
 
   let lastSelectedTaskRunId: string | undefined

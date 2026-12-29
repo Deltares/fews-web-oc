@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { effectScope, nextTick } from 'vue'
 import { beforeEach, describe, expect, it } from 'vite-plus/test'
 import { chosenTime, useDisplayTime } from '.'

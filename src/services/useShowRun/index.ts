@@ -88,6 +88,7 @@ export function useShowRun() {
     if (nodeId !== shownNodeId.value) return answerRequest(run, request)
 
     if (!found) return isKnown ? 'noData' : 'unknown'
+    taskRunsStore.renewTaskRuns([found])
     if (found.isCurrent) {
       const isBehind = hasMap.value && taskRunsStore.selectedTaskRuns.length > 0
       return isBehind ? 'currentBehindPicked' : 'current'

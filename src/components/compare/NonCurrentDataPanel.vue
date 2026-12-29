@@ -44,8 +44,8 @@
             <ForecastSummary
               :task="task"
               :canVisualize="true"
-              :startTime="outputStartTime"
-              :endTime="outputEndTime"
+              :startTime="outputRange.outputStartTime"
+              :endTime="outputRange.outputEndTime"
               :is-current-users-task="user.isCurrentUser(task.userId)"
               :key="task.taskRunId"
               v-model:expanded="expandedItems[task.taskRunId]"
@@ -57,8 +57,9 @@
     <PanelRefreshFooter
       :timestamp="lastUpdatedTimestamp"
       :loading="isLoading"
+      :failed="hasFailed"
       :label="t('sidePanel.refreshForecasts')"
-      @refresh="refreshTaskRuns()"
+      @refresh="refresh"
     />
   </div>
 </template>
@@ -71,7 +72,7 @@ import { useI18n } from 'vue-i18n'
 
 import { RelativePeriod } from '@/lib/period'
 import { useTaskSections } from '@/services/useTasksRuns/useTaskSections'
-import { sortTasks, isTaskRun } from '@/lib/taskruns'
+import { getTasksOutputTimeRange, sortTasks, isTaskRun } from '@/lib/taskruns'
 
 import { useCurrentUser } from '@/services/useCurrentUser'
 import { useTasksRuns } from '@/services/useTasksRuns'
@@ -104,11 +105,11 @@ const period = ref<RelativePeriod | null>({
 })
 
 const {
+  allTaskRuns,
   filteredTaskRuns,
+  hasFailed,
   isLoading,
   lastUpdatedTimestamp,
-  outputStartTime,
-  outputEndTime,
   fetch: refreshTaskRuns,
 } = useTasksRuns(period, availableWorkflowsStore.workflowIds, {
   topologyNodeId: () => props.topologyNode?.id,
@@ -120,10 +121,35 @@ const {
   ],
 })
 
-const sortedTasks = computed(() => filteredTaskRuns.value.toSorted(sortTasks))
+// The footer says when it failed
+function refresh(): void {
+  refreshTaskRuns().catch(() => {})
+}
 
-const { currentTasks, groupedTasks, toggleTaskSection } =
-  useTaskSections(sortedTasks)
+// Of the picked runs among them
+watch(allTaskRuns, (runs) => taskRunsStore.renewTaskRuns(runs))
+
+// A picked run stays in the list, also outside its period: else it cannot be
+// taken away again
+const unlistedPicks = computed(() => {
+  const listed = new Set(filteredTaskRuns.value.map((run) => run.taskRunId))
+  return taskRunsStore.selectedTaskRuns.filter(
+    (run) => !listed.has(run.taskRunId),
+  )
+})
+const sortedTasks = computed(() =>
+  [...filteredTaskRuns.value, ...unlistedPicks.value].toSorted(sortTasks),
+)
+// The time axis of the bars has the picked runs too
+const outputRange = computed(() =>
+  getTasksOutputTimeRange([...allTaskRuns.value, ...unlistedPicks.value]),
+)
+
+const { groupedTasks, toggleTaskSection } = useTaskSections(sortedTasks)
+// Only what FEWS answers now says which runs are current
+const currentTasks = computed(() =>
+  filteredTaskRuns.value.filter((run) => run.isCurrent).toSorted(sortTasks),
+)
 
 watch(
   currentTasks,

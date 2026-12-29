@@ -19,7 +19,11 @@ import {
   type ShownRun,
 } from '@/lib/runs/shownRun'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
-import { getWhatIfScenarioId } from '@/lib/taskruns/whatIf'
+import {
+  convertFewsPiTaskRunToTaskRun,
+  filterKnownTaskStatus,
+} from '@/lib/taskruns/convert'
+import { isWhatIfRun } from '@/lib/taskruns/whatIf'
 import { getRunStart } from '@/lib/time/dataInfo'
 import { configManager } from '@/services/application-config'
 import { useRefreshCoordinator } from '@/services/useRefreshCoordinator'
@@ -78,6 +82,11 @@ export function useRunNotice(options: Options) {
       }
       for (const run of answer) next.set(run.id, run)
       runs.value = next
+      taskRunsStore.renewTaskRuns(
+        filterKnownTaskStatus(answer).map((run) =>
+          convertFewsPiTaskRunToTaskRun(run),
+        ),
+      )
     },
   )
 
@@ -88,7 +97,7 @@ export function useRunNotice(options: Options) {
       const nodeId = toValue(options.nodeId)
       const hasWhatIfs =
         workflowsStore.whatIfTemplateIds.length > 0 ||
-        [...runs.value.values()].some(isWhatIf)
+        [...runs.value.values()].some(isWhatIfRun)
       return nodeId && toValue(options.shown) && hasWhatIfs
         ? { topologyNodeId: nodeId, onlyCurrent: true }
         : undefined
@@ -108,12 +117,12 @@ export function useRunNotice(options: Options) {
   const hasOnlyScenarios = computed(
     () =>
       currentRunsOfLayer.value.length > 0 &&
-      currentRunsOfLayer.value.every(isWhatIf),
+      currentRunsOfLayer.value.every(isWhatIfRun),
   )
 
   function describe(run: ModelRun): ShownRun {
     const workflow = workflowsStore.byId(run.workflowId)
-    const isScenario = isWhatIf(run)
+    const isScenario = isWhatIfRun(run)
     return {
       isCurrent: run.current,
       timeZero: parseTime(run.time0),
@@ -165,7 +174,7 @@ export function useRunNotice(options: Options) {
     )
     if (matches.length === 1) return describe(matches[0])
     // Which what-if it is, is not known
-    return matches.length > 1 && matches.every(isWhatIf)
+    return matches.length > 1 && matches.every(isWhatIfRun)
       ? { isCurrent: true, isWhatIf: true, timeZero }
       : undefined
   }
@@ -250,10 +259,6 @@ export function useRunNotice(options: Options) {
 function getLayerIds(run: ModelRun): string[] | undefined {
   const layerIds = run.topologyAssociations?.layerIds
   return layerIds?.length ? layerIds : undefined
-}
-
-function isWhatIf(run: ModelRun): boolean {
-  return !!(getWhatIfScenarioId(run) || run.whatIfTemplateId)
 }
 
 function parseTime(value: string | undefined): Date | undefined {
