@@ -46,7 +46,7 @@ export const selectChipRemoveClasses = [
 ].join(' ')
 
 export const selectSearchInputClasses = [
-  'tw:w-full tw:h-(--ui-control-height-sm) tw:px-(--ui-control-px-sm)',
+  'tw:w-full tw:h-(--ui-control-height-bar) tw:px-(--ui-control-px-sm)',
   'tw:rounded-(--ui-radius-control) tw:border-solid tw:border-(length:--ui-border-width) tw:border-(--ui-control-border)',
   'tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:text-(length:--ui-font-size)',
   'tw:placeholder:text-(--ui-muted)',

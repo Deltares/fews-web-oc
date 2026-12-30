@@ -40,9 +40,10 @@ way is in [ADR 0001](adr/0001-ui-component-library.md).
   when you write a new one. In a bar of 44px or more use `size="bar"` in place
   of `size="sm"`: it is as small for a mouse, and 44px high for touch. Give a bar
   that wraps `wrappingBarClasses`, so that its wider icon buttons do not cost
-  it a row: a chart loses that height. An area
-  does not count where `overflow: hidden` cuts it off or a neighbour lies over
-  it: put 12px between small controls of 32px, or let the areas meet in the
+  it a row: a chart loses that height. In the row of a dashboard panel
+  `usePanelRow` widens them once it is known which buttons fit. An area does
+  not count where `overflow: hidden` cuts it off or a neighbour lies over it:
+  put 12px between small controls of 32px, or let the areas meet in the
   middle. `measureTouchAreas` in `tests/components/touchAreas.ts` finds what a
   finger really hits; add a new bar to `TouchAreas.spec.ts`.
 

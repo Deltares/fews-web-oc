@@ -30,7 +30,10 @@ async function expectNoFaults(bar: Locator): Promise<TouchReport> {
   return report!
 }
 
-const areaOf = ({ areas }: TouchReport, name: string | RegExp) => {
+const areaOf = (
+  { areas }: Pick<TouchReport, 'areas'>,
+  name: string | RegExp,
+) => {
   const area = areas.find((area) =>
     typeof name === 'string' ? area.name === name : name.test(area.name),
   )
@@ -574,6 +577,206 @@ test('the bars of a dashboard and its time slider', async ({ mount, page }) => {
   for (const bar of await page.locator('[data-name="ui-toolbar"]').all()) {
     await expectNoFaults(bar)
   }
+})
+
+test.describe('the panels of a dashboard', () => {
+  const story = 'dashboard/DashboardDisplay/Panels'
+  const names = [
+    'River overview · Charts',
+    'River overview · Dynamic report',
+    'Bulletin',
+    'Coast',
+  ]
+  const rowOf = (page: Page, name: string) =>
+    page.getByRole('region', { name, exact: true }).locator('[data-panel-row]')
+  const moreOf = (page: Page, name: string) =>
+    page.getByRole('button', { name: `More for ${name}` })
+  const chart = (page: Page) => page.getByRole('region', { name: names[0] })
+
+  /** Below each other in a column of a width that can change */
+  async function open(
+    page: Page,
+    mount: (id: string, props: object) => unknown,
+    width: number,
+  ) {
+    await page.setViewportSize({ width: 1000, height: 1750 })
+    await mockDashboardWebService(page, {
+      charts: { charts: 1 },
+      depths: true,
+      reportLocations: 12,
+      css: `.dashboard-container {
+        grid-template-columns: ${width}px 1fr;
+        grid-template-rows: repeat(4, 400px);
+        grid-template-areas: 'a .' 'b .' 'c .' 'd .';
+        overflow: auto;
+      }`,
+    })
+    await mount(story, { ...touch, width: 900, height: 1700, map: true })
+    await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible()
+    await expect(page.locator('.chart-v5')).toHaveCount(1)
+    await expect(page.locator('[data-panel-row]')).toHaveCount(4)
+  }
+  const setWidth = (page: Page, width: number) =>
+    page.evaluate((width) => {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(
+        `.dashboard-container { grid-template-columns: ${width}px 1fr !important }`,
+      )
+      document.adoptedStyleSheets = [sheet]
+    }, width)
+
+  for (const width of [200, 320, 390]) {
+    test(`have a row of buttons that work at ${width}px`, async ({
+      mount,
+      page,
+    }) => {
+      await open(page, mount, width)
+      for (const name of names) {
+        const { areas } = await expectNoFaults(rowOf(page, name))
+        for (const area of areas) {
+          expect(area.width, area.name).toBeGreaterThanOrEqual(43)
+          expect(area.height, area.name).toBeGreaterThanOrEqual(43)
+        }
+        expect(await heightOf(rowOf(page, name))).toBe(56)
+      }
+      // The rest is in the menu
+      for (const name of names) {
+        const more = moreOf(page, name)
+        if (!(await more.isVisible())) continue
+        await more.tap()
+        const menu = page.getByRole('menu').first()
+        const items = menu.getByRole('menuitem')
+        await expect(items.first()).toBeVisible()
+        for (const item of await items.all()) {
+          expect(await heightOf(item)).toBeGreaterThanOrEqual(44)
+        }
+        await page.keyboard.press('Escape')
+        await expect(menu).toBeHidden()
+      }
+    })
+  }
+
+  test('have a list with a search field that works', async ({
+    mount,
+    page,
+  }) => {
+    await open(page, mount, 200)
+    await moreOf(page, names[1]).tap()
+    await page.getByRole('menuitem', { name: /^Location/ }).tap()
+    const search = page.getByRole('combobox', { name: 'Filter options' })
+    await expect(search).toBeFocused()
+    const { areas } = await measureTouchAreas(
+      page.locator('.panel-row-menu__search [popover]').first(),
+    )
+    expect(areaOf({ areas }, /^Filter options/).height).toBeGreaterThanOrEqual(
+      43,
+    )
+    for (const option of (await page.getByRole('option').all()).slice(0, 4)) {
+      expect(await heightOf(option)).toBeGreaterThanOrEqual(40)
+    }
+  })
+
+  test('have as much in the row as with small buttons', async ({
+    mount,
+    page,
+  }) => {
+    test.slow()
+    await open(page, mount, 200)
+    await expectSameAsSmall(page, range(200, 700, 20), async (width) => {
+      await setWidth(page, width)
+      return page.locator('[data-panel-row]').evaluateAll((rows) =>
+        rows.map((row) => ({
+          height: Math.round(row.getBoundingClientRect().height),
+          inMenu: row.querySelectorAll('[data-row-place="menu"]').length,
+          name: Math.round(
+            row.querySelector('h2')!.getBoundingClientRect().width,
+          ),
+        })),
+      )
+    })
+  })
+
+  test('have buttons that come to rest', async ({ mount, page }) => {
+    await open(page, mount, 200)
+    const row = rowOf(page, names[0])
+    for (const width of range(330, 480, 10)) {
+      await setWidth(page, width)
+      await page.waitForTimeout(150)
+      const changes = await row.evaluate(async (element) => {
+        let count = 0
+        const observer = new MutationObserver((all) => (count += all.length))
+        observer.observe(element, { attributes: true, subtree: true })
+        await new Promise((done) => setTimeout(done, 200))
+        observer.disconnect()
+        return count
+      })
+      expect(changes, `${width}px`).toBe(0)
+    }
+    await setWidth(page, 680)
+    const download = chart(page).getByRole('button', { name: /^Download/ })
+    await expect
+      .poll(async () => Math.round((await download.boundingBox())!.width))
+      .toBe(44)
+
+    // The search field of the report is only in a wide row
+    const { areas } = await measureTouchAreas(rowOf(page, names[1]))
+    const search = areaOf({ areas }, 'Search for locations')
+    expect(search.height).toBeGreaterThanOrEqual(43)
+  })
+
+  test('in one column scroll next to the time slider, which covers nothing', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 430, height: 844 })
+    await mockDashboardWebService(page, {
+      charts: { charts: 1 },
+      depths: true,
+    })
+    await mount(story, {
+      ...touch,
+      width: 390,
+      height: 780,
+      map: true,
+      locations: true,
+    })
+    const column = page.locator('.dashboard-container[data-column]').last()
+    const map = page.getByRole('region', { name: 'Coast', exact: true })
+    await expect(page.locator('.elevation-slider')).toBeAttached()
+    await expect(page.locator('.threshold-key')).toBeAttached()
+    await expect(page.locator('.datetime-slider')).toBeVisible()
+    const scroll = () => column.evaluate((element) => element.scrollTop)
+    await expect(async () => {
+      await column.evaluate((element) => element.scrollTo(0, 10_000))
+      const before = await scroll()
+      await page.waitForTimeout(200)
+      expect(await scroll()).toBe(before)
+      expect(before).toBeGreaterThan(300)
+    }).toPass()
+
+    // The last panel, down to its end
+    const { areas } = await expectNoFaults(map)
+    const depth = areaOf({ areas }, 'Elevation')
+    expect(depth.area.bottom).toBeGreaterThanOrEqual(depth.box.bottom - 1)
+    const fold = map.locator('.threshold-key button[aria-expanded]')
+    await fold.tap()
+    await expect(fold).toHaveAttribute('aria-expanded', 'true')
+
+    // One finger right above the area of the slider
+    const track = (await page
+      .locator('.datetime-slider [data-slot="slider-control"]')
+      .last()
+      .boundingBox())!
+    const time = page.getByRole('slider', { name: 'Selected time' })
+    const chosen = await time.getAttribute('aria-valuetext')
+    const fingers = await useFingers(page)
+    const from = { x: 330, y: track.y + track.height - 44 - 2 }
+    await column.evaluate((element) => element.scrollBy(0, -150))
+    const before = await scroll()
+    await fingers.drag([from], [{ x: from.x, y: from.y - 80 }])
+    await expect.poll(scroll).toBeGreaterThan(before + 40)
+    expect(await time.getAttribute('aria-valuetext')).toBe(chosen)
+  })
 })
 
 test('for a mouse the bars and their buttons stay small', async ({

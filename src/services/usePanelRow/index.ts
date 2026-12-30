@@ -348,7 +348,7 @@ function widenButtons(row: HTMLElement, fits: () => boolean): void {
     row.style.setProperty(BUTTON_WIDTH, `${width}px`)
     return (
       fits() &&
-      texts.every(({ text, former }) => getWidth(text) >= former - 0.5)
+      texts.every(({ text, former }) => getWidth(text) >= former - 0.1)
     )
   }
   if (hasRoom(most)) return
