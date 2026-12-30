@@ -2,11 +2,15 @@
   <UiMenu>
     <UiMenuTrigger
       icon
+      class="tw:[&_[data-name=ui-count-badge]]:-end-1 tw:[&_[data-name=ui-count-badge]]:top-0"
       :aria-label="t('layout.more')"
       :title="t('layout.more')"
+      :aria-description="status?.description"
       :data-active="items.some((item) => item.active) ? '' : undefined"
     >
       <UiIcon name="mdi-dots-vertical" />
+      <!-- What the panels in the menu have to tell, without opening it -->
+      <SidePanelStatusMarks :status="status" />
     </UiMenuTrigger>
     <UiMenuContent align="end">
       <template v-if="showTime">
@@ -61,6 +65,7 @@
  * has no room in the bar: the time (phones), the side panels of the view,
  * the settings and the account.
  */
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SidePanelStatusMarks from '@/components/sidepanel/SidePanelStatusMarks.vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
@@ -74,13 +79,17 @@ import {
 import { configManager } from '@/services/application-config'
 import { useAccount } from '@/services/useAccount'
 import { useSelectedPeriodLabel } from '@/services/useSelectedPeriodLabel'
+import { combineStatuses } from '@/services/useSidePanelStatus'
 import TimeControlStatus from '@/components/time-control/TimeControlStatus.vue'
 import type { AppBarMenuItem } from './appBarMenu'
 
-defineProps<{ items: AppBarMenuItem[]; showTime?: boolean }>()
+const props = defineProps<{ items: AppBarMenuItem[]; showTime?: boolean }>()
 const emit = defineEmits<{ 'open-time': []; 'open-settings': [] }>()
 
 const { t } = useI18n()
 const { icon: periodIcon } = useSelectedPeriodLabel()
 const account = configManager.authenticationIsEnabled ? useAccount() : undefined
+const status = computed(() =>
+  combineStatuses(props.items.flatMap((item) => item.status ?? [])),
+)
 </script>

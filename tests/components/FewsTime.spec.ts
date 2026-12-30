@@ -183,9 +183,9 @@ test('a request for the time without an answer is given up', async ({
   const component = await mount('services/useNowDefault/FewsTime/LogDisplay')
   await expect(component.getByRole('button', { name: 'Refresh' })).toBeVisible()
 
-  await page.clock.fastForward(30_000)
+  await page.clock.fastForward(20_000)
   expect(failed.filter((url) => url.includes('systemtime'))).toHaveLength(0)
-  await page.clock.fastForward(30_000)
+  await page.clock.fastForward(10_000)
   await expect
     .poll(() => failed.filter((url) => url.includes('systemtime')).length)
     .toBe(1)

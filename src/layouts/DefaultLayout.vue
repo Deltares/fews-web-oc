@@ -62,6 +62,7 @@
             @click="showSearchDialog = !showSearchDialog"
           />
           <div id="app-bar-content-end" class="tw:flex tw:items-center" />
+          <ConnectionMark />
           <TimeControlMenu v-model:open="showTimeControl" :no-activator="xs" />
           <UserSettingsMenu
             v-model:open="showSettings"
@@ -280,6 +281,7 @@ import {
   watch,
 } from 'vue'
 import AppBarMenu from './AppBarMenu.vue'
+import ConnectionMark from '@/components/connection/ConnectionMark.vue'
 import { appBarMenuItemsKey, type AppBarMenuItem } from './appBarMenu'
 import { navigationMode } from './navigationMode'
 import {

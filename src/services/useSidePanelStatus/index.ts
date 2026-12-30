@@ -26,6 +26,28 @@ export interface SidePanelStatus {
   description?: string
 }
 
+/**
+ * One status for several panels, such as those behind a menu button. Failures
+ * go before picked runs, which are not added to them.
+ */
+export function combineStatuses(
+  statuses: SidePanelStatus[],
+): SidePanelStatus | undefined {
+  if (!statuses.length) return
+  const counted = statuses.filter((status) => status.count > 0)
+  const failures = counted.filter((status) => !status.color)
+  const shown = failures.length > 0 ? failures : counted
+  return {
+    count: shown.reduce((total, status) => total + status.count, 0),
+    color: shown[0]?.color,
+    quiet: shown.every((status) => status.quiet),
+    unavailable: statuses.some((status) => status.unavailable),
+    description:
+      statuses.flatMap((status) => status.description ?? []).join('. ') ||
+      undefined,
+  }
+}
+
 /** The import and export status that the FEWS configuration enables. */
 function useConfiguredSources(): ComputedRef<StatusSource[]> {
   const configStore = useConfigStore()

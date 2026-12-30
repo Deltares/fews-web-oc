@@ -7,7 +7,7 @@ import {
   type SystemTimeAnchor,
   type SystemTimeSyncSnapshot,
 } from './model'
-import { fetchFewsIsoTimestamp } from './fetch'
+import { fetchFewsIsoTimestamp, type FetchSystemTimeOptions } from './fetch'
 
 /**
  * A new time that differs more than this from the running one is a jump. Larger
@@ -29,7 +29,9 @@ export class SystemTimeAuthority {
   private hasAsked = false
   private lastAnswerMs: number | undefined
 
-  async syncFromBackend(): Promise<SystemTimeSyncSnapshot> {
+  async syncFromBackend(
+    options?: FetchSystemTimeOptions,
+  ): Promise<SystemTimeSyncSnapshot> {
     // Only the first request is waited for, and not for ever: then `now` is the
     // clock of this computer until FEWS answers
     let maxWait: ReturnType<typeof setTimeout> | undefined
@@ -39,7 +41,7 @@ export class SystemTimeAuthority {
     }
     this.hasAsked = true
     try {
-      const systemTime = await fetchFewsIsoTimestamp()
+      const systemTime = await fetchFewsIsoTimestamp(options)
       return this.setAnswer(systemTime.getTime())
     } finally {
       clearTimeout(maxWait)
