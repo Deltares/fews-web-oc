@@ -3,7 +3,9 @@
     <UiCard
       :ref="(card) => setCard(index, card)"
       :style="
-        isEnlarged(index) ? undefined : { gridArea: element.gridTemplateArea }
+        isEnlarged(index)
+          ? undefined
+          : getPlace(index, element.gridTemplateArea)
       "
       class="dashboard-panel tw:flex tw:flex-col"
       :class="{
@@ -27,7 +29,10 @@
     <!-- Keeps the place of the enlarged panel in the grid -->
     <div
       v-if="isEnlarged(index)"
-      :style="{ gridArea: element.gridTemplateArea, ...placeholderSize }"
+      :style="{
+        ...(columnHeights ? undefined : placeholderSize),
+        ...getPlace(index, element.gridTemplateArea),
+      }"
     />
   </template>
   <!-- Renders a dialog only, no element in the grid -->
@@ -60,7 +65,8 @@ import {
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import { provideMapSync } from '@/services/useMapSync'
 import { provideSelectedElevation } from '@/services/useSelectedElevation'
-import { useDashboardPanels } from '@/services/useDashboardPanel'
+import { getPanelId, useDashboardPanels } from '@/services/useDashboardPanel'
+import { columnPanelStyle } from '@/lib/dashboard/column'
 import type { NavigateRoute } from '@/lib/router'
 
 interface Props {
@@ -68,6 +74,8 @@ interface Props {
   /** The position of the group in the dashboard, for the ids of its panels */
   groupIndex?: number
   settings?: ComponentSettings
+  /** By the id of the panel, while the panels are in one column */
+  columnHeights?: Map<string, number>
 }
 
 const props = withDefaults(defineProps<Props>(), { groupIndex: 0 })
@@ -82,7 +90,11 @@ provideMapSync()
 provideSelectedElevation()
 
 const panels = useDashboardPanels()
-const panelId = (index: number) => `${props.groupIndex}-${index}`
+const panelId = (index: number) => getPanelId(props.groupIndex, index)
+const getPlace = (index: number, gridArea?: string): CSSProperties =>
+  props.columnHeights
+    ? columnPanelStyle(props.columnHeights.get(panelId(index)) ?? 0)
+    : { gridArea }
 const isEnlarged = (index: number) =>
   panels?.enlargedPanelId.value === panelId(index)
 // A hidden panel keeps its place and size: charts and maps do not lay out

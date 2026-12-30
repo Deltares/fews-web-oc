@@ -1,5 +1,17 @@
 <template>
-  <template v-if="setting && !setting.disabled">
+  <PanelRowPart
+    v-if="setting && !setting.disabled"
+    part="paper"
+    :entries="[
+      {
+        id: 'paper',
+        name: t('documents.originalPaper'),
+        icon: ICON,
+        isOn: isOriginal,
+        action: toggle,
+      },
+    ]"
+  >
     <UiIconButton
       v-if="compact"
       v-bind="$attrs"
@@ -21,7 +33,7 @@
     >
       {{ t('documents.originalPaper') }}
     </UiButton>
-  </template>
+  </PanelRowPart>
 </template>
 
 <script setup lang="ts">
@@ -30,6 +42,7 @@
  * the toolbar of a document that can be dimmed, see `useDocumentPaper`. It is
  * the `ui.dimDocuments` user setting, so it is for all documents.
  */
+import PanelRowPart from '@/components/dashboard/PanelRowPart.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import type { UiButtonSize } from '@/components/ui/button/variants'

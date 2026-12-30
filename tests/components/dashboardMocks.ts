@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { createChartAnswers, type ChartsMock } from './lowWindowMocks'
 
 const dashboardCss = `
 .dashboard-container {
@@ -50,6 +51,16 @@ const mapLayers = [
   ),
 ]
 
+const depths = { units: 'm', unitSymbol: 'm', lowerValue: -40, upperValue: 0 }
+const legend = {
+  layer: 'currents',
+  unit: 'm/s',
+  legend: ['#f7fbff', '#9ecae1', '#3182bd', '#08306b'].map((color, index) => ({
+    lowerValue: index / 2,
+    color,
+  })),
+}
+
 const emptyImage = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
@@ -83,6 +94,12 @@ export async function mockDashboardWebService(
     ssdTimes?: boolean
     /** The map layer whose dates arrive late */
     slowLayer?: 'currents' | 'waves'
+    /** Real charts, and the buttons of a display with those */
+    charts?: ChartsMock
+    /** The map layer has depths, and a legend */
+    depths?: boolean
+    /** The dynamic report has so many lines */
+    reportLines?: number
   } = {},
 ) {
   // The map opens at the time nearest to now. On another day that is its last
@@ -94,12 +111,22 @@ export async function mockDashboardWebService(
   await page.route(/^https?:\/\/(?!localhost)/, (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
+  const getChartAnswer =
+    options.charts &&
+    createChartAnswers({ t0: Date.parse(startTime), ...options.charts })
   await page.route('**/test-fews/**', async (route) => {
     const url = route.request().url()
+    const chartAnswer = getChartAnswer?.(new URL(url))
+    if (chartAnswer) {
+      return route.fulfill({ json: chartAnswer }).catch(() => undefined)
+    }
     if (url.includes('/resources/static/')) {
       return route.fulfill({ contentType: 'text/css', body: css })
     }
     if (url.includes('/wms')) {
+      if (options.depths && /getlegendgraphic/i.test(url)) {
+        return route.fulfill({ json: legend })
+      }
       if (!/getcapabilities/i.test(url)) {
         return route.fulfill({ contentType: 'image/png', body: emptyImage })
       }
@@ -110,7 +137,15 @@ export async function mockDashboardWebService(
       if (layers.some((layer) => layer.name === options.slowLayer)) {
         await new Promise((resolve) => setTimeout(resolve, 800))
       }
-      return route.fulfill({ json: { title: 'Story WMS', layers } })
+      return route.fulfill({
+        json: {
+          title: 'Story WMS',
+          layers: layers.map((layer) => ({
+            ...layer,
+            ...(options.depths ? { elevation: depths } : {}),
+          })),
+        },
+      })
     }
     if (url.includes('/ssd')) {
       if (url.includes('GetCapabilities')) {
@@ -204,7 +239,7 @@ export async function mockDashboardWebService(
           })
         : route.fulfill({
             contentType: 'text/html',
-            body: '<h1>Overview</h1><p>All rivers are below the first level.</p>',
+            body: `<h1>Overview</h1>${'<p>All rivers are below the first level.</p>'.repeat(options.reportLines ?? 1)}`,
           })
     }
     if (url.includes('/reports') && options.reports === 'error') {
@@ -259,11 +294,11 @@ export async function mockDashboardWebService(
           ...(options.reportSettings ? { report: options.reportSettings } : {}),
           charts: {
             general: { toolBar },
-            timeSeriesChart: { enabled: false },
-            timeSeriesTable: { enabled: false },
+            timeSeriesChart: { enabled: !!options.charts },
+            timeSeriesTable: { enabled: !!options.charts },
             verticalProfileChart: { enabled: false },
             metaDataPanel: { enabled: false },
-            actions: { downloadData: false },
+            actions: { downloadData: !!options.charts },
           },
         },
       },

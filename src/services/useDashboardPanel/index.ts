@@ -1,17 +1,21 @@
 import {
   computed,
   inject,
+  onScopeDispose,
   provide,
   reactive,
   ref,
+  shallowReactive,
   shallowRef,
   type ComputedRef,
   type InjectionKey,
   type MaybeRefOrGetter,
   type Ref,
   toValue,
+  watch,
   watchEffect,
 } from 'vue'
+import type { ColumnContent } from '@/lib/dashboard/column'
 import type { FullDisplayPanel } from '@/lib/dashboard/fullDisplay'
 
 /** What a panel shows, as far as it names the panel */
@@ -33,6 +37,10 @@ export interface DashboardPanels {
   describe: (panelId: string, description?: PanelDescription) => void
   /** The name of a panel, see `namePanels` */
   nameOf: (panelId: string) => string
+  /** The panels are in one column, as on a phone */
+  isColumn: Readonly<Ref<boolean>>
+  /** Says what a panel has for its height in the column */
+  setContent: (panelId: string, content?: ColumnContent) => void
   /** Opens the full display of a panel; absent when the dashboard cannot */
   openFullDisplay?: (panel: FullDisplayPanel) => void
 }
@@ -57,6 +65,13 @@ export interface DashboardPanel {
   enlarged: ComputedRef<boolean>
   /** Another panel fills the dashboard area and covers this one */
   hidden: ComputedRef<boolean>
+  /** The panel is in a column that scrolls, so not while it is enlarged */
+  inColumn: ComputedRef<boolean>
+  /**
+   * A display says what it needs in the column, once it is known; call the
+   * result to undo
+   */
+  registerContent: (content: () => ColumnContent | undefined) => () => void
   toggleEnlarged: () => void
   /** Whether the node of the panel has a full display for what it shows */
   canOpenFullDisplay: ComputedRef<boolean>
@@ -72,6 +87,10 @@ const DASHBOARD_PANELS_KEY: InjectionKey<DashboardPanels> =
   Symbol('dashboardPanels')
 const DASHBOARD_PANEL_KEY: InjectionKey<DashboardPanel> =
   Symbol('dashboardPanel')
+
+/** By the place of a panel in the configuration */
+export const getPanelId = (groupIndex: number, index: number) =>
+  `${groupIndex}-${index}`
 
 const normalize = (name: string) => name.trim().toLocaleLowerCase()
 
@@ -131,8 +150,10 @@ export function namePanels(panels: PanelDescription[]): string[] {
 
 function createDashboardPanels(
   openFullDisplay?: (panel: FullDisplayPanel) => void,
+  isColumn: Readonly<Ref<boolean>> = ref(false),
 ) {
   const enlargedPanelId = ref<string>()
+  const contents = shallowReactive(new Map<string, ColumnContent>())
   const descriptions = reactive(new Map<string, PanelDescription>())
   // In the order of the panels in the dashboard, so the numbers are stable
   const names = computed(() => {
@@ -154,6 +175,18 @@ function createDashboardPanels(
       else descriptions.delete(panelId)
     },
     nameOf: (panelId) => names.value.get(panelId) ?? '',
+    isColumn,
+    setContent: (panelId, content) => {
+      const former = contents.get(panelId)
+      if (
+        content?.kind === former?.kind &&
+        content?.height === former?.height
+      ) {
+        return
+      }
+      if (content) contents.set(panelId, content)
+      else contents.delete(panelId)
+    },
     openFullDisplay,
   }
 
@@ -161,7 +194,7 @@ function createDashboardPanels(
     enlargedPanelId.value = undefined
   }
 
-  return { panels, enlargedPanelId, restore }
+  return { panels, enlargedPanelId, contents, restore }
 }
 
 /**
@@ -170,11 +203,14 @@ function createDashboardPanels(
  */
 export function provideDashboardPanels(
   openFullDisplay?: (panel: FullDisplayPanel) => void,
+  isColumn?: Readonly<Ref<boolean>>,
 ) {
-  const { panels, enlargedPanelId, restore } =
-    createDashboardPanels(openFullDisplay)
+  const { panels, enlargedPanelId, contents, restore } = createDashboardPanels(
+    openFullDisplay,
+    isColumn,
+  )
   provide(DASHBOARD_PANELS_KEY, panels)
-  return { enlargedPanelId, restore }
+  return { enlargedPanelId, contents, restore }
 }
 
 export function useDashboardPanels(): DashboardPanels | null {
@@ -187,6 +223,8 @@ interface PanelOptions {
   description: MaybeRefOrGetter<PanelDescription>
   headingId: string
   width: Readonly<Ref<number>>
+  /** For its height in the column, as long as the display says nothing */
+  content?: MaybeRefOrGetter<ColumnContent>
   /** What the panel shows, when its node has a full display for it */
   fullDisplay?: MaybeRefOrGetter<FullDisplayPanel | undefined>
 }
@@ -217,6 +255,23 @@ export function provideDashboardPanel(options: PanelOptions): DashboardPanel {
     onCleanup(() => panels.describe(id))
   })
 
+  const contents = shallowReactive(new Set<() => ColumnContent | undefined>())
+  // Of a display with several views only the shown one has a content
+  const content = computed(
+    () =>
+      [...contents].map((get) => get()).find(Boolean) ??
+      toValue(options.content),
+  )
+  watch(
+    [panelId, content],
+    ([id, value], [formerId]) => {
+      if (formerId !== undefined && formerId !== id) panels.setContent(formerId)
+      panels.setContent(id, value)
+    },
+    { immediate: true },
+  )
+  onScopeDispose(() => panels.setContent(panelId.value))
+
   const panel: DashboardPanel = {
     name: computed(() => panels.nameOf(panelId.value)),
     headingId: options.headingId,
@@ -230,6 +285,13 @@ export function provideDashboardPanel(options: PanelOptions): DashboardPanel {
       () =>
         enlargedId.value !== undefined && enlargedId.value !== panelId.value,
     ),
+    inColumn: computed(
+      () => panels.isColumn.value && enlargedId.value !== panelId.value,
+    ),
+    registerContent: (content) => {
+      contents.add(content)
+      return () => contents.delete(content)
+    },
     toggleEnlarged: () => panels.toggleEnlarged(panelId.value),
     canOpenFullDisplay: computed(
       () =>

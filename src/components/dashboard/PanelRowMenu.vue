@@ -1,0 +1,208 @@
+<template>
+  <!-- Always there to be measured, and out of sight without entries -->
+  <div v-if="row && panel" ref="place" class="panel-row-menu">
+    <UiMenu v-model:open="row.isMenuOpen.value" @open-change="onOpenChange">
+      <MenuTrigger>
+        <template #render="{ props: triggerProps }">
+          <UiIconButton
+            v-bind="triggerProps"
+            icon="mdi-dots-vertical"
+            :label="t('dashboard.morePanelButtons', { name: panel.name.value })"
+            :size="size"
+            data-testid="panel-row-menu"
+          />
+        </template>
+      </MenuTrigger>
+      <UiMenuContent class="panel-row-menu__content">
+        <template v-for="entry in row.entries.value" :key="entry.id">
+          <UiMenuSub v-if="entry.choices">
+            <UiMenuSubTrigger :disabled="entry.disabled">
+              <span class="panel-row-menu__choice">
+                <UiIcon v-if="entry.icon" :name="entry.icon" />
+                <span>
+                  {{ entry.name }}
+                  <span v-if="chosenName(entry)" class="tw:text-(--ui-muted)">
+                    {{ chosenName(entry) }}
+                  </span>
+                </span>
+              </span>
+            </UiMenuSubTrigger>
+            <UiMenuSubContent class="panel-row-menu__content">
+              <UiMenuRadioGroup
+                :value="entry.chosen ?? ''"
+                @value-change="(value: string) => entry.choose?.(value)"
+              >
+                <UiMenuRadioItem
+                  v-for="choice in entry.choices"
+                  :key="choice.value"
+                  :value="choice.value"
+                  :disabled="choice.disabled"
+                >
+                  {{ choice.name }}
+                </UiMenuRadioItem>
+              </UiMenuRadioGroup>
+            </UiMenuSubContent>
+          </UiMenuSub>
+          <UiMenuItem
+            v-else-if="entry.action"
+            :disabled="entry.disabled"
+            @select="() => void (pending = entry.action)"
+          >
+            <UiIcon v-if="entry.icon" :name="entry.icon" />
+            <span class="tw:flex-1">{{ entry.name }}</span>
+            <template v-if="entry.isOn">
+              <UiIcon name="mdi-check" size="sm" color="muted" />
+              <span class="tw:sr-only">{{ t('dashboard.isOn') }}</span>
+            </template>
+          </UiMenuItem>
+          <MenuGroup v-else>
+            <MenuGroupLabel class="panel-row-menu__text">
+              <UiIcon v-if="entry.icon" :name="entry.icon" size="sm" />
+              {{ entry.name }}
+            </MenuGroupLabel>
+          </MenuGroup>
+        </template>
+      </UiMenuContent>
+    </UiMenu>
+  </div>
+</template>
+
+<script setup lang="ts">
+/**
+ * The menu at the end of the toolbar of a dashboard panel, with the parts of
+ * the row that do not fit, see `usePanelRow`.
+ */
+import { MenuGroup, MenuGroupLabel, MenuTrigger } from '@ui-sdk/vue/menu'
+import { nextTick, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import type { UiButtonSize } from '@/components/ui/button/variants'
+import UiIcon from '@/components/ui/icon/UiIcon.vue'
+import {
+  UiMenu,
+  UiMenuContent,
+  UiMenuItem,
+  UiMenuRadioGroup,
+  UiMenuRadioItem,
+  UiMenuSub,
+  UiMenuSubContent,
+  UiMenuSubTrigger,
+} from '@/components/ui/menu'
+import { useDashboardPanel } from '@/services/useDashboardPanel'
+import { type PanelMenuEntry, usePanelRow } from '@/services/usePanelRow'
+
+withDefaults(defineProps<{ size?: UiButtonSize }>(), { size: 'md' })
+
+const row = usePanelRow()
+const panel = useDashboardPanel()
+const { t } = useI18n()
+
+const place = useTemplateRef<HTMLElement>('place')
+watch(
+  place,
+  (element) => {
+    if (row) row.menu.value = element
+  },
+  { flush: 'post' },
+)
+
+// After the menu has given the focus back: what it opens takes the focus
+let pending: (() => void) | undefined
+function onOpenChange(open: boolean) {
+  if (open) return
+  void nextTick(() => {
+    const action = pending
+    pending = undefined
+    action?.()
+  })
+}
+
+function chosenName({ choices, chosen }: PanelMenuEntry): string | undefined {
+  return choices?.find(({ value }) => value === chosen)?.name
+}
+</script>
+
+<style>
+/* The row of a dashboard panel, see usePanelRow */
+[data-panel-row] {
+  position: relative;
+  flex-wrap: nowrap !important;
+}
+
+/* Only in a row that is measured, else there is no menu */
+.panel-row-part {
+  display: contents;
+}
+
+.panel-row-menu {
+  display: none;
+}
+
+[data-panel-row] :is(.panel-row-part, .panel-row-menu) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ui-control-gap);
+}
+
+[data-panel-row] .panel-row-part:empty {
+  display: none;
+}
+
+[data-panel-row] [data-row-keep] {
+  box-sizing: border-box !important;
+}
+
+[data-panel-row] .dashboard-panel-title--collapsible {
+  flex: 1000 1 0% !important;
+}
+
+/* A part that is shortened before it goes into the menu */
+[data-panel-row] .panel-row-part[data-row-keep] {
+  flex: 0 var(--row-shrink, 1) auto;
+}
+
+.panel-row-part[data-row-keep] > * {
+  min-width: 0;
+}
+
+/* The row has a space before them, or something that grows */
+[data-panel-row] .dashboard-panel-actions {
+  margin-inline-start: 0;
+}
+
+/* Out of the row, below the button of the menu: what a part opens comes there.
+   It hangs to the start, where it makes nothing scroll. */
+[data-panel-row] [data-row-place] {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+}
+
+[data-panel-row] [data-row-place='menu'] {
+  visibility: hidden;
+}
+
+[data-row-place='menu'] [popover] {
+  visibility: visible;
+}
+
+.panel-row-menu__content {
+  max-width: min(20rem, calc(100vw - 16px));
+}
+
+.panel-row-menu__choice {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-control-gap);
+}
+
+.panel-row-menu__text {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-control-gap);
+  min-height: var(--ui-item-height);
+  padding-inline: var(--ui-control-px);
+  color: var(--ui-muted);
+}
+</style>

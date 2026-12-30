@@ -1,0 +1,156 @@
+import {
+  computed,
+  onBeforeUnmount,
+  ref,
+  shallowRef,
+  toValue,
+  watch,
+  type MaybeRefOrGetter,
+  type Ref,
+} from 'vue'
+import { useEventListener, useResizeObserver } from '@vueuse/core'
+import {
+  COLUMN_BELOW_PX,
+  getColumnHeights,
+  getColumnPlace,
+  getScrollTop,
+  isGridTooNarrow,
+  type ColumnContent,
+  type ColumnPlace,
+} from '@/lib/dashboard/column'
+
+type ElementRef = Readonly<Ref<HTMLElement | null>>
+
+interface ColumnOptions {
+  dashboardId: MaybeRefOrGetter<string | undefined>
+  /** What the grid is about: another one is measured again */
+  panels: MaybeRefOrGetter<unknown>
+  /** The area of the dashboard, which does not scroll itself */
+  area: ElementRef
+  /** The grid or the column with the panels */
+  container: ElementRef
+  /**
+   * A grid with the same places and without content, that is there while
+   * `isMeasured`
+   */
+  probe: ElementRef
+  /** The style sheet with the grid is there */
+  hasGrid: MaybeRefOrGetter<boolean>
+  /** The style sheet did not come: a column at any width */
+  hasFailed: MaybeRefOrGetter<boolean>
+  /** Of the panels in the order of the configuration */
+  contents: MaybeRefOrGetter<ColumnContent[]>
+}
+
+/** Where the last dashboard was left, for the way back to it */
+let leftAt: { dashboardId?: string; place: ColumnPlace } | undefined
+
+/**
+ * A dashboard as one column, when its own grid would make a panel too narrow.
+ *
+ * The grid is measured in an empty copy of it. So it can be asked at any time,
+ * also while the panels are in the column, and the layout can't go back and
+ * forth. It is there before the first picture, and nothing is mounted twice.
+ */
+export function useDashboardColumn(options: ColumnOptions) {
+  const { area, container, probe } = options
+
+  const width = ref(0)
+  const height = ref(0)
+  function measureArea() {
+    const element = area.value
+    // Not laid out, so there is nothing to tell
+    if (!element?.clientWidth) return
+    width.value = element.clientWidth
+    height.value = element.clientHeight
+  }
+  watch(area, measureArea, { flush: 'post' })
+  useResizeObserver(area, measureArea)
+
+  const isMeasured = computed(
+    () =>
+      toValue(options.hasGrid) &&
+      width.value > 0 &&
+      width.value < COLUMN_BELOW_PX,
+  )
+  const isTooNarrow = ref(false)
+  const probePanels = shallowRef<HTMLElement[]>([])
+  function measureGrid() {
+    if (!isMeasured.value) {
+      isTooNarrow.value = false
+      return
+    }
+    if (!probe.value?.clientWidth) return
+    isTooNarrow.value = isGridTooNarrow(
+      width.value,
+      probePanels.value.map((panel) => panel.getBoundingClientRect().width),
+    )
+  }
+  watch(
+    [probe, isMeasured, () => toValue(options.panels)],
+    () => {
+      probePanels.value = [...(probe.value?.children ?? [])] as HTMLElement[]
+      measureGrid()
+    },
+    { flush: 'post' },
+  )
+  // The panels too: a rule about the height of the window moves only those
+  useResizeObserver(probePanels, measureGrid)
+
+  const isColumn = computed(
+    () => toValue(options.hasFailed) || isTooNarrow.value,
+  )
+  const heights = computed(() =>
+    getColumnHeights(toValue(options.contents), height.value),
+  )
+
+  // ---- The place in the column ----
+  const start = (): ColumnPlace => ({ index: 0, offset: 0 })
+  let place =
+    leftAt?.dashboardId === toValue(options.dashboardId)
+      ? (leftAt?.place ?? start())
+      : start()
+  leftAt = undefined
+  let applied: number | undefined
+
+  // Reports get their height when they are loaded, and all panels get another
+  // one when a phone is turned: the same panel stays at the top
+  watch(
+    [container, isColumn, heights],
+    () => {
+      const element = container.value
+      if (!element || !isColumn.value) return
+      element.scrollTop = getScrollTop(heights.value, place)
+      applied = element.scrollTop
+    },
+    { flush: 'post' },
+  )
+  useEventListener(
+    container,
+    'scroll',
+    () => {
+      const element = container.value
+      if (!element || !isColumn.value) return
+      // Not what was set here: it can be short of the place for now
+      if (applied !== undefined && Math.abs(element.scrollTop - applied) < 1) {
+        return
+      }
+      applied = undefined
+      place = getColumnPlace(heights.value, element.scrollTop)
+    },
+    { passive: true },
+  )
+  watch(
+    () => toValue(options.dashboardId),
+    () => {
+      place = start()
+      if (container.value && isColumn.value) container.value.scrollTop = 0
+    },
+    { flush: 'post' },
+  )
+  onBeforeUnmount(() => {
+    leftAt = { dashboardId: toValue(options.dashboardId), place }
+  })
+
+  return { isColumn, isMeasured, heights }
+}

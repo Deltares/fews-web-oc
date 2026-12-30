@@ -6,6 +6,7 @@ import {
   ref,
   Suspense,
 } from 'vue'
+import { Map as MapLibreMap } from 'maplibre-gl'
 import { RouterView, type RouteRecordRaw, useRouter } from 'vue-router'
 import { defineCustomElements } from '@deltares/fews-ssd-webcomponent/loader'
 import {
@@ -134,9 +135,17 @@ const dashboard = {
   ],
 } as unknown as WebOCDashboard
 
+/** For tests: what the map draws cannot be read from the page */
+const { addLayer } = MapLibreMap.prototype
+MapLibreMap.prototype.addLayer = function (...args) {
+  Object.assign(globalThis, { storyMap: this })
+  return addLayer.apply(this, args)
+}
+
 const panelsProps = {
   ...frameProps,
   width: { type: Number, default: 1100 },
+  height: { type: Number, default: 560 },
   /** Another dashboard with the same panels, to test a change of dashboard */
   dashboardId: { type: String, default: 'story-dashboard' },
   /** The name of the node of the chart and the dynamic report */
@@ -178,6 +187,7 @@ const panelsProps = {
 
 interface PanelsProps extends FrameProps {
   width: number
+  height: number
   dashboardId: string
   overviewNodeName: string
   reportNodeName: string
@@ -289,7 +299,7 @@ function usePanelsStory(props: PanelsProps) {
   const layoutAttributes = () => ({
     class: 'weboc-layout',
     'data-layout': props.layout,
-    style: { height: '560px', width: `${props.width}px` },
+    style: { height: `${props.height}px`, width: `${props.width}px` },
   })
   return { shownDashboard, layoutAttributes }
 }

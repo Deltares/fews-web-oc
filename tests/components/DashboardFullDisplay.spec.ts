@@ -16,18 +16,27 @@ type Mount = (story: string, props?: object) => Promise<Locator>
 
 async function mountDashboard(mount: Mount, props: object = {}) {
   const component = await mount(story, props)
-  const open = (name: string) =>
-    component.getByRole('button', {
-      name: `Open ${name} in full display`,
-      exact: true,
-    })
+  const openName = (name: string) => ({
+    name: `Open ${name} in full display`,
+    exact: true,
+  })
+  const open = (name: string) => component.getByRole('button', openName(name))
+  /** The button, or else what the menu of the panel has for it */
+  const openFullDisplay = async (name: string) => {
+    const button = open(name)
+    const menu = component.getByRole('button', { name: `More for ${name}` })
+    await expect(button.or(menu).first()).toBeVisible()
+    if (await button.isVisible()) return button.click()
+    await menu.click()
+    return component.getByRole('menuitem', openName(name)).click()
+  }
   const route = component.getByTestId('route')
   const slider = component.getByRole('slider')
   const follow = component.getByRole('button', { name: /^Follow/ })
   const backLink = component.getByRole('link', {
     name: 'Back to Story dashboard',
   })
-  return { component, open, route, slider, follow, backLink }
+  return { component, open, openFullDisplay, route, slider, follow, backLink }
 }
 
 /** The time of the slider as it is written in the URL */
@@ -49,21 +58,21 @@ test.describe('the full display of a dashboard panel', () => {
   test('opens the display that matches the panel, not the default of the node', async ({
     mount,
   }) => {
-    const { open, route, component } = await mountDashboard(mount)
+    const { openFullDisplay, route, component } = await mountDashboard(mount)
     await expect(route).toHaveText(dashboardPath)
 
     // The node has charts and a dynamic report: each panel opens its own
-    await open(names.dynamicReport).click()
+    await openFullDisplay(names.dynamicReport)
     await expect(route).toHaveText(
       `/topology/story/node/river-overview/dynamicreport${query()}`,
     )
     await component.getByRole('button', { name: 'Browser back' }).click()
-    await open(names.chart).click()
+    await openFullDisplay(names.chart)
     await expect(route).toHaveText(
       `/topology/story/node/river-overview/series/plot-1${query()}`,
     )
     await component.getByRole('button', { name: 'Browser back' }).click()
-    await open(names.report).click()
+    await openFullDisplay(names.report)
     await expect(route).toHaveText(
       `/topology/story/node/bulletin/reports${query()}`,
     )
@@ -74,18 +83,18 @@ test.describe('the full display of a dashboard panel', () => {
     page,
   }) => {
     await mockDashboardWebService(page, { reportOlder: true })
-    const { open, route, component } = await mountDashboard(mount)
+    const { openFullDisplay, route, component } = await mountDashboard(mount)
     const reports = '/topology/story/node/bulletin/reports'
 
     // No choice: the full display decides itself which report is current
-    await open(names.report).click()
+    await openFullDisplay(names.report)
     await expect(route).toHaveText(`${reports}${query()}`)
     await component.getByRole('button', { name: 'Browser back' }).click()
 
     // The older report, chosen in the panel
     await component.getByRole('combobox', { name: 'Analysis time' }).click()
     await page.getByRole('option', { name: /24 Dec 2026/ }).click()
-    await open(names.report).click()
+    await openFullDisplay(names.report)
     const chosen =
       'report=Bulletin&analysisTime=2026-12-24T00:00:00Z&taskRunId=run-0&reportId=0'
     await expect(route).toHaveText(`${reports}?${chosen}&${query().slice(1)}`)
@@ -93,13 +102,13 @@ test.describe('the full display of a dashboard panel', () => {
     // Back in the dashboard the panel starts with its default
     await component.getByRole('button', { name: 'Browser back' }).click()
     await expect(route).toHaveText(dashboardPath)
-    await open(names.report).click()
+    await openFullDisplay(names.report)
     await expect(route).toHaveText(`${reports}${query()}`)
   })
 
   test('opens the map with its layer', async ({ mount }) => {
-    const { open, route } = await mountDashboard(mount)
-    await open(names.map).click()
+    const { openFullDisplay, route } = await mountDashboard(mount)
+    await openFullDisplay(names.map)
     await expect(route).toHaveText(`${mapPath}${query()}`)
   })
 
@@ -107,12 +116,12 @@ test.describe('the full display of a dashboard panel', () => {
     mount,
     page,
   }) => {
-    const { open, route, component } = await mountDashboard(mount)
+    const { openFullDisplay, route, component } = await mountDashboard(mount)
     await component
       .getByRole('button', { name: 'Display 1', exact: true })
       .click()
     await page.getByRole('option', { name: 'Display 2' }).click()
-    await open(names.chart).click()
+    await openFullDisplay(names.chart)
     await expect(route).toHaveText(
       `/topology/story/node/river-overview/series/plot-2${query()}`,
     )
@@ -121,8 +130,10 @@ test.describe('the full display of a dashboard panel', () => {
   test('addresses a leaf together with its parent where the dashboard is', async ({
     mount,
   }) => {
-    const { open, route } = await mountDashboard(mount, { leafButtons: true })
-    await open(names.report).click()
+    const { openFullDisplay, route } = await mountDashboard(mount, {
+      leafButtons: true,
+    })
+    await openFullDisplay(names.report)
     await expect(route).toHaveText(
       `/topology/story/node/north/bulletin/reports${query(undefined, 'south/story-dashboard-node')}`,
     )
@@ -141,28 +152,35 @@ test.describe('the full display of a dashboard panel', () => {
     page,
   }) => {
     const { open, route, component } = await mountDashboard(mount)
-    await open(names.report).focus()
+    await open(names.dynamicReport).focus()
     await page.keyboard.press('Tab')
     await expect(
-      component.getByRole('button', { name: `Enlarge ${names.report}` }),
+      component.getByRole('button', { name: `Enlarge ${names.dynamicReport}` }),
     ).toBeFocused()
     await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Enter')
     await expect(route).toHaveText(
-      `/topology/story/node/bulletin/reports${query()}`,
+      `/topology/story/node/river-overview/dynamicreport${query()}`,
     )
   })
 
   test('takes the selected time along, and back', async ({ mount }) => {
-    const { component, open, route, slider, follow, backLink } =
-      await mountDashboard(mount)
+    const {
+      component,
+      open,
+      openFullDisplay,
+      route,
+      slider,
+      follow,
+      backLink,
+    } = await mountDashboard(mount)
     const next = component.getByRole('button', { name: 'Next time step' })
     await expect(follow).toHaveAttribute('aria-pressed', 'true')
     await component.getByRole('button', { name: 'Previous time step' }).click()
     await expect(follow).toHaveAttribute('aria-pressed', 'false')
     const dashboardTime = await sliderTime(slider)
 
-    await open(names.map).click()
+    await openFullDisplay(names.map)
     await expect(route).toHaveText(`${mapPath}${query(dashboardTime)}`)
     // The full display shows the time of the dashboard and does not follow
     await expect(next).toBeVisible()
@@ -184,11 +202,11 @@ test.describe('the full display of a dashboard panel', () => {
   test('the back button of the browser returns to the time of the dashboard', async ({
     mount,
   }) => {
-    const { component, open, route, slider, follow } =
+    const { component, open, openFullDisplay, route, slider, follow } =
       await mountDashboard(mount)
     await component.getByRole('button', { name: 'Previous time step' }).click()
     const dashboardTime = await sliderTime(slider)
-    await open(names.map).click()
+    await openFullDisplay(names.map)
     await expect(route).toHaveText(`${mapPath}${query(dashboardTime)}`)
     await component.getByRole('button', { name: 'Previous time step' }).click()
 
@@ -202,10 +220,10 @@ test.describe('the full display of a dashboard panel', () => {
   test('following the current time stays on, there and back', async ({
     mount,
   }) => {
-    const { component, open, route, follow, backLink } =
+    const { component, openFullDisplay, route, follow, backLink } =
       await mountDashboard(mount)
     await expect(follow).toHaveAttribute('aria-pressed', 'true')
-    await open(names.map).click()
+    await openFullDisplay(names.map)
     await expect(route).toHaveText(`${mapPath}${query()}`)
     await expect(
       component.getByRole('button', { name: 'Next time step' }),
@@ -235,17 +253,15 @@ test.describe('the full display of a dashboard panel', () => {
   }) => {
     // Between two dates of the dashboard
     const time = '2026-12-25T08:30:00.000Z'
-    const { component, open, route, slider, backLink } = await mountDashboard(
-      mount,
-      { path: `${dashboardPath}?time=${time}` },
-    )
+    const { component, open, openFullDisplay, route, slider, backLink } =
+      await mountDashboard(mount, { path: `${dashboardPath}?time=${time}` })
     await expect(open(names.map)).toBeVisible()
     expect(await sliderTime(slider)).toBe(new Date(mapTimes[8]).toISOString())
     await expect(
       component.getByTestId('slider-requested-unavailable'),
     ).toBeVisible()
 
-    await open(names.map).click()
+    await openFullDisplay(names.map)
     await expect(route).toHaveText(`${mapPath}${query(time)}`)
     await expect(component.getByRole('slider')).toHaveValue('8')
     await backLink.click()
@@ -824,9 +840,9 @@ test.describe('the full display of a dashboard panel', () => {
   test('there is no way back without a dashboard, or to a node that is none', async ({
     mount,
   }) => {
-    const { component, open, backLink } = await mountDashboard(mount)
+    const { component, openFullDisplay, backLink } = await mountDashboard(mount)
     await expect(backLink).toHaveCount(0)
-    await open(names.map).click()
+    await openFullDisplay(names.map)
     await expect(backLink).toBeVisible()
     // The user goes elsewhere: the URL no longer names the dashboard
     await component.getByRole('button', { name: 'Elsewhere' }).click()

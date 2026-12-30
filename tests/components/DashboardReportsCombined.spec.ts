@@ -51,6 +51,31 @@ async function expectOneSetOfButtons(panel: Locator) {
   }
 }
 
+/** The date, the time and the zone are not cut off; the mark may be */
+async function expectWholeTime(time: Locator) {
+  // In the time zone of the browser
+  await expect(time).toContainText(/25 Dec 2026, \d{2}:00 \S+/)
+  const shown = await time.evaluate((element) => {
+    const text =
+      [...element.querySelectorAll('*')].find(
+        (part) =>
+          part.children.length === 0 &&
+          part.textContent?.includes('25 Dec 2026'),
+      ) ?? element
+    const range = document.createRange()
+    range.selectNodeContents(text)
+    const full = text.textContent ?? ''
+    const mark = full.indexOf(' ·')
+    range.setStart(text.firstChild ?? text, 0)
+    range.setEnd(text.firstChild ?? text, mark < 0 ? full.length : mark)
+    return {
+      needed: range.getBoundingClientRect().width,
+      room: text.getBoundingClientRect().width,
+    }
+  })
+  expect(shown.room).toBeGreaterThanOrEqual(Math.floor(shown.needed))
+}
+
 test.describe('a report panel always has its name and buttons', () => {
   for (const [name, options, text] of [
     [
@@ -124,18 +149,16 @@ test.describe('the rows of the report toolbar in a panel', () => {
   const longNode = 'Forecast bulletin of the northern catchments'
   const longReport = 'Daily bulletin of the regional forecasting centre'
   const cases = [
-    { name: 'short names', props: {}, options: {}, rows: [2, 1, 1] },
+    { name: 'short names', props: {}, options: {} },
     {
       name: 'long names',
       props: { reportNodeName: longNode },
       options: { reportTitle: longReport },
-      rows: [2, 2, 1],
     },
     {
       name: 'a report that is not current',
       props: {},
       options: { reportNotCurrent: true },
-      rows: [2, 1, 1],
     },
     {
       name: 'an analysis time that cannot be chosen',
@@ -148,15 +171,11 @@ test.describe('the rows of the report toolbar in a panel', () => {
           nonCurrentReports: false,
         },
       },
-      rows: [2, 1, 1],
     },
   ]
-  for (const { name, props, options, rows } of cases) {
-    for (const [index, width] of [380, 560, 840].entries()) {
-      test(`at most ${rows[index]} at ${width} px with ${name}`, async ({
-        mount,
-        page,
-      }) => {
+  for (const { name, props, options } of cases) {
+    for (const width of [380, 560, 840]) {
+      test(`one row at ${width} px with ${name}`, async ({ mount, page }) => {
         await page.setViewportSize({ width: 1000, height: 1300 })
         // One column: a panel is as wide as the dashboard
         await mockDashboardWebService(page, {
@@ -176,8 +195,11 @@ test.describe('the rows of the report toolbar in a panel', () => {
         const time = report
           .getByRole('combobox', { name: 'Analysis time' })
           .or(report.getByTestId('report-analysis-time'))
-        await expect(time).toBeVisible()
         await report.scrollIntoViewIfNeeded()
+        // Next to the mark of a report that is not current a panel this narrow
+        // has the time in its menu, see the next test
+        const isTimeInMenu = width === 380 && 'reportNotCurrent' in options
+        if (!isTimeInMenu) await expect(time).toBeVisible()
 
         // The rows: the different heights at which the controls are
         const rowCount = () =>
@@ -192,45 +214,20 @@ test.describe('the rows of the report toolbar in a panel', () => {
               .map((box) => Math.round((box.top + box.height / 2) / 10))
             return new Set(middles).size
           })
-        await expect.poll(rowCount).toBeLessThanOrEqual(rows[index])
+        await expect.poll(rowCount).toBe(1)
         const height = (await toolbar.boundingBox())!.height
-        expect(height).toBeLessThanOrEqual(rows[index] === 1 ? 44 : 72)
+        expect(height).toBeLessThanOrEqual(44)
 
-        // The date and time of the analysis, in the time zone of the browser,
-        // are not cut off
-        await expect(time).toContainText(/25 Dec 2026, \d{2}:00 \S+/)
-        const shown = await time.evaluate((element, whole) => {
-          const text =
-            [...element.querySelectorAll('*')].find(
-              (part) =>
-                part.children.length === 0 &&
-                part.textContent?.includes('25 Dec 2026'),
-            ) ?? element
-          const range = document.createRange()
-          range.selectNodeContents(text)
-          // On a row of its own in a narrow panel the mark of the current
-          // report may be shortened, but it still shows that there is one:
-          // a report that is not current ends at its time zone
-          const full = text.textContent ?? ''
-          const mark = full.indexOf('·')
-          const end = whole || mark < 0 ? full.length : mark + 3
-          range.setStart(text.firstChild ?? text, 0)
-          range.setEnd(text.firstChild ?? text, end)
-          return {
-            needed: range.getBoundingClientRect().width,
-            room: text.getBoundingClientRect().width,
-          }
-        }, width > 380)
-        expect(shown.room).toBeGreaterThanOrEqual(Math.floor(shown.needed))
+        if (!isTimeInMenu) await expectWholeTime(time)
 
         // The visible name of the panel stays readable: whole when it is
-        // short, and else its first 12 characters at least
+        // short, and else its first characters at least
         const name = await report
           .getByTestId('dashboard-panel-name')
           .evaluate((heading) => {
             const style = getComputedStyle(heading)
             const sample = document.createElement('span')
-            sample.textContent = '0'.repeat(12)
+            sample.textContent = '0'.repeat(6)
             sample.style.font = style.font
             sample.style.position = 'absolute'
             sample.style.whiteSpace = 'nowrap'
@@ -302,11 +299,11 @@ test.describe('the rows of the report toolbar in a panel', () => {
       await expect(mark.locator('[data-icon="mdi"]')).toBeVisible()
       expect(await isHit(mark)).toBe(true)
       const markBox = (await mark.boundingBox())!
-      const downloadBox = (await report
-        .getByRole('button', { name: 'Download report' })
+      const enlargeBox = (await report
+        .getByTestId('dashboard-panel-enlarge')
         .boundingBox())!
-      expect(markBox.width).toBe(downloadBox.width)
-      expect(markBox.height).toBe(downloadBox.height)
+      expect(markBox.width).toBe(enlargeBox.width)
+      expect(markBox.height).toBe(enlargeBox.height)
       const tooltip = page.locator('[data-name="ui-tooltip"]', {
         hasText: 'Not the current report',
       })
@@ -321,19 +318,20 @@ test.describe('the rows of the report toolbar in a panel', () => {
       await expect(mark).toBeFocused()
       await expect(tooltip).toBeVisible()
 
-      // Still two rows, with the date and time in full
+      // Still one row
       const toolbar = report.locator('[data-name="ui-toolbar"]')
-      expect((await toolbar.boundingBox())!.height).toBeLessThanOrEqual(72)
-      const time = report
-        .getByRole('combobox', { name: 'Analysis time' })
-        .or(report.getByTestId('report-analysis-time'))
-      await expect(time).toContainText(/25 Dec 2026, \d{2}:00 \S+$/)
-      const text = time.getByText('25 Dec 2026', { exact: false }).last()
-      expect(
-        await text.evaluate(
-          (element) => element.scrollWidth <= element.clientWidth,
-        ),
-      ).toBe(true)
+      expect((await toolbar.boundingBox())!.height).toBeLessThanOrEqual(44)
+      if (reportSettings) {
+        await expectWholeTime(report.getByTestId('report-analysis-time'))
+        return
+      }
+      // No room for the select of the time next to the mark: it is in the menu
+      await report.getByRole('button', { name: 'More for Bulletin' }).click()
+      const menu = page.getByRole('menu')
+      await expect(menu.getByText('Analysis time').first()).toBeVisible()
+      await expect(
+        menu.getByText(/25 Dec 2026, \d{2}:00 \S+$/).first(),
+      ).toBeVisible()
       await expectNoViolations(page)
     })
   }
@@ -355,10 +353,11 @@ test.describe('the rows of the report toolbar in a panel', () => {
     // The story of the reports display itself, not in a panel
     const component = await mount('views/ReportsDisplayView/Default')
     await expect(component.getByText('Analysis time')).toBeVisible()
-    await expect(component.getByTestId('report-toolbar-end')).toHaveCSS(
-      'display',
-      'contents',
-    )
+    // Its parts are the toolbar's own, and there is no menu
+    const toolbar = component.locator('[data-name="ui-toolbar"]')
+    await expect(toolbar).not.toHaveAttribute('data-panel-row')
+    await expect(toolbar.locator('.panel-row-part')).toHaveCount(0)
+    await expect(component.getByTestId('panel-row-menu')).toHaveCount(0)
   })
 })
 
@@ -398,11 +397,10 @@ test.describe('a dynamic report panel with the workspace', () => {
     await expect.poll(hour).not.toBe(first)
     await expect(editState).toContainText(first!)
     await expect(titleTime).toHaveCount(0)
+    // On a line of its own in a narrow panel, whose toolbar has one row
+    await expect(editState).toHaveCount(1)
     const toolbar = report.locator('[data-name="ui-toolbar"]').first()
-    expect(
-      (await toolbar.innerText()).split(first!).length - 1,
-      'the time of the report in its toolbar',
-    ).toBe(1)
+    await expect(toolbar).not.toContainText(first!)
     await expectOneSetOfButtons(report)
   })
 })

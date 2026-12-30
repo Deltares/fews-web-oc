@@ -34,9 +34,14 @@
     <UiWindow v-model="tab" class="tw:w-full tw:flex-1" keep-mounted>
       <UiWindowItem
         v-if="settings.timeSeriesChart.enabled"
+        ref="chartsWindow"
         :value="DisplayType.TimeSeriesChart"
         class="tw:@container tw:flex tw:flex-col tw:h-full tw:overflow-y-auto"
-        :class="{ 'chart-stops': isLow && hasStops }"
+        :class="{
+          'chart-stops': isLow && hasStops,
+          'charts-in-column': panel?.inColumn.value && shownSubplots.length > 1,
+        }"
+        :style="{ '--column-chart-height': `${COLUMN_CHART_PX}px` }"
         @touchstart.passive="hasStops = true"
         @wheel.passive="hasStops = false"
       >
@@ -235,7 +240,14 @@ import UiDialog from '@/components/ui/dialog/UiDialog.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import { UiWindow, UiWindowItem } from '@/components/ui/tabs'
 import UiProgressCircular from '@/components/ui/progress/UiProgressCircular.vue'
-import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+  watch,
+  type ComponentPublicInstance,
+} from 'vue'
 import TimeSeriesChart from '../charts/TimeSeriesChartSwitch.vue'
 import { getChartImageTitle } from '@/lib/charts/v5/plotImage'
 import TimeSeriesChartBrush from '../charts/TimeSeriesChartBrushSwitch.vue'
@@ -270,6 +282,8 @@ import { useUserSettingsStore } from '@/stores/userSettings'
 import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'
 import { usePlaceOfPart, useWindowBar } from '@/components/general/windowBar'
 import { useBreakpoints } from '@/services/useBreakpoints'
+import { useDashboardPanel } from '@/services/useDashboardPanel'
+import { usePanelContent } from '@/services/usePanelContent'
 import { useLowLayout } from '@/services/useLowLayout'
 import { onBeforeRouteUpdate, onBeforeRouteLeave } from 'vue-router'
 import { until, useEventListener } from '@vueuse/core'
@@ -663,6 +677,20 @@ const {
   visible: visibleDomain,
 })
 
+// In a dashboard of one column the panel gets the height that its charts need
+/** A plot of 200 px with its axes and its legend */
+const COLUMN_CHART_PX = 272
+const panel = useDashboardPanel()
+const chartsWindow = useTemplateRef<ComponentPublicInstance>('chartsWindow')
+usePanelContent(
+  'charts',
+  () => chartsWindow.value?.$el as HTMLElement | undefined,
+  () =>
+    tab.value === DisplayType.TimeSeriesChart && shownSubplots.value.length > 0
+      ? shownSubplots.value.length * COLUMN_CHART_PX
+      : undefined,
+)
+
 const { charts: runCharts } = useRunStyles({
   // The other engine has one color for a run, as in the table
   enabled: () =>
@@ -927,5 +955,11 @@ function onConfirmationLeave() {
   .chart-stops {
     scroll-snap-type: y proximity;
   }
+}
+
+/* The charts of a dashboard in one column scroll in their panel rather than
+   that they are too low to read, but none is higher than what one sees */
+.charts-in-column > :deep(:is(.chart-v5, .chart-with-chips):not(.collapsed)) {
+  min-height: min(var(--column-chart-height), 100%) !important;
 }
 </style>

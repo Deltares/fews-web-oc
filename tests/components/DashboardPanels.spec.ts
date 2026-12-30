@@ -406,6 +406,8 @@ test.describe('the panels of a dashboard', () => {
         await expect(toolbar).toHaveCount(1)
         // Once the layout has settled after a change of size
         for (const control of await toolbar.getByRole('button').all()) {
+          // In one column the panel can be below what is in view
+          await control.scrollIntoViewIfNeeded()
           await expect.poll(() => isHit(control)).toBe(true)
         }
       }
@@ -841,15 +843,15 @@ test.describe('the panels of a dashboard', () => {
             Math.round(panel.getBoundingClientRect().width),
           ),
         )
-    await component.update({ width: 600 })
-    await expect.poll(async () => (await widths())[0]).toBeLessThan(320)
+    await component.update({ width: 800 })
+    await expect.poll(async () => (await widths())[0]).toBeLessThan(420)
     const narrow = await widths()
     await component.update({ width: 1100 })
     await expect.poll(async () => (await widths())[0]).toBeGreaterThan(500)
 
     await enlarge(panelNames.report).click()
     await expect(restore(panelNames.report)).toBeFocused()
-    await component.update({ width: 600 })
+    await component.update({ width: 800 })
     // The other panels are as wide as without an enlarged panel
     // The other panels are as wide as without an enlarged panel, but for the
     // gap of the grid, which does not shrink with it
@@ -1065,10 +1067,8 @@ test.describe('the panels of a dashboard', () => {
           layout,
           width: 772,
         })
-        const header =
-          layout === 'framed'
-            ? '.spatial-map-header'
-            : '.mapcomponent__controls-container'
+        // In a narrow panel the controls are above the map in both layouts
+        const header = '.spatial-map-header'
         const height = (await box(short.panel('Coast').locator(header))).height
         await short.component.unmount()
 

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 const HOUR = 3_600_000
 /** The time of the page */
 export const NOW = Date.parse('2026-12-29T22:10:00Z')
-const T0 = Date.parse('2026-12-29T11:00:00Z')
+const DEFAULT_T0 = Date.parse('2026-12-29T11:00:00Z')
 
 function piDate(time: number) {
   const iso = new Date(time).toISOString()
@@ -20,16 +20,28 @@ export interface ChartsMock {
   runs?: number
   /** What the series are of, which is the title of a chart */
   quantity?: string
+  /** The start of the current run */
+  t0?: number
 }
 
 /** Answers what a display with time series asks, with made-up data */
 export async function mockCharts(page: Page, options: ChartsMock = {}) {
+  const getAnswer = createChartAnswers(options)
+  await page.route('**/test-fews/**', async (route) => {
+    const json = getAnswer(new URL(route.request().url())) ?? {}
+    await route.fulfill({ json }).catch(() => undefined)
+  })
+}
+
+/** The answer to a request of a display with time series, if it is one */
+export function createChartAnswers(options: ChartsMock = {}) {
   const {
     plots = ['Upper basin', 'Lower basin'],
     model = 'Rivers',
     charts = 3,
     runs = 1,
     quantity = 'Discharge',
+    t0: T0 = DEFAULT_T0,
   } = options
   const runIds = Array.from({ length: runs }, (_, index) => `run-${index + 1}`)
 
@@ -108,8 +120,7 @@ export async function mockCharts(page: Page, options: ChartsMock = {}) {
     }
   }
 
-  await page.route('**/test-fews/**', async (route) => {
-    const url = new URL(route.request().url())
+  return (url: URL): object | undefined => {
     const name = url.pathname.split('/').at(-1)!
     const answers: Record<string, () => object> = {
       actions: () => ({ results: plots.map(display), taskRunIds: runIds }),
@@ -128,7 +139,6 @@ export async function mockCharts(page: Page, options: ChartsMock = {}) {
       workflows: () => ({ workflows: [{ id: 'model', name: model }] }),
       moduleruntimes: () => ({ moduleRunTimes: [] }),
     }
-    const json = answers[name]?.() ?? {}
-    await route.fulfill({ json }).catch(() => undefined)
-  })
+    return answers[name]?.()
+  }
 }
