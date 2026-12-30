@@ -4,6 +4,7 @@
     :class="{
       'threshold-key--folded': isFolded,
       'threshold-key--picture': isPicture,
+      'threshold-key--named': hasNamesInLine,
     }"
     :aria-label="t('thresholds.keyTitle')"
     :style="{ maxWidth: `${maxWidth}px` }"
@@ -63,11 +64,15 @@
           <span
             v-if="hasName(level)"
             class="threshold-key__name legend-label"
+            :style="nameStyle"
             :title="hasButtons ? undefined : nameOf(level)"
             >{{ nameOf(level) }}</span
           >
           <template v-if="level.count !== undefined">
-            <span v-if="hasName(level)" class="legend-label" aria-hidden="true"
+            <span
+              v-if="hasName(level) && !hasNamesInLine"
+              class="legend-label"
+              aria-hidden="true"
               >·</span
             >
             <span v-if="isPicture" class="legend-label"
@@ -79,7 +84,7 @@
               v-else
               class="threshold-key__count"
               :aria-hidden="!hasButtons && !hasName(level) ? true : undefined"
-              :data-unit="unitOf(level.count)"
+              :data-unit="hasNamesInLine ? undefined : unitOf(level.count)"
               >{{ level.count }}</span
             >
           </template>
@@ -116,7 +121,7 @@
 /**
  * Explains the threshold icons on the map: each level that is crossed, with its
  * icon, name and number of locations. It is a list, or one line of icons where
- * there is little room. Where the map follows the level filter a level is a
+ * there is little room, or two lines with the names in a low window. Where the map follows the level filter a level is a
  * button, the same as in the thresholds overview.
  */
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
@@ -139,6 +144,8 @@ interface Props {
   canSelect?: boolean
   hiddenKinds?: string[]
   isFolded: boolean
+  /** The line has the names as well, and a second line when they need it */
+  hasNames?: boolean
   /** For a picture: all levels with their names, and nothing to press */
   isPicture?: boolean
   /** In px, for the whole key */
@@ -167,6 +174,8 @@ const ENTRY_GAP = 4
 const MARK = 16
 /** Of the button for the rest, "+12" with an arrow */
 const MORE = 52
+/** Of that button when there is no rest */
+const ARROW = 24
 const LINE_GAP = 4
 const LINE_PADDING = 16
 
@@ -192,9 +201,11 @@ function hasHidden(level: ThresholdKeyLevel): boolean {
   )
 }
 
+const hasNamesInLine = computed(() => props.isFolded && props.hasNames)
 /** In the line only where its icon does not say which level it is */
 function hasName(level: ThresholdKeyLevel): boolean {
-  if (!props.isFolded || level.count === undefined) return true
+  if (!props.isFolded || props.hasNames) return true
+  if (level.count === undefined) return true
   const icons = new Set(level.marks.map(({ icon }) => icon))
   return (
     icons.has(undefined) ||
@@ -224,38 +235,63 @@ const { width: probeWidth, height: probeHeight } = useElementSize(probe)
 const measure = computed(() =>
   textMeasurer(probeWidth.value ? probe.value! : undefined),
 )
-const lineWidths = computed(() =>
-  props.levels.map((level) => {
+/** Of each level in the line, with names of at most so many digits wide */
+function getLineWidths(nameLimit: number): number[] {
+  return props.levels.map((level) => {
     const marks = Math.min(level.marks.length, MAX_MARKS)
     const parts = Array.from({ length: marks }, () => MARK)
     const hiddenMarks = level.marks.length - marks
     if (hiddenMarks > 0) parts.push(measure.value(`+${hiddenMarks}`))
     // As it is cut off by the style
     if (hasName(level)) {
-      parts.push(Math.min(measure.value(nameOf(level)), nameWidth.value))
-      if (level.count !== undefined) parts.push(measure.value('·'))
+      const limit = nameLimit * measure.value('0')
+      parts.push(Math.min(measure.value(nameOf(level)), limit))
+      if (level.count !== undefined && !hasNamesInLine.value) {
+        parts.push(measure.value('·'))
+      }
     }
     if (level.count !== undefined) {
-      parts.push(measure.value(`${level.count} ${unitOf(level.count)}`))
+      const unit = hasNamesInLine.value ? '' : ` ${unitOf(level.count)}`
+      parts.push(measure.value(`${level.count}${unit}`))
     }
     if (hasHidden(level)) parts.push(MARK)
     if (selected.value.includes(level.id)) parts.push(MARK)
     const width = parts.reduce((sum, part) => sum + part + ENTRY_GAP, 0)
     return Math.ceil(width) + ENTRY_PADDING
-  }),
-)
-/** 20ch */
-const nameWidth = computed(() => 20 * measure.value('0'))
-const inLine = computed(() =>
-  countLevelsInLine(
-    lineWidths.value,
-    LINE_GAP,
-    MORE,
-    props.maxWidth - LINE_PADDING,
-  ),
-)
+  })
+}
+/** Names are cut off when that brings more levels in view, but not further */
+const SHORTEST_NAME = 20
+const NAME_LIMITS = [Infinity, 32, 28, 24, SHORTEST_NAME]
+const line = computed(() => {
+  const available = props.maxWidth - LINE_PADDING
+  const total = props.levels.length
+  if (!props.hasNames) {
+    const widths = getLineWidths(SHORTEST_NAME)
+    const count = countLevelsInLine(widths, LINE_GAP, MORE, available)
+    return { count, nameLimit: SHORTEST_NAME }
+  }
+  // The gap after the last part of an entry is not there
+  const count = (nameLimit: number, more: number) =>
+    countLevelsInLine(
+      getLineWidths(nameLimit).map((width) => width - ENTRY_GAP),
+      LINE_GAP,
+      more,
+      available,
+      2,
+    )
+  const nameLimit = NAME_LIMITS.find((limit) => count(limit, ARROW) === total)
+  if (nameLimit !== undefined) return { count: total, nameLimit }
+  const more = ARROW + Math.ceil(measure.value(`+${total}`))
+  return { count: count(SHORTEST_NAME, more), nameLimit: SHORTEST_NAME }
+})
+const nameStyle = computed(() => {
+  if (!hasNamesInLine.value) return undefined
+  const { nameLimit } = line.value
+  return { maxWidth: nameLimit === Infinity ? '100%' : `${nameLimit}ch` }
+})
 const shown = computed(() =>
-  props.isFolded ? props.levels.slice(0, inLine.value) : props.levels,
+  props.isFolded ? props.levels.slice(0, line.value.count) : props.levels,
 )
 const rest = computed(() => props.levels.length - shown.value.length)
 const moreLabel = computed(() =>
@@ -350,6 +386,23 @@ function onKeydown(event: KeyboardEvent): void {
   overflow: visible;
 }
 
+.threshold-key--named .threshold-key__levels {
+  flex-wrap: wrap;
+  min-width: 0;
+  /* A row that is a touch target has room enough */
+  padding-block: clamp(
+    0px,
+    calc(var(--ui-chip-height) + 4px - var(--ui-target-size)),
+    2px
+  );
+}
+
+/* The targets of touch are higher than the buttons, and do not overlap */
+.threshold-key--named .threshold-key__level {
+  min-height: var(--ui-target-size);
+  align-items: center;
+}
+
 .threshold-key__level {
   display: flex;
   flex: none;
@@ -389,7 +442,7 @@ span.threshold-key__entry:not([data-name]) {
   content: attr(data-more);
 }
 
-.threshold-key__count::after {
+.threshold-key__count[data-unit]::after {
   content: ' ' attr(data-unit);
 }
 

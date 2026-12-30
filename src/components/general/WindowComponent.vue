@@ -1,12 +1,27 @@
 <template>
   <div class="tw:flex tw:flex-col tw:h-full tw:w-full" :class="{ fullscreen }">
     <div v-if="showToolBar" class="tw:@container tw:shrink-0">
-      <UiToolbar class="weboc-pane-header tw:@max-lg:flex-wrap">
+      <UiToolbar
+        ref="toolbar"
+        class="weboc-pane-header tw:@max-lg:flex-wrap"
+        :class="{
+          'window-bar--low': isLow,
+          'window-bar--one-row': isOneRow,
+        }"
+      >
         <slot name="toolbar">
           <span class="tw:px-2">{{ props.title }}</span>
         </slot>
+        <div
+          ref="lineSlot"
+          class="window-bar__line"
+          :style="line && { '--line-width': `${line.width}px` }"
+        />
         <!-- Keeps the buttons at the end when the title is on its own row -->
-        <div aria-hidden="true" class="tw:hidden tw:ms-auto tw:@max-lg:block" />
+        <div
+          aria-hidden="true"
+          class="window-bar__space tw:hidden tw:ms-auto tw:@max-lg:block"
+        />
         <slot name="toolbar-append" v-bind:refs="$refs"></slot>
       </UiToolbar>
     </div>
@@ -21,9 +36,15 @@
  * A window with a toolbar. Give the title in the toolbar slot the class
  * `windowTitleClasses`: in a narrow window it moves to a row of its own below
  * the buttons, where the name of the location can be read in full.
+ *
+ * In a low window the content can put a line in the toolbar, see
+ * `useWindowBar`, when both fit: the title gives way first. Else the line stays
+ * in the content, on a row of its own.
  */
-import { computed, ref } from 'vue'
+import { computed, provide, ref, useTemplateRef } from 'vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
+import { useLowLayout } from '@/services/useLowLayout'
+import { useWindowBarRoom, windowBarKey, type BarLine } from './windowBar'
 
 interface Props {
   title?: string
@@ -41,9 +62,64 @@ const showToolBar = computed(() => {
 })
 
 const fullscreen = ref(false)
+
+const isLow = useLowLayout()
+const lineSlot = useTemplateRef('lineSlot')
+const line = ref<BarLine>()
+const room = useWindowBarRoom(useTemplateRef('toolbar'), line)
+const isOneRow = computed(() => isLow.value && room.value !== undefined)
+const target = computed(() => (isOneRow.value ? lineSlot.value : null))
+provide(windowBarKey, { isOpen: isLow, target, room, line })
 </script>
 
 <style scoped>
+.window-bar--low {
+  min-height: min(var(--ui-toolbar-height), 2.75rem);
+}
+
+.window-bar--one-row {
+  flex-wrap: nowrap;
+}
+
+.window-bar--one-row > .window-bar__space {
+  display: none;
+}
+
+/* Not with v-show, which is later than the line that moves here: what has the
+   focus in it has to be visible to keep that */
+.window-bar__line {
+  display: none;
+  flex: 1 1 var(--line-width);
+  min-width: 0;
+}
+
+.window-bar--one-row > .window-bar__line {
+  display: block;
+}
+
+/* Next to the buttons, also in a narrow window: a row of its own costs too
+   much height here */
+.window-bar--low > :deep(.window-bar__title) {
+  order: 0;
+  flex: 1 1 0;
+  min-width: 8rem;
+  padding-bottom: 0;
+}
+
+.window-bar--low > :deep(.window-bar__title button) {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+/* The title gives way before the line does, to the first letters */
+.window-bar--one-row > :deep(.window-bar__title) {
+  flex: 0 1000000 auto;
+}
+
+.window-bar--one-row > :deep(.window-bar__title:empty) {
+  display: none;
+}
+
 .fullscreen {
   position: fixed;
   top: 0px;

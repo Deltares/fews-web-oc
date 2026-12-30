@@ -55,6 +55,22 @@ const levels = [
   { id: 'dry', name: 'No precipitation', severity: 0, icon: 'dry.svg' },
 ]
 
+/** One more than those, with long names */
+const longLevels: typeof levels = [
+  { ...levels[0], name: 'Aufmerksamkeitsstufe Gelb' },
+  { ...levels[1], name: 'Hochwasserwarnung Stufe 2' },
+  { ...levels[2], name: 'Extremes Hochwasserereignis' },
+  { ...levels[3], name: 'Überflutung des Vorlandes' },
+  {
+    id: 'alert',
+    name: 'Voralarm der Leitstelle',
+    severity: 1,
+    icon: 'mill.svg',
+  },
+]
+let hasLongLevels = false
+const getLevels = () => (hasLongLevels ? longLevels : levels)
+
 interface StoryLocation {
   name: string
   icon?: string
@@ -187,7 +203,7 @@ const toId = (name: string) => name.toLowerCase().replaceAll(' ', '-')
 function toFeatures(locations: StoryLocation[]) {
   return locations.map(
     ({ name, icon, label, level: levelId, parent, geometry }) => {
-      const level = levels.find(({ id }) => id === levelId)
+      const level = getLevels().find(({ id }) => id === levelId)
       return {
         type: 'Feature',
         geometry,
@@ -222,7 +238,7 @@ function thresholds(locations: StoryLocation[], ahead: string | undefined) {
   return {
     id: node.id,
     filterLocationsCount: crossed.length,
-    levelThresholdWarningLevels: levels.map((level) => ({
+    levelThresholdWarningLevels: getLevels().map((level) => ({
       ...level,
       parameterWarningLevelCount: [],
     })),
@@ -230,7 +246,7 @@ function thresholds(locations: StoryLocation[], ahead: string | undefined) {
       locationId,
       parameterId: 'H',
       warningLevelId,
-      severity: levels.find((level) => level.id === warningLevelId)!.severity,
+      severity: getLevels().find(({ id }) => id === warningLevelId)!.severity,
       ...(hasPeaks && peak),
     })),
   }
@@ -821,11 +837,15 @@ export const WithRun = defineComponent({
   props: {
     width: { type: Number, default: 900 },
     height: { type: Number, default: 420 },
-    /** So many levels are crossed, 1 or 3 */
+    /** So many levels are crossed, 1, 3 or, with long names, 5 */
     levels: { type: Number, default: 1 },
     longName: Boolean,
+    /** Of the levels, in German */
+    longLevels: Boolean,
+    density: { type: String, default: undefined },
   },
   setup(props) {
+    hasLongLevels = props.longLevels
     showIconImages()
     // As the list of current runs has it
     useTaskRunsStore().setCurrentTaskRuns([
@@ -846,6 +866,8 @@ export const WithRun = defineComponent({
       few[1],
       few[0],
       { ...few[3], name: 'Sluice', level: 'extreme' },
+      { ...few[2], name: 'Dam', level: 'flood', geometry: point(5.2) },
+      { ...few[2], name: 'Lake', level: 'alert', geometry: point(5.4) },
     ].slice(0, props.levels)
     const Routed = withRouter(() =>
       h(Scenario, {
@@ -860,6 +882,6 @@ export const WithRun = defineComponent({
         size: [props.width, props.height],
       }),
     )
-    return () => h(Routed)
+    return () => h(Routed, { density: props.density } as FrameProps)
   },
 })

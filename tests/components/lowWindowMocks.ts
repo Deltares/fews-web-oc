@@ -1,0 +1,134 @@
+import type { Page } from '@playwright/test'
+
+const HOUR = 3_600_000
+/** The time of the page */
+export const NOW = Date.parse('2026-12-29T22:10:00Z')
+const T0 = Date.parse('2026-12-29T11:00:00Z')
+
+function piDate(time: number) {
+  const iso = new Date(time).toISOString()
+  return { date: iso.slice(0, 10), time: iso.slice(11, 19) }
+}
+
+export interface ChartsMock {
+  /** The names of the plots, of which the first is shown */
+  plots?: string[]
+  model?: string
+  /** The number of charts in a plot */
+  charts?: number
+  /** The number of runs in a chart */
+  runs?: number
+  /** What the series are of, which is the title of a chart */
+  quantity?: string
+}
+
+/** Answers what a display with time series asks, with made-up data */
+export async function mockCharts(page: Page, options: ChartsMock = {}) {
+  const {
+    plots = ['Upper basin', 'Lower basin'],
+    model = 'Rivers',
+    charts = 3,
+    runs = 1,
+    quantity = 'Discharge',
+  } = options
+  const runIds = Array.from({ length: runs }, (_, index) => `run-${index + 1}`)
+
+  const display = (title: string, index: number) => {
+    const subplots = Array.from({ length: charts }, (_, chart) => ({
+      items: runIds.flatMap((taskRunId, run) =>
+        ['forecast', 'hindcast'].map((kind) => ({
+          request: `${chart}.${kind}.${run}`,
+          legend: `${quantity} ${chart + 1}${runs > 1 ? ` [${run + 1}]` : ''} ${
+            kind === 'forecast' ? 'Forecast' : 'Hindcast'
+          }`,
+          color: kind === 'forecast' ? '#4a7fd4' : '#9467bd',
+          type: 'line',
+          lineStyle: 'solid',
+          visibleInLegend: true,
+          visibleInPlot: true,
+          visibleInTable: true,
+          taskRunId,
+          yAxis: { axisPosition: 'left', axisLabel: 'Discharge (m3/s)' },
+        })),
+      ),
+    }))
+    return {
+      type: 'PI',
+      requests: subplots.flatMap(({ items }) =>
+        items.map(({ request }) => ({
+          key: request,
+          request: `rest/fewspiservice/v1/timeseries?timeSeriesIds=${request}`,
+        })),
+      ),
+      config: {
+        timeSeriesDisplay: {
+          plotId: `plot-${index}`,
+          title,
+          index,
+          period: {
+            startDate: piDate(T0 - 72 * HOUR),
+            endDate: piDate(T0 + 72 * HOUR),
+          },
+          subplots,
+        },
+      },
+    }
+  }
+
+  function timeSeries(url: URL) {
+    const [chart, kind, run] = url.searchParams.get('timeSeriesIds')!.split('.')
+    const t0 = T0 - Number(run) * 12 * HOUR
+    const start = kind === 'forecast' ? t0 : t0 - 72 * HOUR
+    const events = Array.from({ length: 73 }, (_, hour) => ({
+      ...piDate(start + hour * HOUR),
+      value: (3 + 2 * Math.sin(hour / 9 + Number(chart))).toFixed(2),
+      flag: '0',
+    }))
+    return {
+      version: '1.34',
+      timeZone: '0.0',
+      timeSeries: [
+        {
+          header: {
+            type: 'instantaneous',
+            moduleInstanceId: `Model_${kind}`,
+            locationId: 'gauge',
+            parameterId: 'Q',
+            timeStep: { unit: 'hour' },
+            startDate: piDate(start),
+            endDate: piDate(start + 72 * HOUR),
+            forecastDate: piDate(t0),
+            missVal: '-999.0',
+            stationName: 'Gauge',
+            units: 'm3/s',
+          },
+          events,
+        },
+      ],
+    }
+  }
+
+  await page.route('**/test-fews/**', async (route) => {
+    const url = new URL(route.request().url())
+    const name = url.pathname.split('/').at(-1)!
+    const answers: Record<string, () => object> = {
+      actions: () => ({ results: plots.map(display), taskRunIds: runIds }),
+      timeseries: () => timeSeries(url),
+      taskruns: () => ({
+        taskRuns: runIds.map((id, run) => ({
+          id,
+          forecast: true,
+          current: run === 0,
+          status: 'approved',
+          workflowId: 'model',
+          time0: new Date(T0 - run * 12 * HOUR).toISOString(),
+          topologyAssociations: { layerIds: [] },
+        })),
+      }),
+      workflows: () => ({ workflows: [{ id: 'model', name: model }] }),
+      moduleruntimes: () => ({ moduleRunTimes: [] }),
+    }
+    const json = answers[name]?.() ?? {}
+    await route.fulfill({ json }).catch(() => undefined)
+  })
+}
