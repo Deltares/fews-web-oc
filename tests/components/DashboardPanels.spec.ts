@@ -1053,7 +1053,7 @@ test.describe('the panels of a dashboard', () => {
         { map: true, layout: 'classic' },
       )
       const map = panel('Coast')
-      await expect(map.locator('.spatial-map-header')).toHaveCount(0)
+      await expect(map.locator('.spatial-map-header')).toBeHidden()
       await expect(map.getByRole('heading', { name: 'Coast' })).toBeVisible()
       await expect(map.getByTestId('dashboard-panel-time')).toBeVisible()
       await enlarge('Coast').click()

@@ -1,7 +1,10 @@
 <template>
+  <!-- In a panel it is always there: what goes in and out of it must not wait
+       for it, or the button that has the focus is gone before it can go along -->
   <header
-    v-if="framed || isInPanelBar"
-    ref="mapHeader"
+    v-if="framed || panel"
+    v-show="framed || isInPanelBar"
+    ref="header"
     class="weboc-pane-header spatial-map-header"
     :class="
       isInPanelBar && [
@@ -742,13 +745,21 @@ const panel = props.independentContext ? null : useDashboardPanel()
 const controls = useTemplateRef<HTMLElement | ComponentPublicInstance>(
   'controls',
 )
-const mapHeader = ref<HTMLElement>()
+const header = ref<HTMLElement>()
 const {
   isInPanelBar,
   phoneControls,
   filterHost: panelFilterHost,
   filterHeight,
-} = useMapPanelBar({ panel, controls, mapHeader })
+} = useMapPanelBar({ panel, controls, header })
+const framed = computed(
+  () =>
+    !phoneControls.value && userSettings.get('ui.layout')?.value === 'framed',
+)
+/** The place of the controls above the map, while they are not over it */
+const mapHeader = computed(() =>
+  framed.value || isInPanelBar.value ? header.value : undefined,
+)
 const hasLowLayout = useLowLayout()
 /** Not in a picture, which has a size of its own */
 const isLow = computed(() => hasLowLayout.value && !props.independentContext)
@@ -967,10 +978,6 @@ const isPanelTitleVisible = computed(
 const legendLayerStyles = ref<Style[]>()
 const userSettings = useUserSettingsStore()
 const toolsDocked = ref(false)
-const framed = computed(
-  () =>
-    !phoneControls.value && userSettings.get('ui.layout')?.value === 'framed',
-)
 
 const showLayer = ref<boolean>(true)
 const layerKind = ref(LayerKind.Static)

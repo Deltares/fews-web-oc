@@ -17,16 +17,16 @@ interface Options {
   /** The controls while they are over the map */
   controls: MaybeComputedElementRef
   /** The element above the map */
-  mapHeader: Ref<HTMLElement | undefined>
+  header: Ref<HTMLElement | undefined>
 }
 
 /**
  * The controls of a map in a dashboard panel. In a narrow panel, or when they
- * need more than one row or leave no room for the name, they are on one row above it: one
- * button for all of the layer, one for the locations, and a menu for what does
- * not fit, see `usePanelRow`. They then cover nothing of the map.
+ * need more than one row or leave no room for the name, they are on one row
+ * above it: one button for all of the layer, one for the locations, and a menu
+ * for what does not fit, see `usePanelRow`. They then cover nothing of the map.
  */
-export function useMapPanelBar({ panel, controls, mapHeader }: Options) {
+export function useMapPanelBar({ panel, controls, header }: Options) {
   const phone = usePhoneControls()
   /** From this width the controls fit on one row over the map */
   const barBelow = ref(BAR_BELOW_PX)
@@ -60,7 +60,7 @@ export function useMapPanelBar({ panel, controls, mapHeader }: Options) {
     () => (barBelow.value = BAR_BELOW_PX),
   )
 
-  providePanelRow(() => (isInPanelBar.value ? mapHeader.value : null))
+  providePanelRow(() => (isInPanelBar.value ? header.value : null))
 
   const filterHost = ref<HTMLElement | null>(null)
   const { height: filterHeight } = useElementSize(filterHost, undefined, {

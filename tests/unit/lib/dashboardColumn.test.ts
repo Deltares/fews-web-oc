@@ -23,6 +23,12 @@ describe('isGridTooNarrow', () => {
   })
 })
 
+it('is too narrow when panels that nearly fit are cut off', () => {
+  // One below the other, and next to each other
+  expect(isGridTooNarrow(360, [300, 300], 360)).toBe(false)
+  expect(isGridTooNarrow(360, [300, 300], 604)).toBe(true)
+})
+
 describe('getColumnHeights', () => {
   const half: ColumnContent = { kind: 'half' }
   const heights = (contents: ColumnContent[], area: number) =>
@@ -61,6 +67,29 @@ describe('getColumnHeights', () => {
 
   it('keeps the least height in a low window', () => {
     expect(heights([half, half, half], 200)).toEqual([240, 240, 240])
+  })
+})
+
+describe('a panel that is not shown', () => {
+  const hidden: ColumnContent = { kind: 'half', isHidden: true }
+  const half: ColumnContent = { kind: 'half' }
+
+  it('takes no height, nor a gap', () => {
+    expect(getColumnHeights([hidden, half, hidden], 700)).toEqual([0, 322, 0])
+    expect(getColumnTops([0, 300, 0, 240])).toEqual([0, 0, 304, 304])
+  })
+
+  it('is not the next panel of which a piece is seen', () => {
+    // The second one ends just at the bottom, and is made lower for a next one
+    const text: ColumnContent = { kind: 'text', height: 370 }
+    expect(getColumnHeights([half, text, half], 700)[1]).toBeLessThan(370)
+    expect(getColumnHeights([half, text, hidden], 700)).toEqual([322, 370, 0])
+  })
+
+  it('is never the place', () => {
+    const heights = [0, 300, 0, 240]
+    expect(getColumnPlace(heights, 0).index).toBe(1)
+    expect(getColumnPlace(heights, 310)).toEqual({ index: 3, offset: 6 })
   })
 })
 

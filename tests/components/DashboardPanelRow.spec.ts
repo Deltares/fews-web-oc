@@ -228,6 +228,55 @@ test.describe('the menu of a panel', () => {
     await expect(more('map')).toBeFocused()
   })
 
+  test('has a search field for a long list', async ({ mount, page }) => {
+    const plots = Array.from({ length: 12 }, (_, index) => `Basin ${index + 1}`)
+    const { panel, more } = await mountPanels(
+      mount,
+      page,
+      200,
+      { reportLocations: 40, charts: { charts: 1, plots } },
+      touch,
+    )
+    await more('dynamicReport').click()
+    await page.getByRole('menuitem', { name: /^Location\s+Station 1$/ }).click()
+    const search = page.getByRole('combobox', { name: 'Filter options' })
+    await expect(search).toBeFocused()
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    const options = page.getByRole('option')
+    await expect(options.first()).toBeInViewport({ ratio: 0.9 })
+    await expectNoViolations(page)
+    // By its name and by its id
+    await search.fill('station 33')
+    await expect(options).toHaveText(['Station 33'])
+    await search.fill('gauge-27')
+    await expect(options).toHaveText(['Station 27'])
+    await options.click()
+    await expect(search).toHaveCount(0)
+    await expect(more('dynamicReport')).toBeFocused()
+    await more('dynamicReport').click()
+    await expect(
+      page.getByRole('menuitem', { name: /^Location\s+Station 27$/ }),
+    ).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    // Closed without a choice
+    await more('chart').click()
+    await page.getByRole('menuitem', { name: /^Plot\s+Basin 1$/ }).click()
+    await expect(search).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(search).toHaveCount(0)
+    await expect(more('chart')).toBeFocused()
+    await more('chart').click()
+    await page.getByRole('menuitem', { name: /^Plot/ }).click()
+    await search.fill('basin 11')
+    await page.keyboard.press('Enter')
+    await more('chart').click()
+    await expect(
+      page.getByRole('menuitem', { name: /^Plot\s+Basin 11$/ }),
+    ).toBeVisible()
+    await expect(panel('chart')).toBeVisible()
+  })
+
   test('opens the dialog of the download', async ({ mount, page }) => {
     const { more } = await mountPanels(mount, page, 200, {}, touch)
     await more('chart').click()
@@ -268,6 +317,59 @@ test('the focus goes along into the menu and back', async ({ mount, page }) => {
   await expect(more('chart')).toBeVisible()
   await expect(enlarge).toBeFocused()
 })
+
+test('a map that gets wide has no menu any more', async ({ mount, page }) => {
+  const { more, panel, setWidth } = await mountPanels(
+    mount,
+    page,
+    200,
+    {},
+    { width: 1300 },
+  )
+  await page.setViewportSize({ width: 1400, height: 1750 })
+  await expect(more('map')).toBeVisible()
+  await more('map').focus()
+  await setWidth(1200)
+  await expect(more('map')).toBeHidden()
+  await expect(panel('map').locator('[data-panel-row]')).toHaveCount(0)
+  await expect(
+    panel('map').getByTestId('dashboard-panel-enlarge'),
+  ).toBeFocused()
+  await setWidth(600)
+  await setWidth(200)
+  await expect(more('map')).toBeVisible()
+  await more('map').click()
+  await expect(page.getByRole('menuitem')).not.toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await setWidth(1200)
+  await expect(more('map')).toBeHidden()
+})
+
+for (const layout of ['classic', 'framed']) {
+  test(`a map keeps the focus when it is enlarged, in the ${layout} layout`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 800 })
+    await mockDashboardWebService(page)
+    const component = await mount(story, {
+      width: 900,
+      height: 700,
+      map: true,
+      layout,
+    })
+    const enlarge = component.getByRole('button', { name: 'Enlarge Coast' })
+    const restore = component.getByRole('button', { name: 'Restore Coast' })
+    await expect(component.locator('[data-panel-row]')).toHaveCount(4)
+    for (let round = 0; round < 2; round++) {
+      await enlarge.focus()
+      await page.keyboard.press('Enter')
+      await expect(restore).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(enlarge).toBeFocused()
+    }
+  })
+}
 
 for (const width of [200, 300, 382]) {
   test(`the depths do not cover the legend in a map of ${width} px`, async ({

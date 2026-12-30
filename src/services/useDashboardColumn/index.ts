@@ -74,20 +74,32 @@ export function useDashboardColumn(options: ColumnOptions) {
       width.value < COLUMN_BELOW_PX,
   )
   const isTooNarrow = ref(false)
+  /** Which panels the style sheet does not show, one for each of them */
+  const hiddenPanels = ref<boolean[]>([])
   const probePanels = shallowRef<HTMLElement[]>([])
   function measureGrid() {
     if (!isMeasured.value) {
       isTooNarrow.value = false
+      hiddenPanels.value = []
       return
     }
-    if (!probe.value?.clientWidth) return
+    const grid = probe.value
+    if (!grid?.clientWidth) return
+    // A scroll width is rounded
+    const isCutOff =
+      grid.scrollWidth > Math.min(grid.clientWidth, width.value) + 1
     isTooNarrow.value = isGridTooNarrow(
       width.value,
       probePanels.value.map((panel) => panel.getBoundingClientRect().width),
+      isCutOff ? Math.max(grid.scrollWidth, width.value + 1) : undefined,
+    )
+    hiddenPanels.value = probePanels.value.map(
+      (panel) => getComputedStyle(panel).display === 'none',
     )
   }
+  // The width too: panels of a fixed width do not change with it
   watch(
-    [probe, isMeasured, () => toValue(options.panels)],
+    [probe, isMeasured, width, () => toValue(options.panels)],
     () => {
       probePanels.value = [...(probe.value?.children ?? [])] as HTMLElement[]
       measureGrid()
@@ -101,7 +113,13 @@ export function useDashboardColumn(options: ColumnOptions) {
     () => toValue(options.hasFailed) || isTooNarrow.value,
   )
   const heights = computed(() =>
-    getColumnHeights(toValue(options.contents), height.value),
+    getColumnHeights(
+      toValue(options.contents).map((content, index) => ({
+        ...content,
+        isHidden: hiddenPanels.value[index],
+      })),
+      height.value,
+    ),
   )
 
   // ---- The place in the column ----

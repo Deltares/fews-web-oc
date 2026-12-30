@@ -349,7 +349,34 @@ test.describe('the rows of the report toolbar in a panel', () => {
     await expect(component.getByTestId('report-not-current')).toHaveCount(0)
   })
 
-  test('the toolbar of the full display is as it was', async ({ mount }) => {
+  test('nor has one of which the analysis times are switched off', async ({
+    mount,
+    page,
+  }) => {
+    await mockDashboardWebService(page, {
+      reportNotCurrent: true,
+      reportSettings: {
+        reportName: true,
+        analysisTimes: false,
+        nonCurrentReports: true,
+        downloadReport: true,
+      },
+    })
+    const { component, panel } = await mountDashboard(mount, { width: 760 })
+    await expect(
+      panel(names.report).getByRole('button', { name: 'Download report' }),
+    ).toBeVisible()
+    await expect(component.getByTestId('report-not-current')).toHaveCount(0)
+  })
+
+  test('the toolbar of the full display is as it was', async ({
+    mount,
+    page,
+  }) => {
+    const warnings: string[] = []
+    page.on('console', (message) => {
+      if (message.text().includes('Extraneous')) warnings.push(message.text())
+    })
     // The story of the reports display itself, not in a panel
     const component = await mount('views/ReportsDisplayView/Default')
     await expect(component.getByText('Analysis time')).toBeVisible()
@@ -358,6 +385,7 @@ test.describe('the rows of the report toolbar in a panel', () => {
     await expect(toolbar).not.toHaveAttribute('data-panel-row')
     await expect(toolbar.locator('.panel-row-part')).toHaveCount(0)
     await expect(component.getByTestId('panel-row-menu')).toHaveCount(0)
+    expect(warnings).toEqual([])
   })
 })
 

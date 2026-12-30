@@ -100,6 +100,8 @@ export async function mockDashboardWebService(
     depths?: boolean
     /** The dynamic report has so many lines */
     reportLines?: number
+    /** The dynamic report is for one of so many locations */
+    reportLocations?: number
   } = {},
 ) {
   // The map opens at the time nearest to now. On another day that is its last
@@ -232,9 +234,20 @@ export async function mockDashboardWebService(
       return url.includes('capabilities')
         ? route.fulfill({
             json: {
-              dynamicReportDisplayCapabilities: options.reportTimes
-                ? { dimension: hourly }
-                : {},
+              dynamicReportDisplayCapabilities: {
+                ...(options.reportTimes ? { dimension: hourly } : {}),
+                ...(options.reportLocations
+                  ? {
+                      selectableLocations: Array.from(
+                        { length: options.reportLocations },
+                        (_, index) => ({
+                          id: `gauge-${index + 1}`,
+                          name: `Station ${index + 1}`,
+                        }),
+                      ),
+                    }
+                  : {}),
+              },
             },
           })
         : route.fulfill({

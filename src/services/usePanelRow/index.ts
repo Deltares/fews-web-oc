@@ -31,7 +31,13 @@ export interface PanelMenuEntry {
   action?: () => void
   /** On or off, for a button that stays pressed */
   isOn?: boolean
-  choices?: { value: string; name: string; disabled?: boolean }[]
+  choices?: {
+    value: string
+    name: string
+    disabled?: boolean
+    /** What also finds it in a long list, which has a search field */
+    keywords?: string[]
+  }[]
   chosen?: string
   choose?: (value: string) => void
 }
@@ -140,15 +146,21 @@ export function providePanelRow(
     keepFocus(focused, former, next)
   }
 
+  /** Without the menu, such as when the parts go to another place */
   function reset(element: HTMLElement) {
     if (element.dataset.panelRow === undefined) return
+    const focused = document.activeElement
+    const hadFocus = !!focused && !!menu.value?.contains(focused)
     delete element.dataset.panelRow
     for (const item of items) setPlace(item.element())
     for (const kept of element.querySelectorAll<HTMLElement>(KEEP)) {
       kept.style.minWidth = ''
     }
     collapsed.value = new Set()
+    if (hadFocus) findFocusable(element).at(-1)?.focus({ preventScroll: true })
   }
+  // The element can stay when it is no longer the row
+  watch(row, (_, former) => former && reset(former), { flush: 'post' })
 
   /** The focus goes along into the menu and back */
   function keepFocus(

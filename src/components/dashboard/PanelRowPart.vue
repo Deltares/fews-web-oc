@@ -3,6 +3,7 @@
   <div
     v-else
     ref="element"
+    v-bind="$attrs"
     :class="{ 'panel-row-part': row }"
     :data-row-keep="(row && keep) || undefined"
   >
@@ -22,6 +23,9 @@ import {
   type PanelRowPart,
   usePanelRowPart,
 } from '@/services/usePanelRow'
+
+// Without an element of its own it has nothing to put a class on
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{

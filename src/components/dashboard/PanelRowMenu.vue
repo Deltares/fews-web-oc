@@ -15,7 +15,20 @@
       </MenuTrigger>
       <UiMenuContent class="panel-row-menu__content">
         <template v-for="entry in row.entries.value" :key="entry.id">
-          <UiMenuSub v-if="entry.choices">
+          <!-- A long list has a search field, as it has in the row -->
+          <UiMenuItem
+            v-if="isLong(entry)"
+            :disabled="entry.disabled"
+            @select="() => void (pending = () => openSearch(entry))"
+          >
+            <UiIcon v-if="entry.icon" :name="entry.icon" />
+            <span class="tw:flex-1">
+              {{ entry.name }}
+              <span class="tw:text-(--ui-muted)">{{ chosenName(entry) }}</span>
+            </span>
+            <UiIcon name="mdi-magnify" size="sm" color="muted" />
+          </UiMenuItem>
+          <UiMenuSub v-else-if="entry.choices">
             <UiMenuSubTrigger :disabled="entry.disabled">
               <span class="panel-row-menu__choice">
                 <UiIcon v-if="entry.icon" :name="entry.icon" />
@@ -64,6 +77,18 @@
         </template>
       </UiMenuContent>
     </UiMenu>
+    <!-- Only its options are seen, below the button of the menu -->
+    <UiSelect
+      v-if="searched"
+      v-model:open="isSearchOpen"
+      class="panel-row-menu__search"
+      style="--ui-select-width: 0px"
+      searchable
+      :aria-label="searched.name"
+      :items="searchItems"
+      :model-value="searched.chosen ?? null"
+      @update:model-value="onSearched"
+    />
   </div>
 </template>
 
@@ -73,7 +98,7 @@
  * the row that do not fit, see `usePanelRow`.
  */
 import { MenuGroup, MenuGroupLabel, MenuTrigger } from '@ui-sdk/vue/menu'
-import { nextTick, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import type { UiButtonSize } from '@/components/ui/button/variants'
@@ -88,6 +113,9 @@ import {
   UiMenuSubContent,
   UiMenuSubTrigger,
 } from '@/components/ui/menu'
+import UiSelect, {
+  type UiSelectValue,
+} from '@/components/ui/select/UiSelect.vue'
 import { useDashboardPanel } from '@/services/useDashboardPanel'
 import { type PanelMenuEntry, usePanelRow } from '@/services/usePanelRow'
 
@@ -117,6 +145,44 @@ function onOpenChange(open: boolean) {
   })
 }
 
+// ---- A list that is too long to look through ----
+const SEARCH_FROM = 10
+const isLong = ({ choices = [] }: PanelMenuEntry) =>
+  choices.length >= SEARCH_FROM
+const searchedId = ref<string>()
+const isSearchOpen = ref(false)
+const searched = computed(() =>
+  row?.entries.value.find(({ id }) => id === searchedId.value),
+)
+const searchItems = computed(() =>
+  (searched.value?.choices ?? []).map(({ name, ...choice }) => ({
+    ...choice,
+    label: name,
+  })),
+)
+async function openSearch({ id }: PanelMenuEntry) {
+  searchedId.value = id
+  await nextTick()
+  isSearchOpen.value = true
+}
+function onSearched(value: UiSelectValue) {
+  if (typeof value === 'string') searched.value?.choose?.(value)
+}
+watch(isSearchOpen, (isOpen) => {
+  if (isOpen) return
+  // Its own button is out of sight and can't have the focus
+  requestAnimationFrame(() => {
+    if (isSearchOpen.value) return
+    const { activeElement } = document
+    const isLost =
+      !activeElement ||
+      activeElement === document.body ||
+      !!activeElement.closest('.panel-row-menu__search')
+    searchedId.value = undefined
+    if (isLost) place.value?.querySelector('button')?.focus()
+  })
+})
+
 function chosenName({ choices, chosen }: PanelMenuEntry): string | undefined {
   return choices?.find(({ value }) => value === chosen)?.name
 }
@@ -143,6 +209,10 @@ function chosenName({ choices, chosen }: PanelMenuEntry): string | undefined {
   flex: none;
   align-items: center;
   gap: var(--ui-control-gap);
+}
+
+[data-panel-row] .panel-row-menu {
+  position: relative;
 }
 
 [data-panel-row] .panel-row-part:empty {
@@ -185,6 +255,17 @@ function chosenName({ choices, chosen }: PanelMenuEntry): string | undefined {
 
 [data-row-place='menu'] [popover] {
   visibility: visible;
+}
+
+.panel-row-menu__search {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.panel-row-menu__search [popover] {
+  visibility: visible;
+  max-width: min(20rem, calc(100vw - 16px));
 }
 
 .panel-row-menu__content {

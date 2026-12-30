@@ -11,6 +11,7 @@
   >
     <SelectRoot
       v-model:value="model"
+      v-model:open="open"
       :items="items"
       :multiple="multiple"
       :placeholder="placeholder"
@@ -212,6 +213,8 @@ export interface UiSelectItem {
   icon?: string
   /** Short text in place of an icon, e.g. a language code */
   badge?: string
+  /** What the filter input finds it by, next to its label */
+  keywords?: string[]
 }
 
 export type UiSelectValue = string | string[] | null
@@ -280,6 +283,8 @@ const props = withDefaults(
 )
 
 const model = defineModel<UiSelectValue>({ default: null })
+/** Whether the options are shown */
+const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useUiI18n()
 

@@ -27,6 +27,8 @@ export interface ColumnContent {
   kind: ColumnContentKind
   /** What the panel needs in px, with its toolbar, once that is known */
   height?: number
+  /** The style sheet does not show it, so it takes no place */
+  isHidden?: boolean
 }
 
 /**
@@ -35,10 +37,20 @@ export interface ColumnContent {
  * @param width of the dashboard
  * @param panelWidths the widths of the panels in the grid; a panel that the
  * style sheet hides has none
+ * @param gridWidth of all of the grid: with columns of a fixed width it can be
+ * wider than the dashboard. Panels next to each other are cut off then, so
+ * none of them has nearly the width of the dashboard for itself.
  */
-export function isGridTooNarrow(width: number, panelWidths: number[]): boolean {
+export function isGridTooNarrow(
+  width: number,
+  panelWidths: number[],
+  gridWidth = width,
+): boolean {
   if (width >= COLUMN_BELOW_PX) return false
-  const limit = Math.min(MIN_PANEL_WIDTH_PX, FULL_WIDTH_SHARE * width)
+  const fits = gridWidth <= width
+  const limit = fits
+    ? Math.min(MIN_PANEL_WIDTH_PX, FULL_WIDTH_SHARE * width)
+    : MIN_PANEL_WIDTH_PX
   return panelWidths.some((panel) => panel > 0 && panel < limit)
 }
 
@@ -51,6 +63,7 @@ export function isGridTooNarrow(width: number, panelWidths: number[]): boolean {
  * - Charts get what they need and a text its own height.
  * - No panel is higher than the area without the piece of the next panel,
  *   but for the least height. What needs more scrolls in its panel.
+ * - A panel that is not shown has no height.
  */
 export function getColumnHeights(
   contents: ColumnContent[],
@@ -59,15 +72,18 @@ export function getColumnHeights(
   const least = MIN_PANEL_HEIGHT_PX
   const most = Math.max(least, areaHeight - PIECE_PX)
   const half = (areaHeight - PIECE_PX) / 2 - GAP_PX
-  const heights = contents.map(({ kind, height = 0 }) => {
+  const heights = contents.map(({ kind, height = 0, isHidden }) => {
+    if (isHidden) return 0
     if (kind === 'text') return clamp(height, least, most)
     return clamp(Math.max(half, kind === 'charts' ? height : 0), least, most)
   })
 
   // A panel that ends just at the bottom looks like the end of the dashboard
+  const last = heights.findLastIndex((height) => height > 0)
   let top = 0
   for (const [index, height] of heights.entries()) {
-    if (index === heights.length - 1 || top >= areaHeight) break
+    if (index >= last || top >= areaHeight) break
+    if (height === 0) continue
     const bottom = top + height
     if (bottom > areaHeight - PIECE_PX && bottom <= areaHeight + GAP_PX) {
       heights[index] = moveEnd(contents[index], height, bottom, areaHeight)
@@ -96,12 +112,12 @@ function clamp(value: number, least: number, most: number): number {
   return Math.min(Math.max(value, least), most)
 }
 
-/** Where each panel of the column starts */
+/** Where each panel of the column starts; one without a height has no gap */
 export function getColumnTops(heights: number[]): number[] {
   let top = 0
   return heights.map((height) => {
     const start = top
-    top += height + GAP_PX
+    if (height > 0) top += height + GAP_PX
     return start
   })
 }
@@ -121,7 +137,7 @@ export function getColumnPlace(
   const tops = getColumnTops(heights)
   const index = Math.max(
     0,
-    tops.findLastIndex((top) => top <= scrollTop),
+    tops.findLastIndex((top, i) => heights[i] > 0 && top <= scrollTop),
   )
   return { index, offset: scrollTop - (tops[index] ?? 0) }
 }

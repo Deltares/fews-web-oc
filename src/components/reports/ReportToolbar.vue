@@ -52,7 +52,7 @@
     <UiSpacer />
 
     <!-- Not a part that can go into the menu: it is a warning -->
-    <ReportNotCurrent v-if="isNotCurrent" />
+    <ReportNotCurrent v-if="settings.analysisTimes && isNotCurrent" />
 
     <template v-if="settings.analysisTimes">
       <span

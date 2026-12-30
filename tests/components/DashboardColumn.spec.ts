@@ -62,6 +62,23 @@ async function expectColumn(page: Page) {
   }
 }
 
+/**
+ * The column with all that gives the panels their heights: the names, the
+ * reports and the time slider, which comes later and takes room below them
+ */
+async function expectSettledColumn(page: Page) {
+  await expectColumn(page)
+  await expect(
+    page.getByRole('button', { name: 'Next time step' }),
+  ).toBeVisible()
+  await expect(cards(page).getByRole('heading', { level: 2 })).toHaveCount(4)
+  await expect(async () => {
+    const before = await getBoxes(page)
+    await page.waitForTimeout(250)
+    expect(await getBoxes(page)).toEqual(before)
+  }).toPass()
+}
+
 const areas = (rows: string) =>
   `.dashboard-container { grid-template-areas: ${rows}; }`
 const columns = (count: number) =>
@@ -114,6 +131,46 @@ test.describe('the panels in one column', () => {
         await expect(page.locator('.dashboard-probe')).toHaveCount(
           width < 768 ? 1 : 0,
         )
+      }
+    })
+  }
+
+  // Two such panels next to each other are cut off on a phone
+  for (const [columnsOfGrid, column] of [
+    ['repeat(2, minmax(300px, 1fr))', [320, 360, 600]],
+    ['300px 300px', [320, 360, 600, 700]],
+    // Below each other they fit, until a column makes them wider
+    ['300px', [600, 700]],
+  ] as const) {
+    test(`with columns of ${columnsOfGrid}: the same after a resize as when it is opened`, async ({
+      mount,
+      page,
+    }) => {
+      const isOneColumn = columnsOfGrid === '300px'
+      const css = `.dashboard-container { grid-template-columns: ${columnsOfGrid}; }
+        ${areas(isOneColumn ? "'a' 'b' 'c' 'd'" : "'a b' 'c d'")}`
+      await mockDashboardWebService(page, { css })
+      const expectAt = async (width: number, how: string) => {
+        await expect
+          .poll(() => isColumn(page), `${how} ${width} px`)
+          .toBe((column as readonly number[]).includes(width))
+      }
+      const widths = [320, 360, 600, 700]
+      for (const width of widths) {
+        const component = await mount(story, { ...phone, width })
+        await expect(cards(page)).toHaveCount(4)
+        await expectAt(width, 'opened at')
+        await component.unmount()
+      }
+      const component = await mount(story, { ...phone, width: 320 })
+      await expect(cards(page)).toHaveCount(4)
+      for (const width of [...widths, ...widths.toReversed()]) {
+        await component.update({ ...phone, width })
+        await expect
+          .poll(async () => (await dashboard(page).boundingBox())!.width)
+          .toBeGreaterThan(width - 20)
+        await page.waitForTimeout(100)
+        await expectAt(width, 'resized to')
       }
     })
   }
@@ -181,7 +238,7 @@ test.describe('the panels in one column', () => {
     await mockDashboardWebService(page, { css })
     await mount(story, phone)
     await expect(cards(page)).toHaveCount(4)
-    await expectColumn(page)
+    await expectSettledColumn(page)
     await scrollTo(page, 400)
     expect(await getScroll(page)).toBe(400)
   })
@@ -266,8 +323,7 @@ test.describe('the panels in one column', () => {
   }) => {
     await mockDashboardWebService(page)
     await mount(story, phone)
-    await expectColumn(page)
-    await expect(cards(page).nth(3).getByRole('heading')).toBeAttached()
+    await expectSettledColumn(page)
     const names = await cards(page).evaluateAll((all) =>
       all.map((card) => card.querySelector('h2')?.textContent?.trim()),
     )
@@ -348,7 +404,7 @@ test.describe('the heights in the column', () => {
   test('the time slider stays below it', async ({ mount, page }) => {
     await mockDashboardWebService(page)
     const component = await mount(story, phone)
-    await expectColumn(page)
+    await expectSettledColumn(page)
     const slider = component.getByRole('button', { name: 'Next time step' })
     const before = await slider.boundingBox()
     await scrollTo(page, 500)
@@ -368,7 +424,7 @@ test.describe('the place in the column', () => {
     page,
   }) => {
     const component = await mount(story, phone)
-    await expectColumn(page)
+    await expectSettledColumn(page)
     await scrollTo(page, 300)
     const report = cards(page).nth(1)
     const enlarge = report.getByRole('button', { name: /^Enlarge / })
@@ -398,7 +454,7 @@ test.describe('the place in the column', () => {
       ...phone,
       width: 390,
     })
-    await expectColumn(page)
+    await expectSettledColumn(page)
     await scrollTo(page, 500)
     await page.waitForTimeout(100)
     const top = await getTop(page, 2)
@@ -418,11 +474,7 @@ test.describe('the place in the column', () => {
     page,
   }) => {
     const component = await mount(story, phone)
-    await expectColumn(page)
-    // The slider takes its room below the panels
-    await expect(
-      component.getByRole('button', { name: 'Next time step' }),
-    ).toBeVisible()
+    await expectSettledColumn(page)
     await scrollTo(page, 330)
     await page.waitForTimeout(100)
     const top = await getTop(page, 1)
@@ -447,12 +499,39 @@ test.describe('the place in the column', () => {
     await expect.poll(() => getTop(page, 1)).toBe(top)
   })
 
+  test('does not count a panel that the style sheet hides', async ({
+    mount,
+    page,
+  }) => {
+    await mockDashboardWebService(page, {
+      reportLines: 12,
+      css: `${grids['two columns'].css}
+        .dashboard-container > .dashboard-panel:nth-of-type(1) { display: none; }`,
+    })
+    const component = await mount(story, { ...phone, height: 480 })
+    await expect.poll(() => isColumn(page)).toBe(true)
+    await expect(
+      component.getByRole('button', { name: 'Next time step' }),
+    ).toBeVisible()
+    await expect(cards(page).first()).toBeHidden()
+    await expect(cards(page).nth(3).getByRole('heading')).toBeAttached()
+    await page.waitForTimeout(500)
+    const [, first, second] = await getBoxes(page)
+    await scrollTo(page, second.y - first.y + 10)
+    await page.waitForTimeout(100)
+    expect(await getTop(page, 2)).toBe(-10)
+    // The panels get other heights
+    await component.update({ ...phone, height: 560 })
+    await page.waitForTimeout(300)
+    await expect.poll(() => getTop(page, 2)).toBe(-10)
+  })
+
   test('another dashboard starts at its first panel', async ({
     mount,
     page,
   }) => {
     const component = await mount(story, phone)
-    await expectColumn(page)
+    await expectSettledColumn(page)
     await scrollTo(page, 330)
     await component.update({ ...phone, dashboardId: 'another-dashboard' })
     await expect.poll(() => getScroll(page)).toBe(0)
@@ -506,7 +585,7 @@ test.describe('with a finger', () => {
 
   test('a chart scrolls the page', async ({ mount, page }) => {
     await mount(story, phone)
-    await expectColumn(page)
+    await expectSettledColumn(page)
     const chart = cards(page).first()
     await expect(chart.locator('.chart-v5')).toHaveCount(1)
     const box = (await chart.boundingBox())!
@@ -522,7 +601,7 @@ test.describe('with a finger', () => {
     page,
   }) => {
     await mount(story, phone)
-    await expectColumn(page)
+    await expectSettledColumn(page)
     const card = cards(page).nth(3)
     const canvas = card.locator('canvas.maplibregl-canvas')
     await expect(canvas).toBeVisible()
@@ -597,7 +676,7 @@ test.describe('with a finger', () => {
     page,
   }) => {
     await mount(story, phone)
-    await expectColumn(page)
+    await expectSettledColumn(page)
     const card = cards(page).nth(3)
     const canvas = card.locator('canvas.maplibregl-canvas')
     await expect(canvas).toBeVisible()

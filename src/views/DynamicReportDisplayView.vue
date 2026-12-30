@@ -35,7 +35,11 @@
               id: 'location',
               name: t('dynamicReport.location'),
               icon: 'mdi-map-marker',
-              choices: locations.map(({ id, name }) => ({ value: id, name })),
+              choices: locations.map(({ id, name }) => ({
+                value: id,
+                name,
+                keywords: [id],
+              })),
               chosen: selectedLocation?.id,
               choose: selectLocation,
             },
