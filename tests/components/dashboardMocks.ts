@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { createChartAnswers, type ChartsMock } from './lowWindowMocks'
 
 const dashboardCss = `
 .dashboard-container {
@@ -50,6 +51,61 @@ const mapLayers = [
   ),
 ]
 
+const depths = { units: 'm', unitSymbol: 'm', lowerValue: -40, upperValue: 0 }
+const legend = {
+  layer: 'currents',
+  unit: 'm/s',
+  legend: ['#f7fbff', '#9ecae1', '#3182bd', '#08306b'].map((color, index) => ({
+    lowerValue: index / 2,
+    color,
+  })),
+}
+
+/** Made-up levels, highest first, with the number of locations that cross each */
+const crossedLevels = [
+  { id: 'extreme', name: 'Extreme', severity: 3, count: 2 },
+  { id: 'warning', name: 'Warning', severity: 2, count: 5 },
+  { id: 'watch', name: 'Watch', severity: 1, count: 12 },
+]
+const crossings = crossedLevels.flatMap(({ id, severity, count }) =>
+  Array.from({ length: count }, (_, index) => ({
+    locationId: `${id}-${index}`,
+    warningLevelId: id,
+    parameterId: 'H',
+    severity,
+  })),
+)
+const crossedLocations = {
+  type: 'FeatureCollection',
+  features: crossings.map(({ locationId, severity }, index) => ({
+    type: 'Feature',
+    geometry: {
+      type: 'Point',
+      coordinates: [3 + (index % 5) / 2, 51.5 + Math.floor(index / 5) / 4],
+    },
+    properties: {
+      locationId,
+      locationName: `Gauge ${index + 1}`,
+      thresholdSeverity: severity,
+      thresholdIconName: `level-${severity}.svg`,
+    },
+  })),
+}
+const crossedThresholds = {
+  id: 'coast',
+  filterLocationsCount: crossings.length,
+  levelThresholdWarningLevels: crossedLevels.map(({ id, name, severity }) => ({
+    id,
+    name,
+    severity,
+    icon: `level-${severity}.svg`,
+    parameterWarningLevelCount: [],
+  })),
+  levelThresholdCrossings: crossings,
+}
+const levelIcon =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M8 1l7 14H1z" fill="#c2410c"/></svg>'
+
 const emptyImage = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
@@ -83,6 +139,14 @@ export async function mockDashboardWebService(
     ssdTimes?: boolean
     /** The map layer whose dates arrive late */
     slowLayer?: 'currents' | 'waves'
+    /** Real charts, and the buttons of a display with those */
+    charts?: ChartsMock
+    /** The map layer has depths, and a legend */
+    depths?: boolean
+    /** The dynamic report has so many lines */
+    reportLines?: number
+    /** The dynamic report is for one of so many locations */
+    reportLocations?: number
   } = {},
 ) {
   // The map opens at the time nearest to now. On another day that is its last
@@ -94,12 +158,31 @@ export async function mockDashboardWebService(
   await page.route(/^https?:\/\/(?!localhost)/, (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
+  const getChartAnswer =
+    options.charts &&
+    createChartAnswers({ t0: Date.parse(startTime), ...options.charts })
   await page.route('**/test-fews/**', async (route) => {
     const url = route.request().url()
+    const chartAnswer = getChartAnswer?.(new URL(url))
+    if (chartAnswer) {
+      return route.fulfill({ json: chartAnswer }).catch(() => undefined)
+    }
+    if (url.includes('/topology/thresholds')) {
+      return route.fulfill({ json: { topologyNodes: [crossedThresholds] } })
+    }
+    if (url.includes('/locations?')) {
+      return route.fulfill({ json: crossedLocations })
+    }
+    if (url.includes('.svg')) {
+      return route.fulfill({ contentType: 'image/svg+xml', body: levelIcon })
+    }
     if (url.includes('/resources/static/')) {
       return route.fulfill({ contentType: 'text/css', body: css })
     }
     if (url.includes('/wms')) {
+      if (options.depths && /getlegendgraphic/i.test(url)) {
+        return route.fulfill({ json: legend })
+      }
       if (!/getcapabilities/i.test(url)) {
         return route.fulfill({ contentType: 'image/png', body: emptyImage })
       }
@@ -110,7 +193,15 @@ export async function mockDashboardWebService(
       if (layers.some((layer) => layer.name === options.slowLayer)) {
         await new Promise((resolve) => setTimeout(resolve, 800))
       }
-      return route.fulfill({ json: { title: 'Story WMS', layers } })
+      return route.fulfill({
+        json: {
+          title: 'Story WMS',
+          layers: layers.map((layer) => ({
+            ...layer,
+            ...(options.depths ? { elevation: depths } : {}),
+          })),
+        },
+      })
     }
     if (url.includes('/ssd')) {
       if (url.includes('GetCapabilities')) {
@@ -197,14 +288,25 @@ export async function mockDashboardWebService(
       return url.includes('capabilities')
         ? route.fulfill({
             json: {
-              dynamicReportDisplayCapabilities: options.reportTimes
-                ? { dimension: hourly }
-                : {},
+              dynamicReportDisplayCapabilities: {
+                ...(options.reportTimes ? { dimension: hourly } : {}),
+                ...(options.reportLocations
+                  ? {
+                      selectableLocations: Array.from(
+                        { length: options.reportLocations },
+                        (_, index) => ({
+                          id: `gauge-${index + 1}`,
+                          name: `Station ${index + 1}`,
+                        }),
+                      ),
+                    }
+                  : {}),
+              },
             },
           })
         : route.fulfill({
             contentType: 'text/html',
-            body: '<h1>Overview</h1><p>All rivers are below the first level.</p>',
+            body: `<h1>Overview</h1>${'<p>All rivers are below the first level.</p>'.repeat(options.reportLines ?? 1)}`,
           })
     }
     if (url.includes('/reports') && options.reports === 'error') {
@@ -259,11 +361,11 @@ export async function mockDashboardWebService(
           ...(options.reportSettings ? { report: options.reportSettings } : {}),
           charts: {
             general: { toolBar },
-            timeSeriesChart: { enabled: false },
-            timeSeriesTable: { enabled: false },
+            timeSeriesChart: { enabled: !!options.charts },
+            timeSeriesTable: { enabled: !!options.charts },
             verticalProfileChart: { enabled: false },
             metaDataPanel: { enabled: false },
-            actions: { downloadData: false },
+            actions: { downloadData: !!options.charts },
           },
         },
       },

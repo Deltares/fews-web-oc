@@ -50,6 +50,7 @@ import {
 import { lowerPageHeadings } from '@/directives/belowPageHeading'
 import { isDarkColor } from '@/lib/css/darkDocument'
 import { usePaperDimming } from '@/services/useDocumentPaper'
+import { usePanelContent } from '@/services/usePanelContent'
 import { useDark } from '@/services/useDark'
 import { useI18n } from 'vue-i18n'
 import { useResizeObserver } from '@vueuse/core'
@@ -92,6 +93,14 @@ const host = useTemplateRef<HTMLDivElement>('host')
 const root = useTemplateRef<HTMLElement>('root')
 const isScrollable = ref(false)
 useResizeObserver([root, host], updateScrollable)
+usePanelContent('text', root, getReportHeight, host)
+
+/** With the room for the toolbar of the editor above it */
+function getReportHeight(): number | undefined {
+  if (!root.value || !host.value?.offsetHeight) return undefined
+  const { paddingTop } = getComputedStyle(root.value)
+  return host.value.offsetHeight + (Number.parseFloat(paddingTop) || 0)
+}
 
 function updateScrollable() {
   const element = root.value

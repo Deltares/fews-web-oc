@@ -5,6 +5,7 @@
     :brushChartConfig="brushChartConfig"
     :settings="settings.charts"
     :dynamicReport="null"
+    :titleEntries="plotEntries"
   >
     <template #toolbar-prepend>
       <DashboardPanelTitle :shown-name="displayConfig?.title" collapsible />
@@ -105,6 +106,7 @@ import { pressedDigit } from '@/lib/shortcuts/digit'
 import { ref, watch, computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { NavigateRoute } from '@/lib/router'
+import type { PanelMenuEntry } from '@/services/usePanelRow'
 
 import { configManager } from '@/services/application-config'
 import { useDisplayConfig } from '@/services/useDisplayConfig/index.ts'
@@ -265,6 +267,24 @@ watch(nodeId, resetSelectionInput)
 const selectedDisplay = () =>
   displayList.value?.querySelector<HTMLElement>('[aria-selected="true"]') ??
   null
+/** The plots in the menu of a dashboard panel without room for their button */
+const plotEntries = computed<PanelMenuEntry[] | undefined>(() => {
+  if (!displays.value || displays.value.length < 2) return undefined
+  return [
+    {
+      id: 'plot',
+      name: t('timeSeries.plot'),
+      icon: 'mdi-chart-multiple',
+      choices: displays.value.map(({ plotId, id }) => ({
+        value: plotId ?? '',
+        name: id,
+      })),
+      chosen: selectedPlotId.value,
+      choose: (plotId) => (selectedPlotId.value = plotId),
+    },
+  ]
+})
+
 const focusSelectedDisplay = () => {
   if (!isDisplayMenuOpen.value) return
 

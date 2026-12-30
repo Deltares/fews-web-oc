@@ -8,11 +8,13 @@ import {
 } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import {
+  nearestReach,
   placeSlider,
   type SliderObstacle,
   type SliderPlacement,
 } from '@/lib/legend/sliderPlacement'
 
+const LEGEND = '.map-legend__plate'
 /** What is on a map and may not be covered by the elevation slider */
 const OBSTACLES: [string, SliderObstacle['rank']][] = [
   // The header of the pane, the buttons and the time slider
@@ -22,7 +24,7 @@ const OBSTACLES: [string, SliderObstacle['rank']][] = [
   ['.mapcomponent__controls-container > *', 3],
   ['.spatial-display__slider', 3],
   // The legend with the value at a point, and what the map says at its top
-  ['.map-legend__plate', 2],
+  [LEGEND, 2],
   ['.map-status-line__stack > *', 2],
   // The scale bar and the coordinates
   ['.maplibregl-ctrl-bottom-right > *', 1],
@@ -43,6 +45,12 @@ export function useSliderPlacement(
   base: () => HTMLElement | null | undefined,
 ) {
   const placement = shallowRef<SliderPlacement>()
+  /**
+   * How far the slider with its value has to come from the side of the map, if
+   * there were no legend. The legend goes by this: by where the slider is now,
+   * the two would depend on the size that the map had before
+   */
+  const reach = ref<number>()
   const isHeld = ref(false)
   let frame = 0
   let valueReach = 0
@@ -68,6 +76,7 @@ export function useSliderPlacement(
 
     const elements = new Set<Element>([map])
     const obstacles: SliderObstacle[] = []
+    const legends = new Set<SliderObstacle>()
     const add = (box: DOMRect, rank: SliderObstacle['rank']) =>
       obstacles.push({
         left: box.left - mapBox.left,
@@ -81,7 +90,9 @@ export function useSliderPlacement(
         elements.add(obstacle)
         const box = obstacle.getBoundingClientRect()
         const isShown = obstacle.checkVisibility({ visibilityProperty: true })
-        if (box.width && box.height && isShown) add(box, rank)
+        if (!box.width || !box.height || !isShown) continue
+        add(box, rank)
+        if (selector === LEGEND) legends.add(obstacles.at(-1)!)
       }
     }
     const status = map.querySelector('.map-status-line')
@@ -97,11 +108,18 @@ export function useSliderPlacement(
     if (value?.querySelector('.elevation-slider__edit-button')) {
       valueReach = box.right - value.getBoundingClientRect().left
     }
+    const size = { width: mapBox.width, height: mapBox.height }
+    const width = Math.max(box.width, valueReach)
     const next = placeSlider(
-      { width: mapBox.width, height: mapBox.height },
+      size,
       obstacles,
-      Math.max(box.width, valueReach),
+      width,
       mapBox.height - baseElement.offsetTop,
+    )
+    reach.value = nearestReach(
+      size,
+      obstacles.filter((obstacle) => !legends.has(obstacle)),
+      width,
     )
     const former = placement.value
     if (
@@ -168,5 +186,5 @@ export function useSliderPlacement(
       : undefined,
   )
 
-  return { placement, style }
+  return { placement, reach, style }
 }

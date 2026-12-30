@@ -12,26 +12,48 @@
         ref="toolbar"
         class="tw:flex-wrap"
       >
-        <UiButton
+        <PanelRowPart
           v-if="report.html"
-          ref="editButton"
-          :variant="isEditing || !isInDashboard ? 'filled' : 'text'"
-          :disabled="!isEditing && !isUsable"
-          @click="isEditing ? stopEditing() : startEditing()"
+          part="edit"
+          :entries="[
+            {
+              id: 'edit',
+              name: editLabel,
+              icon: isEditing ? 'mdi-check' : 'mdi-pencil',
+              disabled: !isEditing && !isUsable,
+              action: toggleEditing,
+            },
+          ]"
+          :stays="isEditing"
         >
-          {{
-            t(
-              isEditing
-                ? 'dynamicReport.applyEditsReport'
-                : 'dynamicReport.editReport',
-            )
-          }}
-        </UiButton>
-        <template v-if="hasEdits || isBehind">
-          <UiButton v-if="hasEdits" @click="isDiscardDialogOpen = true">
-            {{ t('dynamicReport.discardChanges') }}
+          <UiButton
+            ref="editButton"
+            :variant="isEditing || !isInDashboard ? 'filled' : 'text'"
+            :disabled="!isEditing && !isUsable"
+            @click="toggleEditing"
+          >
+            {{ editLabel }}
           </UiButton>
+        </PanelRowPart>
+        <template v-if="hasEdits || isBehind">
+          <PanelRowPart
+            v-if="hasEdits"
+            part="edit"
+            :entries="[
+              {
+                id: 'discard',
+                name: t('dynamicReport.discardChanges'),
+                icon: 'mdi-undo',
+                action: () => (isDiscardDialogOpen = true),
+              },
+            ]"
+          >
+            <UiButton @click="isDiscardDialogOpen = true">
+              {{ t('dynamicReport.discardChanges') }}
+            </UiButton>
+          </PanelRowPart>
           <span
+            v-if="!isStateBelow"
             class="tw:inline-flex tw:min-w-0 tw:items-center tw:gap-1 tw:rounded-control tw:bg-(--ui-active) tw:px-2 tw:py-1"
             :class="{ 'tw:order-last tw:basis-full': isNarrow }"
             data-testid="report-edit-state"
@@ -49,59 +71,109 @@
         </template>
         <!-- showsReportTime: the toolbar says for which time the report is -->
         <slot name="toolbar-start" :shows-report-time="hasEdits || isBehind" />
-        <UiTooltip
+        <PanelRowPart
           v-if="report.html"
-          :text="t('dynamicReport.unsavedReport')"
-          toggleable
-          ><template #activator="{ props: tooltipProps }"
-            ><UiIconButton
-              v-bind="tooltipProps"
-              icon="mdi-information-outline"
-              :tooltip="false"
-              :label="t('dynamicReport.unsavedReport')" /></template
-        ></UiTooltip>
-        <div class="tw:ms-auto tw:flex tw:flex-wrap tw:items-center">
-          <UiIconButton
-            v-if="isEditing && isNarrow"
-            :data-control="screenshotControl"
-            icon="mdi-camera"
-            :label="t('dynamicReport.addScreenshot')"
-            @click="showScreenshotDialog = true"
-          />
-          <UiButton
-            v-else-if="isEditing"
-            :data-control="screenshotControl"
-            prepend-icon="mdi-camera"
-            @click="showScreenshotDialog = true"
+          part="info"
+          :entries="[
+            {
+              id: 'info',
+              name: t('dynamicReport.unsavedReport'),
+              icon: 'mdi-information-outline',
+            },
+          ]"
+        >
+          <UiTooltip :text="t('dynamicReport.unsavedReport')" toggleable
+            ><template #activator="{ props: tooltipProps }"
+              ><UiIconButton
+                v-bind="tooltipProps"
+                icon="mdi-information-outline"
+                :tooltip="false"
+                :label="t('dynamicReport.unsavedReport')" /></template
+          ></UiTooltip>
+        </PanelRowPart>
+        <div v-if="panel" class="tw:ms-auto" aria-hidden="true" />
+        <div
+          :class="
+            panel
+              ? 'tw:contents'
+              : 'tw:ms-auto tw:flex tw:flex-wrap tw:items-center'
+          "
+        >
+          <PanelRowPart
+            v-if="isEditing"
+            part="view"
+            :entries="[
+              {
+                id: 'screenshot',
+                name: t('dynamicReport.addScreenshot'),
+                icon: 'mdi-camera',
+                action: () => (showScreenshotDialog = true),
+              },
+            ]"
           >
-            {{ t('dynamicReport.addScreenshot') }}
-          </UiButton>
+            <UiIconButton
+              v-if="isNarrow"
+              :data-control="screenshotControl"
+              icon="mdi-camera"
+              :label="t('dynamicReport.addScreenshot')"
+              @click="showScreenshotDialog = true"
+            />
+            <UiButton
+              v-else
+              :data-control="screenshotControl"
+              prepend-icon="mdi-camera"
+              @click="showScreenshotDialog = true"
+            >
+              {{ t('dynamicReport.addScreenshot') }}
+            </UiButton>
+          </PanelRowPart>
           <OriginalPaperButton
             v-if="isDimmable && report.html"
             :compact="toolbarWidth < WIDE_WIDTH_PX"
           />
-          <UiMenu v-if="showExport && report.html">
-            <MenuTrigger :disabled="!isUsable">
-              <template #render="{ props: triggerProps }">
-                <UiIconButton
-                  v-bind="triggerProps"
-                  icon="mdi-dots-horizontal"
-                  :label="t('dynamicReport.export')"
-                />
-              </template>
-            </MenuTrigger>
-            <UiMenuContent>
-              <UiMenuItem @select="saveAsHtml">
-                <UiIcon name="mdi-file-code-outline" />
-                {{ t('dynamicReport.saveHtml') }}
-              </UiMenuItem>
-              <!-- No promise: the menu would stay open until the page is ready -->
-              <UiMenuItem @select="() => void saveAsPdf()">
-                <UiIcon name="mdi-printer" />
-                {{ t('dynamicReport.savePdf') }}
-              </UiMenuItem>
-            </UiMenuContent>
-          </UiMenu>
+          <PanelRowPart
+            v-if="showExport && report.html"
+            part="export"
+            :entries="[
+              {
+                id: 'html',
+                name: t('dynamicReport.saveHtml'),
+                icon: 'mdi-file-code-outline',
+                disabled: !isUsable,
+                action: saveAsHtml,
+              },
+              {
+                id: 'pdf',
+                name: t('dynamicReport.savePdf'),
+                icon: 'mdi-printer',
+                disabled: !isUsable,
+                action: () => void saveAsPdf(),
+              },
+            ]"
+          >
+            <UiMenu>
+              <MenuTrigger :disabled="!isUsable">
+                <template #render="{ props: triggerProps }">
+                  <UiIconButton
+                    v-bind="triggerProps"
+                    icon="mdi-dots-horizontal"
+                    :label="t('dynamicReport.export')"
+                  />
+                </template>
+              </MenuTrigger>
+              <UiMenuContent>
+                <UiMenuItem @select="saveAsHtml">
+                  <UiIcon name="mdi-file-code-outline" />
+                  {{ t('dynamicReport.saveHtml') }}
+                </UiMenuItem>
+                <!-- No promise: the menu would stay open until the page is ready -->
+                <UiMenuItem @select="() => void saveAsPdf()">
+                  <UiIcon name="mdi-printer" />
+                  {{ t('dynamicReport.savePdf') }}
+                </UiMenuItem>
+              </UiMenuContent>
+            </UiMenu>
+          </PanelRowPart>
           <slot name="toolbar-end" />
           <UiIconButton
             v-if="toolbarTarget"
@@ -112,6 +184,15 @@
         </div>
       </UiToolbar>
     </Teleport>
+    <!-- In a narrow dashboard panel, whose toolbar has one row -->
+    <div
+      v-if="isStateBelow && (hasEdits || isBehind)"
+      class="tw:flex tw:items-center tw:gap-1 tw:bg-(--ui-active) tw:px-2 tw:py-1"
+      data-testid="report-edit-state"
+    >
+      <UiIcon name="mdi-pencil" size="sm" />
+      <span class="tw:min-w-0">{{ editState }}</span>
+    </div>
     <ReportNotice
       :show="isBehind && !isNoticeClosed"
       icon="mdi-clock-alert-outline"
@@ -207,6 +288,7 @@
 </template>
 
 <script setup lang="ts">
+import PanelRowPart from '@/components/dashboard/PanelRowPart.vue'
 import OriginalPaperButton from '@/components/general/OriginalPaperButton.vue'
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
@@ -224,6 +306,8 @@ import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import { getDynamicReportFileName } from '@/lib/download/downloadDynamicReport'
 import { clickDownloadBlob } from '@/lib/download/downloadFiles'
 import { printDynamicReport } from '@/lib/dynamic-report/print'
+import { useDashboardPanel } from '@/services/useDashboardPanel'
+import { providePanelRow } from '@/services/usePanelRow'
 import { useSelectedDate } from '@/services/useSelectedDate'
 import { discardUnsavedWork, useUnsavedWork } from '@/services/useUnsavedWork'
 import ConfirmModal from './ConfirmModal.vue'
@@ -304,10 +388,25 @@ const guard = useTemplateRef('guard')
 const editButton = useTemplateRef('editButton')
 const noticeButton = useTemplateRef('noticeButton')
 
-const { width: toolbarWidth } = useElementSize(useTemplateRef('toolbar'))
+const toolbar = useTemplateRef('toolbar')
+const panel = useDashboardPanel()
+providePanelRow(toolbar)
+const { width: toolbarWidth } = useElementSize(toolbar)
 const isNarrow = computed(
   () => toolbarWidth.value > 0 && toolbarWidth.value < NARROW_WIDTH_PX,
 )
+const isStateBelow = computed(() => !!panel && isNarrow.value)
+const editLabel = computed(() =>
+  t(
+    isEditing.value
+      ? 'dynamicReport.applyEditsReport'
+      : 'dynamicReport.editReport',
+  ),
+)
+function toggleEditing() {
+  if (isEditing.value) stopEditing()
+  else startEditing()
+}
 // The screenshot button has another form in a narrow toolbar. Its other form
 // gets the focus, which would be lost when the button goes away.
 const screenshotControl = `${useId()}-screenshot`

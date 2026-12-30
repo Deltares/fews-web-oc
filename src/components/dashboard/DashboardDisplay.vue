@@ -21,20 +21,40 @@
       </template>
     </UiAlert>
     <!-- An enlarged panel fills this area; the grid may scroll inside it -->
-    <div class="dashboard-area">
+    <div ref="area" class="dashboard-area">
       <div
         ref="container"
         class="dashboard-container tw:flex-1 tw:gap-1"
-        :class="{ 'dashboard-container--stacked': hasFailedCss }"
+        :style="isColumn ? columnStyle : undefined"
+        :data-column="isColumn || undefined"
       >
         <DashboardGroup
           v-for="(group, index) in groups"
           :key="index"
           :group="group"
           :group-index="index"
+          :column-heights="isColumn ? columnHeights : undefined"
           :settings="props.settings"
           @navigate="emit('navigate', $event)"
         />
+      </div>
+      <!-- The grid of the style sheet with empty panels, only to measure. It
+           looks the same to its rules: the area, the grid and the panels -->
+      <div
+        v-if="isMeasured"
+        class="dashboard-area dashboard-probe"
+        aria-hidden="true"
+        inert
+      >
+        <div ref="probe" class="dashboard-container tw:flex-1 tw:gap-1">
+          <UiCard
+            v-for="{ id, gridArea } in places"
+            :key="id"
+            :style="{ gridArea }"
+            class="dashboard-panel tw:flex tw:flex-col"
+            variant="outlined"
+          />
+        </div>
       </div>
     </div>
     <UiCard
@@ -67,7 +87,7 @@ import UiButton from '@/components/ui/button/UiButton.vue'
 import UiCard from '@/components/ui/card/UiCard.vue'
 import UiProgressCircular from '@/components/ui/progress/UiProgressCircular.vue'
 import { type WebOCDashboard } from '@deltares/fews-pi-requests'
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useEventListener } from '@vueuse/core'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
@@ -77,7 +97,12 @@ import { provideSelectedDate } from '@/services/useSelectedDate'
 import { provideDashboardMap } from '@/services/useDashboardMap'
 import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import { useDynamicCss } from '@/services/useDynamicCss'
-import { provideDashboardPanels } from '@/services/useDashboardPanel'
+import { useDashboardColumn } from '@/services/useDashboardColumn'
+import {
+  getPanelId,
+  provideDashboardPanels,
+} from '@/services/useDashboardPanel'
+import { columnStyle } from '@/lib/dashboard/column'
 import { isEscapeUsedElsewhere } from '@/lib/dashboard/escape'
 import { hasPanelsOnOneAnother } from '@/lib/dashboard/layout'
 import DashboardGroup from './DashboardGroup.vue'
@@ -136,7 +161,7 @@ const { hasLoadedCss, hasFailedCss, isRetrying, isUnread, reject, retry } =
 
 // A style sheet of which the rules can't be read is judged by what it did,
 // once the panels are there
-const container = useTemplateRef('container')
+const container = useTemplateRef<HTMLElement>('container')
 watch(
   isUnread,
   (unread) => {
@@ -147,10 +172,45 @@ watch(
   { flush: 'post' },
 )
 
+const isColumn = ref(false)
 // The full display takes over the time of the dashboard
-const { enlargedPanelId, restore } = provideDashboardPanels((panel) =>
+const { enlargedPanelId, contents, restore } = provideDashboardPanels(
   // Only a time that the user chose goes along
-  emit('fullDisplay', { panel, time: chosenTime.value }),
+  (panel) => emit('fullDisplay', { panel, time: chosenTime.value }),
+  isColumn,
+)
+
+// On a phone the grid of an organisation can make its panels too narrow
+const places = computed(() =>
+  (groups.value ?? []).flatMap((group, groupIndex) =>
+    (group.elements ?? []).map((element, index) => ({
+      id: getPanelId(groupIndex, index),
+      gridArea: element.gridTemplateArea,
+    })),
+  ),
+)
+const {
+  isColumn: hasColumn,
+  isMeasured,
+  heights,
+} = useDashboardColumn({
+  dashboardId: () => props.dashboard.id,
+  panels: places,
+  area: useTemplateRef<HTMLElement>('area'),
+  container,
+  probe: useTemplateRef<HTMLElement>('probe'),
+  hasGrid: hasLoadedCss,
+  hasFailed: hasFailedCss,
+  contents: () =>
+    places.value.map(({ id }) => contents.get(id) ?? { kind: 'half' }),
+})
+watch(hasColumn, (value) => (isColumn.value = value), {
+  immediate: true,
+  flush: 'sync',
+})
+const columnHeights = computed(
+  () =>
+    new Map(places.value.map(({ id }, index) => [id, heights.value[index]])),
 )
 
 // Another dashboard starts with all its panels
@@ -180,16 +240,12 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   min-height: 0;
 }
 
-/* Without the grid of the style sheet: the panels under each other, in the
-   order of the configuration */
-.dashboard-container--stacked {
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-}
-
-.dashboard-container--stacked > :deep(.dashboard-panel) {
-  flex: 0 0 clamp(16rem, 80%, 24rem);
+.dashboard-probe {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  visibility: hidden;
+  contain: strict;
 }
 
 /* Not for a style sheet that is there at once: it would only flash */

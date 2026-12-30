@@ -62,9 +62,11 @@ import type {
   Map,
 } from 'maplibre-gl'
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { transformStyle } from '@/lib/map'
 import { getRequestHeaders } from '@/lib/requests/transformRequest'
+import { useCooperativeGestures } from '@/services/useCooperativeGestures'
 import { useLayerOrder } from '@/services/useLayerOrder'
 import CoordinatesDisplay from '@/components/map/CoordinatesDisplay.vue'
 import MapCredits from '@/components/map/MapCredits.vue'
@@ -80,6 +82,11 @@ interface Props {
   showScale?: boolean
   /** Off when the credits are shown outside the map */
   showAttribution?: boolean
+  /**
+   * The map is in a page that scrolls: one finger or the wheel scrolls it, and
+   * two fingers, or the wheel with Ctrl or ⌘, move and zoom the map
+   */
+  inScrollingPage?: boolean
   layerName?: string
   layerCapabilities?: {
     firstValueTime?: string | null
@@ -104,6 +111,23 @@ const initialStyle = props.mapStyle
 onMounted(() => {
   updateMinZoom()
 })
+
+const { t } = useI18n()
+/** MapLibre takes ⌘ there, and Ctrl elsewhere */
+const isApple = navigator.userAgent.includes('Mac')
+useCooperativeGestures(
+  // @ts-expect-error map is not exposed in the types
+  () => mapRef.value?.map as Map | undefined,
+  () => props.inScrollingPage,
+  () => ({
+    touch: t('dashboard.mapGestures.touch'),
+    wheel: t(
+      isApple
+        ? 'dashboard.mapGestures.wheelMac'
+        : 'dashboard.mapGestures.wheel',
+    ),
+  }),
+)
 
 const { getBeforeId } = useLayerOrder()
 

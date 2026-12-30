@@ -13,7 +13,7 @@
       ref="plate"
       class="map-legend__plate colourbar-container"
       :class="{
-        'map-legend__plate--cramped': isCramped,
+        'map-legend__plate--cramped': isCramped || isShort,
         'map-legend__plate--reading': hasReadout && isScrolling,
         'map-legend__plate--run-below': isRunBelow,
         'map-legend__plate--run-before-colours': isRunBeforeColours,
@@ -201,7 +201,7 @@ import {
   layoutColourBar,
   minLegendWidth,
 } from '@/lib/legend/colourBarLayout'
-import { maxLegendHeight } from '@/lib/legend/sliderPlacement'
+import { ABOVE_LEGEND, maxLegendHeight } from '@/lib/legend/sliderPlacement'
 import { useMapFocusReturn } from '@/services/useMapFocusReturn'
 import { textMeasurer } from '@/lib/legend/measureText'
 import {
@@ -258,8 +258,11 @@ interface Props {
   useGradients?: boolean
   /** Height of what covers the bottom of the map, as a CSS length */
   bottom?: string
-  /** The elevation slider, and its distance to the right side of the map */
-  slider?: { element?: HTMLElement; right?: number }
+  /**
+   * The elevation slider, its distance to the right side of the map, and how
+   * far it has to come from that side when this legend leaves it room
+   */
+  slider?: { element?: HTMLElement; right?: number; reach?: number }
   /** In a low window: with less space around its parts, the levels as a line */
   isLow?: boolean
   /** The time slider can leave room at its start for the legend */
@@ -394,7 +397,9 @@ const available = computed(() => {
   // Not measured yet
   if (mapWidth.value === 0) return Infinity
   if (isBesideSlider.value) return besideSlider.value
-  return isStacked.value ? mapWidth.value : besideControls.value
+  const width = isStacked.value ? mapWidth.value : besideControls.value
+  if (!isBesideDepths.value) return width
+  return Math.min(width, Math.max(narrowest.value, besideDepths.value))
 })
 
 const layout = computed(() =>
@@ -499,6 +504,19 @@ onMounted(() => {
   mapElement.value = (root.value?.offsetParent as HTMLElement) ?? undefined
 })
 const { height: mapHeight } = useElementSize(mapElement)
+
+// In a dashboard panel the bar with the controls is above the map, but in the
+// same element. There it has no controls that are over the map
+const header = shallowRef<HTMLElement>()
+onMounted(() => {
+  header.value =
+    mapElement.value?.querySelector<HTMLElement>('.spatial-map-header') ??
+    undefined
+})
+const { height: headerHeight } = useElementSize(header, undefined, {
+  box: 'border-box',
+})
+
 const heightLimit = ref<number>()
 const isScrolling = ref(false)
 
@@ -616,10 +634,41 @@ const keyChoice = useStorage<KeyChoice>(
   sessionStorage,
   { writeDefaults: false },
 )
+/** The least of the unfolded key: its heading with the button, and a level */
+const listLeast = computed(() =>
+  hasKey.value ? keyHeading.value + keyRow.value + PLATE_EDGE / 2 : 0,
+)
+const besideDepths = computed(
+  () => mapWidth.value + SLIDER_GAP - (props.slider?.reach ?? 0) - 4,
+)
+/**
+ * On a low map the levels have no room below that slider, but next to it. Also
+ * while they are folded, as that depends on the width that this gives
+ */
+const isBesideDepths = computed(
+  () =>
+    !!props.slider?.element &&
+    !!props.slider.reach &&
+    legendRoom.value > 0 &&
+    legendRoom.value - ABOVE_LEGEND < listLeast.value,
+)
 /** Asked for on this map, so also shown when there is little room */
 const isUnfoldedHere = ref(false)
 
 const legendRoom = ref(0)
+/**
+ * In a dashboard panel without room for the levels and all of the colours. The
+ * configured title is left out then, so that the unit and the scale are in view
+ * together. Not by how high the legend is now, or it would come and go
+ */
+const COLOUR_LINES = 4
+const isShort = computed(
+  () =>
+    headerHeight.value > 0 &&
+    hasKey.value &&
+    legendRoom.value > 0 &&
+    legendRoom.value < keyHeading.value + COLOUR_LINES * lineHeight.value,
+)
 /** Whether the key is one line, with so much else in the legend */
 function isFoldedWith(legendHeight: number): boolean {
   return isFoldedFor(
@@ -780,6 +829,14 @@ function updateRoom(limit: number): void {
   emit('room', next)
 }
 
+/** What stays in view of the levels, before all else on the map */
+function getKeyLeast(): number {
+  if (!hasKey.value) return 0
+  return isKeyFolded.value
+    ? keyPartHeight.value + PLATE_EDGE / 2
+    : listLeast.value
+}
+
 function updateHeights(): void {
   updateCramped()
   const height = mapHeight.value
@@ -788,24 +845,34 @@ function updateHeights(): void {
     return
   }
   const legendBottom = height - root.value.offsetTop
+  const sliderSide = props.slider?.element && sliderLeft(props.slider.element)
   const underSlider =
-    !!props.slider?.element &&
-    plate.value.getBoundingClientRect().right > sliderLeft(props.slider.element)
+    sliderSide !== undefined &&
+    plate.value.getBoundingClientRect().right > sliderSide
   // The controls at the top of the map are drawn over the legend
   const controlsOnTop = mapElement.value?.querySelector<HTMLElement>(
     '.mapcomponent__controls-container',
   )
-  const topInset = Math.min(controlsOnTop?.offsetHeight ?? 0, MAX_TOP_INSET)
+  const above = header.value?.offsetHeight ?? 0
+  const topInset = above
+    ? 0
+    : Math.min(controlsOnTop?.offsetHeight ?? 0, MAX_TOP_INSET)
   const limit = maxLegendHeight(
-    height,
+    height - above,
     legendBottom,
     underSlider,
-    underSlider ? Math.max(topInset, buttonsInset()) : topInset,
+    underSlider ? Math.max(topInset, buttonsInset() - above) : topInset,
+    getKeyLeast(),
   )
   heightLimit.value = limit
   // Without the slider: whether the legend is under it depends on its width,
   // so on whether the levels are folded
-  legendRoom.value = maxLegendHeight(height, legendBottom, false, topInset)
+  legendRoom.value = maxLegendHeight(
+    height - above,
+    legendBottom,
+    false,
+    topInset,
+  )
   updateRoom(limit)
   roomBelowRun.value = getRoomBelowRun(legendBottom)
   const shownLimit = Math.min(limit, roomBelowRun.value ?? Infinity)
@@ -816,6 +883,7 @@ watch(
   [
     mapHeight,
     mapWidth,
+    headerHeight,
     position,
     plateWidth,
     plateHeight,
@@ -831,6 +899,7 @@ watch(
     () => props.run && controlsOnTopHeight.value,
     runHeight,
     keyRow,
+    keyPartHeight,
     isKeyFolded,
     () => props.levels.length,
     () => props.isLow,

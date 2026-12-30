@@ -1,13 +1,25 @@
 <template>
   <div v-if="panel" ref="root" class="dashboard-panel-actions">
-    <UiIconButton
+    <PanelRowPart
       v-if="canOpenFullDisplay"
-      icon="mdi-open-in-app"
-      :label="fullDisplayLabel"
-      :size="size"
-      data-testid="dashboard-panel-full-display"
-      @click="panel.openFullDisplay()"
-    />
+      part="fullDisplay"
+      :entries="[
+        {
+          id: 'fullDisplay',
+          name: fullDisplayLabel,
+          icon: 'mdi-open-in-app',
+          action: panel.openFullDisplay,
+        },
+      ]"
+    >
+      <UiIconButton
+        icon="mdi-open-in-app"
+        :label="fullDisplayLabel"
+        :size="size"
+        data-testid="dashboard-panel-full-display"
+        @click="panel.openFullDisplay()"
+      />
+    </PanelRowPart>
     <UiIconButton
       :icon="isEnlarged ? 'mdi-window-restore' : 'mdi-window-maximize'"
       :label="label"
@@ -15,6 +27,7 @@
       data-testid="dashboard-panel-enlarge"
       @click="panel.toggleEnlarged()"
     />
+    <PanelRowMenu :size="size" />
   </div>
 </template>
 
@@ -34,6 +47,8 @@ import { useI18n } from 'vue-i18n'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import type { UiButtonSize } from '@/components/ui/button/variants'
 import { useDashboardPanel } from '@/services/useDashboardPanel'
+import PanelRowMenu from './PanelRowMenu.vue'
+import PanelRowPart from './PanelRowPart.vue'
 
 interface Props {
   size?: UiButtonSize
