@@ -18,6 +18,7 @@ import {
   useResizeObserver,
   type MaybeComputedElementRef,
 } from '@vueuse/core'
+import { BAR_BUTTON } from '@/components/general/windowBar'
 import { useDashboardPanel } from '@/services/useDashboardPanel'
 
 /** What a part of the row is in the menu */
@@ -95,6 +96,8 @@ const KEEP = '[data-row-keep]'
 const WHOLE_PX = 24
 /** What it keeps where that does not fit either */
 const LEAST_PX = 24
+/** Of the buttons of size `bar`, which are wider for touch where there is room */
+const BUTTON_WIDTH = '--ui-bar-button-width'
 /** Enough of a name to tell it from others */
 export const KEEP_NAME_PX = 64
 
@@ -153,6 +156,7 @@ export function providePanelRow(
     const hadFocus = !!focused && !!menu.value?.contains(focused)
     delete element.dataset.panelRow
     for (const item of items) setPlace(item.element())
+    element.style.removeProperty(BUTTON_WIDTH)
     for (const kept of element.querySelectorAll<HTMLElement>(KEEP)) {
       kept.style.minWidth = ''
     }
@@ -290,10 +294,13 @@ function placeParts(
     )
   }
 
+  // With small buttons, so that a wider one puts nothing in the menu
+  row.style.removeProperty(BUTTON_WIDTH)
   setPlace(menu, MEASURED)
   for (const part of parts) setPlace(part)
   if (fits()) {
     setPlace(menu, COLLAPSED)
+    widenButtons(row, fits)
     return new Set()
   }
   setPlace(menu)
@@ -315,7 +322,41 @@ function placeParts(
     inMenu.add(part)
   }
   for (const part of inMenu) setPlace(part, COLLAPSED)
+  widenButtons(row, fits)
   return inMenu
+}
+
+/**
+ * Gives the buttons of size `bar` the room that is left, up to their full
+ * width. Nothing goes into the menu for it, and no text gets shorter.
+ */
+function widenButtons(row: HTMLElement, fits: () => boolean): void {
+  const button = [...row.querySelectorAll<HTMLElement>(BAR_BUTTON)].find(
+    (button) => !button.closest('[data-row-place]'),
+  )
+  if (!button) return
+  const { minWidth, maxWidth } = getComputedStyle(button)
+  const least = Number.parseFloat(minWidth)
+  const most = Number.parseFloat(maxWidth)
+  if (Number.isNaN(most) || most <= least) return
+
+  const getWidth = (text: Element) => text.getBoundingClientRect().width
+  const texts = [...row.querySelectorAll<HTMLElement>(KEEP)]
+    .filter((text) => !text.closest('[data-row-place]'))
+    .map((text) => ({ text, former: getWidth(text) }))
+  const hasRoom = (width: number) => {
+    row.style.setProperty(BUTTON_WIDTH, `${width}px`)
+    return (
+      fits() &&
+      texts.every(({ text, former }) => getWidth(text) >= former - 0.1)
+    )
+  }
+  if (hasRoom(most)) return
+  let width = least
+  for (let step = (most - least) / 2; step >= 0.25; step /= 2) {
+    if (hasRoom(width + step)) width += step
+  }
+  row.style.setProperty(BUTTON_WIDTH, `${width}px`)
 }
 
 function setPlace(element: HTMLElement | null | undefined, place?: string) {

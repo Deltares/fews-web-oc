@@ -17,7 +17,11 @@
       :disabled="item.disabled"
       :aria-label="item.icon ? item.label : undefined"
       :title="item.icon ? item.label : undefined"
-      :class="[segmentedItemClasses, item.icon && segmentedIconItemClasses]"
+      :class="[
+        segmentedItemClasses,
+        segmentedItemSizes[size],
+        item.icon && segmentedIconItemClasses,
+      ]"
     >
       <slot name="item" :item="item" :checked="state.checked">
         <UiIcon v-if="item.icon" :name="item.icon" :class="item.iconClass" />
@@ -49,6 +53,8 @@ import {
   segmentedIconItemClasses,
   segmentedIndicatorClasses,
   segmentedItemClasses,
+  segmentedItemSizes,
+  type UiSegmentedSize,
 } from './classes'
 import type { UiSegmentedItem } from './segmented'
 
@@ -58,8 +64,10 @@ withDefaults(
     label: string
     disabled?: boolean
     orientation?: 'horizontal' | 'vertical'
+    /** `bar` in a toolbar that is high enough for controls of 44px */
+    size?: UiSegmentedSize
   }>(),
-  { disabled: false, orientation: 'horizontal' },
+  { disabled: false, orientation: 'horizontal', size: 'sm' },
 )
 
 const model = defineModel<T | null>({ default: null })

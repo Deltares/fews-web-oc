@@ -197,6 +197,9 @@ function chosenName({ choices, chosen }: PanelMenuEntry): string | undefined {
 <style>
 /* The row of a dashboard panel, see usePanelRow */
 [data-panel-row] {
+  /* Until there is known to be room for more, see widenButtons */
+  --ui-bar-button-width: var(--ui-control-height-sm);
+
   position: relative;
   flex-wrap: nowrap !important;
 }

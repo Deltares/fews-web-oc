@@ -1,7 +1,7 @@
 <template>
   <RouterLink
     :to="to"
-    class="weboc-app-bar-brand tw:text-inherit tw:no-underline tw:flex tw:items-center tw:min-w-0"
+    class="weboc-app-bar-brand tw:min-h-(--ui-target-size) tw:text-inherit tw:no-underline tw:flex tw:items-center tw:min-w-0"
     data-testid="app-bar-brand"
   >
     <img

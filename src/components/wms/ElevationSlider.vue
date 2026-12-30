@@ -315,11 +315,24 @@ watchEffect(() => {
 }
 
 .elevation-slider__edit-button {
+  position: relative;
   padding: 0;
   border: 0;
   color: inherit;
   background: transparent;
   font: inherit;
   cursor: pointer;
+}
+
+/* For touch up to the end of the chip, and as far as needed before it */
+.elevation-slider__edit-button::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -8px;
+  width: 100%;
+  min-width: var(--ui-target-size);
+  height: var(--ui-target-size);
+  translate: 0 -50%;
 }
 </style>

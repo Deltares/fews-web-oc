@@ -17,7 +17,7 @@
     </span>
     <UiIconButton
       class="tw:ms-auto"
-      size="sm"
+      size="bar"
       icon="mdi-refresh"
       :label="label ?? t('sidePanel.refresh')"
       :loading="loading"

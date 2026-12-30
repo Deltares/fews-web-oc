@@ -13,7 +13,7 @@
       @close="onClose"
     />
     <template v-else>
-      <UiToolbar class="tw:flex-wrap">
+      <UiToolbar class="tw:flex-wrap" :class="wrappingBarClasses">
         <slot name="toolbar-start" />
         <template v-if="viewMode === 'html' && editPermissions">
           <UiButton
@@ -29,7 +29,7 @@
             <MenuTrigger>
               <template #render="{ props: triggerProps }">
                 <UiIconButton
-                  size="sm"
+                  size="bar"
                   v-bind="triggerProps"
                   :loading="actionIsActive"
                   icon="mdi-dots-horizontal"
@@ -120,6 +120,7 @@ import { MenuTrigger } from '@ui-sdk/vue/menu'
 import { UiMenu, UiMenuContent, UiMenuItem } from '@/components/ui/menu'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import { wrappingBarClasses } from '@/components/ui/button/variants'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import {
   computed,

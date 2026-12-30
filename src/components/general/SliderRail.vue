@@ -274,11 +274,17 @@ button.slider-rail__label {
   pointer-events: auto;
 }
 
+/* Over the touch area of the slider, which has the row of the labels too */
+.slider-rail:has(button) {
+  z-index: 1;
+}
+
 /* A larger target than the small label, up into the free space */
 button.slider-rail__label::before {
   content: '';
   position: absolute;
-  inset: -16px -10px 0;
+  inset: auto -10px 0;
+  height: max(30px, var(--ui-target-size));
 }
 
 button.slider-rail__label:focus-visible {

@@ -179,6 +179,69 @@ test.describe('columns of the time series table', () => {
     expect((await button.boundingBox())!.height).toBeGreaterThan(24)
   })
 
+  test('group names start at one height, and column names end at one height', async ({
+    mount,
+  }) => {
+    const component = await mount(columns)
+    const edges = (selector: string, edge: 'top' | 'bottom') =>
+      component
+        .locator(selector)
+        .evaluateAll(
+          (elements, side) =>
+            elements.map((element) => element.getBoundingClientRect()[side]),
+          edge,
+        )
+    const spread = (values: number[]) =>
+      Math.max(...values) - Math.min(...values)
+
+    // One of the groups has a name of two lines
+    const groups = await edges('thead .table-header-name--group', 'top')
+    expect(groups).toHaveLength(2)
+    expect(spread(groups)).toBeLessThan(1)
+
+    // Names with one line, with two and with a note under them
+    const names = await edges('thead .table-column-header', 'bottom')
+    expect(names.length).toBeGreaterThan(5)
+    expect(spread(names)).toBeLessThan(1)
+  })
+
+  test('in a header with buttons, a column name stays centred beside its button', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/NonEquidistantRows')
+    const middle = async (locator: Locator) => {
+      const box = (await locator.boundingBox())!
+      return box.y + box.height / 2
+    }
+    const cell = component
+      .getByRole('columnheader')
+      .filter({ hasText: 'Editable series 1' })
+    const button = await middle(cell.getByRole('button', { name: /^Edit / }))
+    const text = await middle(cell.locator('.table-column-header'))
+    expect(Math.abs(text - button)).toBeLessThan(2)
+    const date = component.getByRole('columnheader', { name: 'Date' })
+    expect(
+      Math.abs((await middle(date.getByRole('button'))) - button),
+    ).toBeLessThan(2)
+  })
+
+  test('without the buttons, in read-only mode, the names end at one height', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/ReadOnlyMode')
+    const names = component.locator('thead .table-column-header')
+    await expect(names).toHaveCount(2)
+    await expect(
+      component.locator('thead .ui-table__actions button'),
+    ).toHaveCount(0)
+    const boxes = await names.evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().toJSON()),
+    )
+    // One takes more lines than the other
+    expect(Math.abs(boxes[0].height - boxes[1].height)).toBeGreaterThan(10)
+    expect(Math.abs(boxes[0].bottom - boxes[1].bottom)).toBeLessThan(1)
+  })
+
   test('two groups never show the same header, however narrow', async ({
     mount,
     page,

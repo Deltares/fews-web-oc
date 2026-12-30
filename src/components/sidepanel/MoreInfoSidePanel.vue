@@ -3,10 +3,10 @@
     <UiIconButton
       icon="mdi-home"
       :label="$t('sidePanel.home')"
-      size="sm"
+      size="bar"
       @click="goHome"
     />
-    <OriginalPaperButton v-if="isDimmable" compact size="sm" />
+    <OriginalPaperButton v-if="isDimmable" compact size="bar" />
   </Teleport>
 
   <iframe

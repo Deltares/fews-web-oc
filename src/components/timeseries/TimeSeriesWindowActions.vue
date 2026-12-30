@@ -13,7 +13,7 @@
   >
     <UiIconButton
       v-if="display.iconOnly"
-      size="sm"
+      size="bar"
       data-time-series-switch="display"
       :icon="display.icon"
       :label="display.label"
@@ -21,7 +21,7 @@
     />
     <UiButton
       v-else
-      size="sm"
+      size="bar"
       class="tw:shrink-0"
       data-time-series-switch="display"
       :prepend-icon="display.icon"
@@ -42,14 +42,14 @@
     ]"
   >
     <UiIconButton
-      size="sm"
+      size="bar"
       :label="maximized ? t('timeSeries.restore') : t('timeSeries.maximize')"
       :icon="maximized ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
       @click="emit('toggleMaximize')"
     />
   </PanelRowPart>
   <UiIconButton
-    size="sm"
+    size="bar"
     icon="mdi-close"
     :label="t('timeSeries.close')"
     @click="emit('close')"

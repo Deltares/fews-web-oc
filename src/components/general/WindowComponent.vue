@@ -3,11 +3,14 @@
     <div v-if="showToolBar" class="tw:@container tw:shrink-0">
       <UiToolbar
         ref="toolbar"
-        class="weboc-pane-header tw:@max-lg:flex-wrap"
-        :class="{
-          'window-bar--low': isLow,
-          'window-bar--one-row': isOneRow,
-        }"
+        class="weboc-pane-header window-bar tw:@max-lg:flex-wrap"
+        :class="[
+          wrappingBarClasses,
+          {
+            'window-bar--low': isLow,
+            'window-bar--one-row': isOneRow,
+          },
+        ]"
       >
         <slot name="toolbar">
           <span class="tw:px-2">{{ props.title }}</span>
@@ -44,6 +47,7 @@
  * In a dashboard panel all is on one row, see `usePanelRow`.
  */
 import { computed, provide, ref, useTemplateRef } from 'vue'
+import { wrappingBarClasses } from '@/components/ui/button/variants'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import { useLowLayout } from '@/services/useLowLayout'
 import { providePanelRow } from '@/services/usePanelRow'
@@ -79,12 +83,30 @@ provide(windowBarKey, { isOpen: isLow, target, room, line })
 </script>
 
 <style scoped>
+/* Buttons that are higher for touch take the room between the rows, and that
+   below the title, so the bar does not get higher. They count as wide as small
+   ones, so it gets no extra row, and take the room that is left */
+.window-bar {
+  --higher: calc(var(--ui-control-height-bar) - var(--ui-control-height-sm));
+  row-gap: max(0px, calc(var(--ui-control-gap) - var(--higher)));
+}
+
+.window-bar > :deep([data-name='ui-icon-button']) {
+  margin-block: min(0px, calc((var(--ui-control-gap) - var(--higher)) / 2));
+}
+
 .window-bar--low {
   min-height: min(var(--ui-toolbar-height), 2.75rem);
 }
 
 .window-bar--one-row {
+  --ui-bar-button-basis: var(--ui-control-height-bar);
   flex-wrap: nowrap;
+}
+
+/* After the title and before the line */
+.window-bar--one-row > :deep([data-name='ui-icon-button']) {
+  flex-shrink: 1000;
 }
 
 .window-bar--one-row > .window-bar__space {

@@ -93,8 +93,17 @@ function moveTo(part: HTMLElement, place: HTMLElement): void {
   focused?.focus({ preventScroll: true })
 }
 
+/** An icon button of size `bar` */
+export const BAR_BUTTON = '[data-name="ui-icon-button"][data-size="bar"]'
+
 /** The least width of the title in the row, see `WindowComponent` */
 const TITLE_REM = 8
+
+/** A button with an icon is wider for touch, but only where there is room */
+function getLeastWidth(item: HTMLElement): number {
+  if (!item.matches(BAR_BUTTON)) return item.offsetWidth
+  return Number.parseFloat(getComputedStyle(item).minWidth) || item.offsetWidth
+}
 
 /**
  * The room for the line in the row of the toolbar, next to its title and its
@@ -132,7 +141,7 @@ export function useWindowBarRoom(
         used += TITLE_REM * Number.parseFloat(fontSize) + gap
       } else if (item.offsetWidth > 0) {
         const { marginInlineStart, marginInlineEnd } = getComputedStyle(item)
-        used += item.offsetWidth + gap
+        used += getLeastWidth(item) + gap
         used += Number.parseFloat(marginInlineStart) || 0
         used += Number.parseFloat(marginInlineEnd) || 0
       }

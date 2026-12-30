@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { announcer, recordAnnouncements } from './announcements'
 import { expectNoViolations } from './axe'
+import { measureTouchAreas } from './touchAreas'
 
 const story = 'layouts/DefaultLayout/Page'
 const phone = { width: 390, height: 800 }
@@ -275,6 +276,36 @@ for (const [color, rgb] of [
     await expect(content.locator('..')).not.toHaveCSS('background-color', rgb)
   })
 }
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true })
+
+  for (const viewport of [narrowest, phone, { width: 1024, height: 800 }]) {
+    test(`a finger hits the mark and what is beside it at ${viewport.width} px`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize(viewport)
+      const network = await mockFews(page)
+      await mount(story)
+      await loseConnection(page, network)
+      await expect(mark(page)).toBeInViewport({ ratio: 1 })
+
+      const report = await measureTouchAreas(page.getByRole('banner'))
+      const { small, overlaps, covered } = report
+      expect({ small, overlaps, covered }).toEqual({
+        small: [],
+        overlaps: [],
+        covered: [],
+      })
+      const { width, height } = report.areas.find(({ name }) =>
+        name.startsWith('No connection'),
+      )!
+      expect(width).toBeGreaterThanOrEqual(43)
+      expect(height).toBeGreaterThanOrEqual(43)
+    })
+  }
+})
 
 test.describe('the classic layout on a touch screen, in German', () => {
   test.use({ hasTouch: true, isMobile: true })
