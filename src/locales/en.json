@@ -698,6 +698,7 @@
     "outside": "No drawing for {time}.",
     "showingLatest": "Showing the latest.",
     "listFailed": "Could not load the list of drawings.",
+    "actionNotSupported": "Action '{type}' not supported yet.",
     "actionFailed": "Could not load the action of “{object}”. Try again.",
     "retry": "Retry"
   },

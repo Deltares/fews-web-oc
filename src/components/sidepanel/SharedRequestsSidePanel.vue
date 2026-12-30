@@ -195,6 +195,7 @@ import { axisBottom, axisLeft, line, scaleLinear, scaleTime, select } from 'd3'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useResizeObserver } from '@vueuse/core'
+import { localeMessagesRevision } from '@/plugins/i18n'
 import {
   clearEndedSharedRequestHistory,
   sharedRequestHistory,
@@ -221,7 +222,14 @@ useResizeObserver(chartContainer, ([entry]) => {
 })
 
 watch(
-  [history, chartWidth, getDisplayTimeZone, locale],
+  [
+    history,
+    chartWidth,
+    getDisplayTimeZone,
+    locale,
+    // The texts of a language can come after the switch to it
+    localeMessagesRevision,
+  ],
   drawRequestHistoryChart,
   { flush: 'post' },
 )

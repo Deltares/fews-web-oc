@@ -57,6 +57,16 @@ function readTexts(page: Page) {
   })
 }
 
+/** The keys that are shown depend on the platform */
+function usePlatform(page: Page, platform: string) {
+  return page.addInitScript((platform) => {
+    Object.defineProperties(navigator, {
+      platform: { get: () => platform },
+      userAgentData: { get: () => undefined },
+    })
+  }, platform)
+}
+
 /** The texts that are neither German, nor one of the `data` of the story */
 async function findOtherTexts(page: Page, data: RegExp[] = []) {
   const known = [...sameInGerman, ...data, ...germanTexts]
@@ -65,17 +75,28 @@ async function findOtherTexts(page: Page, data: RegExp[] = []) {
   return texts.filter((text) => !known.some((pattern) => pattern.test(text)))
 }
 
-test('the page around the content', async ({ mount, page }) => {
-  const data = [
-    /^(Forecasts|Manual|Inland|Coastal|Inland – .*|Delft-FEWS Web OC logo|⁦⌘K⁩|Ctrl.*)$/,
-    // With their keys
-    /^(Suchen|Tastenkombinationen) (\P{L}|Ctrl|K)+$/u,
-  ]
-  await page.route('**/test-fews/**', (route) => route.fulfill({ json: {} }))
-  await mount(story, { screen: 'layout' })
-  await expect(page.getByRole('link', { name: 'Zum Inhalt' })).toBeAttached()
-  expect(await findOtherTexts(page, data)).toEqual([])
-})
+for (const [platform, keys] of [
+  ['MacIntel', '⌘K'],
+  ['Linux x86_64', 'Ctrl+K'],
+]) {
+  test(`the page around the content, on ${platform}`, async ({
+    mount,
+    page,
+  }) => {
+    const data = [
+      /^(Forecasts|Manual|Inland|Coastal|Inland – .*|Delft-FEWS Web OC logo)$/,
+      /^\u2066(⌘K|Ctrl\+K)\u2069$/,
+      /^Suchen \u2066(⌘K|Ctrl\+K)\u2069$/,
+      /^Tastenkombinationen \(\u2066\?\u2069\)$/,
+    ]
+    await usePlatform(page, platform)
+    await page.route('**/test-fews/**', (route) => route.fulfill({ json: {} }))
+    await mount(story, { screen: 'layout' })
+    await expect(page.getByRole('link', { name: 'Zum Inhalt' })).toBeAttached()
+    await expect(page.getByText(keys)).toBeAttached()
+    expect(await findOtherTexts(page, data)).toEqual([])
+  })
+}
 
 test('the search dialog', async ({ mount, page }) => {
   const data = [/^(Rivers|Rhine|Meuse|Basin|Gauge \w)$/, /^\/topology\//]
