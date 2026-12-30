@@ -263,12 +263,15 @@ const readTitles = (page: Page) =>
         `[data-scale][data-position="${side}"] > g > text:not([transform])`,
       ),
     )
-    if (!left || !right) return { left: '', right: '', apart: false }
+    if (!left || !right) {
+      return { left: '', right: '', apart: false, width: 0 }
+    }
     const [a, b] = [left, right].map((title) => title.getBoundingClientRect())
     const chart = left.closest('svg')!.getBoundingClientRect()
     return {
       left: left.textContent!,
       right: right.textContent!,
+      width: chart.width,
       apart:
         a.right <= b.left &&
         a.left >= chart.left - 0.5 &&
@@ -291,9 +294,11 @@ test('two value axes share the row of their titles', async ({
   const component = await mount(story, { ...props, width: '700px' })
   await expect
     .poll(() => readTitles(page))
-    .toEqual({ left: leftTitle, right: rightTitle, apart: true })
+    .toMatchObject({ left: leftTitle, right: rightTitle, apart: true })
   for (const width of [160, 260, 320, 400]) {
     await component.update({ ...props, width: `${width}px` })
+    // Not the titles of the previous width
+    await expect.poll(async () => (await readTitles(page)).width).toBe(width)
     await expect
       .poll(async () => {
         const { left, right, apart } = await readTitles(page)
@@ -311,7 +316,7 @@ test('two value axes share the row of their titles', async ({
   await component.update({ ...props, width: '700px' })
   await expect
     .poll(() => readTitles(page))
-    .toEqual({ left: leftTitle, right: rightTitle, apart: true })
+    .toMatchObject({ left: leftTitle, right: rightTitle, apart: true })
 })
 
 const chosenTime = (page: Page) => page.locator('[data-cross-section-value]')

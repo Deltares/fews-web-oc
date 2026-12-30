@@ -264,6 +264,15 @@ beta stalls (see risks).
   in portrait get the phone layout, a tablet in landscape (1024px and up) and
   a small laptop the desktop one. Decided in #2448/#2417; < 1024 (`lg`) was
   the alternative.
+- **A low window is below 500px high** (`isLow`, `lowWindowHeight`), with every
+  pointer: a phone on its side, a tiled window, a laptop at 200% zoom. It does
+  not become low because of the keyboard of a field that has the focus. The app
+  bar is then at most 44px high, without the logo and the wide search field;
+  the run line shares the row of the toolbar of the charts (`useWindowBar`);
+  one chart fills the height; the legend of the map is beside the time slider.
+  Displays ask `useLowLayout()`, which is never true in a dashboard: that keeps
+  its grid and its panels. Full-screen dialogs use the same limit on the real
+  height (`isLowHeight`), so also when a keyboard makes the window low.
 - **All `useDisplay()` callers are migrated** to `useBreakpoints`; there is no
   `useDisplay` import left in `src/` or the tests. The names match, the
   pixels do not, so each caller changes at the widths below (Vuetify 4.3:

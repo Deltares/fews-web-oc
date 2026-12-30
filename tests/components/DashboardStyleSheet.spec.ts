@@ -186,6 +186,12 @@ test.describe('a style sheet of which the rules cannot be read', () => {
   })
 
   const unread = 'does not place the panels'
+  // Columns without areas, and each panel in a place of its own
+  const ownPlaces = `.dashboard-container { grid-template-columns: 1fr 1fr }
+    .dashboard-panel:nth-of-type(1) { grid-area: 1 / 1 !important }
+    .dashboard-panel:nth-of-type(2) { grid-area: 1 / 2 !important }
+    .dashboard-panel:nth-of-type(3) { grid-area: 2 / 1 !important }
+    .dashboard-panel:nth-of-type(4) { grid-area: 2 / 2 !important }`
 
   test(`has failed when it ${unread}`, async ({ mount, page }) => {
     await answerWith(page, 'text/css', 'body { margin: 0 }')
@@ -201,14 +207,7 @@ test.describe('a style sheet of which the rules cannot be read', () => {
   for (const [name, css] of [
     ['areas', grid],
     ['no grid', '.dashboard-area .dashboard-container { display: flex }'],
-    [
-      'places of its own',
-      `.dashboard-container { grid-template-columns: 1fr 1fr }
-       .dashboard-panel:nth-of-type(1) { grid-area: 1 / 1 !important }
-       .dashboard-panel:nth-of-type(2) { grid-area: 1 / 2 !important }
-       .dashboard-panel:nth-of-type(3) { grid-area: 2 / 1 !important }
-       .dashboard-panel:nth-of-type(4) { grid-area: 2 / 2 !important }`,
-    ],
+    ['places of its own', ownPlaces],
   ]) {
     test(`is kept with ${name}`, async ({ mount, page }) => {
       await answerWith(page, 'text/css', css)
@@ -218,4 +217,37 @@ test.describe('a style sheet of which the rules cannot be read', () => {
       await expect(message(page)).toHaveCount(0)
     })
   }
+
+  test('is kept when it hides panels', async ({ mount, page }) => {
+    await answerWith(
+      page,
+      'text/css',
+      `${ownPlaces}
+       .dashboard-panel:nth-of-type(n + 3) { display: none !important }`,
+    )
+    await mount(story)
+    await expect(panels(page).nth(1)).toBeVisible()
+    await expect(panels(page).nth(2)).toBeHidden()
+    await expect(message(page)).toHaveCount(0)
+  })
+
+  test('is kept when a panel is enlarged while it is tried again', async ({
+    mount,
+    page,
+  }) => {
+    let status = 404
+    await page.route('**/test-fews/**/story-dashboard.css*', (route) =>
+      route.fulfill({ status, contentType: 'text/css', body: ownPlaces }),
+    )
+    await mount(story)
+    await expect(message(page)).toBeVisible()
+    const panel = panels(page).nth(1)
+    await panel.getByRole('button', { name: /^Enlarge / }).click()
+    status = 200
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(message(page)).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect.poll(() => places(page)).toBe(4)
+    await expect(message(page)).toHaveCount(0)
+  })
 })

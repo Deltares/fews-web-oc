@@ -5,27 +5,27 @@ import { ref } from 'vue'
 import { isPhoneScreen, usePhoneControls } from '@/services/usePhoneControls'
 import { useUserSettingsStore } from '@/stores/userSettings'
 
-const screen = vi.hoisted(() => ({ width: 390, height: 844 }))
+const screen = vi.hoisted(() => ({ width: 390 }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }))
 vi.mock('@/services/useBreakpoints', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useBreakpoints: () => ({
     width: ref(screen.width),
-    height: ref(screen.height),
+    isLow: ref(false),
     coarsePointer: ref(true),
   }),
 }))
 
 describe('isPhoneScreen', () => {
   it.each([
-    ['a phone', 390, 844, true, true],
-    ['a phone on its side', 932, 430, true, true],
-    ['a narrow window on a desktop', 500, 900, false, true],
-    ['a low window on a desktop', 900, 400, false, false],
-    ['a tablet', 820, 1180, true, false],
-    ['a tablet on its side with its keyboard', 1180, 400, true, false],
-  ])('%s: %d x %d', (_, width, height, coarsePointer, expected) => {
-    expect(isPhoneScreen({ width, height, coarsePointer })).toBe(expected)
+    ['a phone', 390, false, true, true],
+    ['a phone on its side', 932, true, true, true],
+    ['a narrow window on a desktop', 500, false, false, true],
+    ['a low window on a desktop', 900, true, false, false],
+    ['a tablet', 820, false, true, false],
+    ['a tablet on its side with its keyboard', 1180, true, true, false],
+  ])('%s: %d wide, low %s', (_, width, isLow, coarsePointer, expected) => {
+    expect(isPhoneScreen({ width, isLow, coarsePointer })).toBe(expected)
   })
 })
 

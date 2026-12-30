@@ -6,6 +6,7 @@ import {
 import type { Location, TopologyNode } from '@deltares/fews-pi-requests'
 import {
   computed,
+  defineAsyncComponent,
   defineComponent,
   h,
   type PropType,
@@ -24,7 +25,9 @@ import {
 import DisplayTabs from '@/components/DisplayTabs.vue'
 import HtmlDisplay from '@/components/general/HtmlDisplay.vue'
 import WindowTitle from '@/components/general/WindowTitle.vue'
+import TimeSeriesSplit from '@/components/timeseries/TimeSeriesSplit.vue'
 import TopologySidePanel from '@/components/topology/TopologySidePanel.vue'
+import { getDefaultSettings } from '@/lib/topology/componentSettings'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import { useIsEmbedded } from '@/services/useIsEmbedded'
 import { usePageAnnouncement } from '@/services/usePageAnnouncement'
@@ -67,6 +70,31 @@ const Charts = defineComponent({
       h(WindowTitle, { class: 'tw:truncate' }, () => 'Water levels'),
       button('Zoom'),
     ]),
+})
+
+const TimeSeriesDisplay = defineAsyncComponent(
+  () => import('@/components/timeseries/TimeSeriesDisplay.vue'),
+)
+
+/** The charts of the node, with what the test answers for it */
+const RealCharts = defineComponent({
+  setup() {
+    const route = useRoute()
+    const settings = getDefaultSettings()
+    settings.charts.verticalProfileChart.enabled = false
+    settings.charts.metaDataPanel.enabled = false
+    return () => h(TimeSeriesDisplay, { nodeId: route.params.nodeId, settings })
+  },
+})
+
+/** Those charts next to a map */
+const SplitCharts = defineComponent({
+  setup: () => () =>
+    h(
+      TimeSeriesSplit,
+      { open: true, selection: 'weir', isMap: true },
+      { default: () => 'The map', 'time-series': () => h(RealCharts) },
+    ),
 })
 
 // The frame of a report is a document of its own, with its own heading
@@ -144,6 +172,16 @@ const routes: RouteRecordRaw[] = [
         ],
       },
       { path: 'series', name: 'TopologyTimeSeries', component: Charts },
+      {
+        path: 'real-series',
+        name: 'TopologyRealTimeSeries',
+        component: RealCharts,
+      },
+      {
+        path: 'split-series',
+        name: 'TopologySplitTimeSeries',
+        component: SplitCharts,
+      },
       { path: 'reports', name: 'TopologyReports', component: Reports },
       { path: 'dashboard', name: 'TopologyDashboard', component: Dashboard },
     ],

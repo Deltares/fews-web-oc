@@ -54,4 +54,32 @@ describe('createChosenTimeFormat', () => {
     })
     expect([...widths]).toEqual(['00 Dec 0000, 00:00'])
   })
+
+  it('allows for an hour of two digits on a 12-hour clock anywhere', () => {
+    const zones = [
+      'UTC',
+      'Europe/Amsterdam',
+      'America/Los_Angeles',
+      'Asia/Kolkata',
+      'Asia/Kathmandu',
+      'Australia/Eucla',
+      'Pacific/Kiritimati',
+      'Pacific/Pago_Pago',
+    ]
+    for (const timeZone of zones) {
+      const { format } = new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+      const texts = new Set<string>()
+      createChosenTimeFormat({
+        ...options,
+        formatFull: format,
+        getTextWidth: (text) => (texts.add(text.replaceAll(/\s/g, ' ')), 0),
+      })
+      expect(texts, timeZone).toContain('00:00 AM')
+      expect(texts, timeZone).toContain('00:00 PM')
+    }
+  })
 })

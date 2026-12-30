@@ -12,11 +12,14 @@ export interface ChosenTimeLabelOptions {
 }
 
 /**
- * Times with every month, and with a day and an hour of two digits in every
- * time zone, for the widest label that a locale can write
+ * Times with every month and a day of two digits, for the widest label that a
+ * locale can write. One hour in every three gives each time zone an hour of two
+ * digits, also on a 12-hour clock, both before and after noon.
  */
 const WIDEST_TIMES = Array.from({ length: 12 }, (_, month) =>
-  [0, 6, 10, 12, 18, 22].map((hour) => Date.UTC(2000, month, 20, hour, 58)),
+  Array.from({ length: 8 }, (_, part) =>
+    Date.UTC(2000, month, 20, part * 3, 58),
+  ),
 ).flat()
 
 /** The text of the label below the plot: without the year in a narrow plot */

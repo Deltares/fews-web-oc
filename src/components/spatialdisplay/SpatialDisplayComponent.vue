@@ -89,6 +89,9 @@
         :isPicture="independentContext"
         :bottom="offsetBottomControls"
         :slider="legendSlider"
+        :isLow="isLow"
+        :canBeBesideSlider="isLow && hasTimeSlider"
+        @sliderStart="sliderStart = $event"
         :hasReadout="!!pointText"
         :isReadoutPending="isPointPending"
         :readoutSubject="pointSubject"
@@ -450,6 +453,8 @@
       v-model:held="isTimeHeld"
       v-model:showSnapshotFrames="showTimeSnapshotFrames"
       class="spatial-display__slider"
+      :class="{ 'spatial-display__slider--low': isLow }"
+      :style="{ left: sliderStart && `${sliderStart}px` }"
       :isLoading="isLoading"
       :pictureDate="pictureTime"
       :auto-play="!independentContext && settings.wmsLayer.autoPlay"
@@ -586,6 +591,7 @@ import {
   provideColourScalesStore,
   useColourScalesStore,
 } from '@/stores/colourScales'
+import { useLowLayout } from '@/services/useLowLayout'
 import { usePhoneControls } from '@/services/usePhoneControls'
 import { useTaskRunSelection } from '@/services/useTaskRunSelection'
 import { useHiddenLocationKinds } from '@/services/useHiddenLocationKinds'
@@ -704,6 +710,9 @@ const emit = defineEmits([
 
 const { t, locale } = useI18n()
 const phoneControls = usePhoneControls()
+const hasLowLayout = useLowLayout()
+/** Not in a picture, which has a size of its own */
+const isLow = computed(() => hasLowLayout.value && !props.independentContext)
 
 const debouncedSetLayerOptions = debounce(setLayerOptions, 240, {
   leading: true,
@@ -1699,10 +1708,15 @@ const legendNote = computed(() => {
   return top === undefined ? '' : t('wms.valuesAbove', { value: top })
 })
 
+const hasTimeSlider = computed(
+  () => !!showDateTimeSlider.value && !!props.times?.length,
+)
+/** In a low window the slider starts after the legend, when both fit */
+const sliderStart = ref<number>()
 // Clear of the date time slider, whose buttons are --ui-control-height high
 // (32px compact, 40px comfortable, 44px touch), with marks above its track
 const offsetBottomControls = computed(() => {
-  if (!showDateTimeSlider.value || !props.times?.length) return '0px'
+  if (!hasTimeSlider.value) return '0px'
   return showTimeSnapshotFrames.value
     ? 'calc(116px + var(--ui-control-height))'
     : 'calc(46px + var(--ui-control-height))'
@@ -2010,6 +2024,12 @@ function onCoordinateMoved(lat: number, lng: number): void {
     --datetime-slider-corner-radius: 0px;
     --datetime-slider-safe-corner-radius: 55px;
   }
+}
+
+/* Every row of the map counts. The start and the end of the slider still clear
+   the corners of the screen, and its buttons are further from them. */
+.spatial-display__slider.spatial-display__slider--low {
+  --datetime-slider-bottom-padding: max(6px, env(safe-area-inset-bottom, 0px));
 }
 
 /* The custom controls wrap before the column of MapLibre controls on the

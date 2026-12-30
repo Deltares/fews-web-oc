@@ -41,7 +41,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/services/useBreakpoints', () => ({
-  useBreakpoints: () => ({ xs: ref(false) }),
+  useBreakpoints: () => ({ xs: ref(false), isLow: ref(false) }),
 }))
 vi.mock('@/components/ui/tabs', () => {
   const Passthrough = defineComponent({
