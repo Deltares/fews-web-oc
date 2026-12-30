@@ -17,10 +17,30 @@ export interface UiScrollSection {
   /** The colour token of the mark, such as `warning` or `error` @default 'muted' */
   color?: UiIconColor
   /**
-   * Longer and thicker than the other marks, also while it is not pointed
-   * at: for a section to look at, so that not only its colour tells
+   * Longer than the other marks, also while it is not pointed at, and for a
+   * section thicker too: for one to look at, so that not only its colour tells
    */
   strong?: boolean
+  /**
+   * For a strong mark: as long as the margin allows, for the worst of them,
+   * so that two kinds of strong marks differ in more than colour
+   */
+  long?: boolean
+  /**
+   * Set for a mark of a place within a section, such as a message to look at,
+   * rather than the start of one. Its line is thin, also when it is strong.
+   * The previous and next buttons and the name of the section on touch skip it.
+   */
+  place?: {
+    /** How many rows it covers, from `index` */
+    rows: number
+    /**
+     * When not all marks fit but all of these do, they go before the sections,
+     * else after them; other places go last. Of places that do not all fit,
+     * those at the start of the list are taken.
+     */
+    first?: boolean
+  }
 }
 
 /** What UiScrollMarks needs of its list; UiVirtualList exposes it */
@@ -37,9 +57,11 @@ export interface UiScrollMarksList {
 }
 
 /**
- * At most `max` of the sections, in their order. The one with the id `keep`
- * goes first, then those with a higher priority; of a priority that does not
- * fit as a whole, an even spread is taken.
+ * At most `max` of the sections and places, in the order of the list. The one
+ * with the id `keep` is always among them. When not all fit: the places that
+ * go first if there is room for all of them; then the sections with a higher
+ * priority, and of a priority that does not fit as a whole an even spread;
+ * then places from the start of the list, those that go first before others.
  */
 export function pickMarks(
   sections: readonly UiScrollSection[],
@@ -47,42 +69,79 @@ export function pickMarks(
   keep?: string | null,
 ): UiScrollSection[] {
   if (sections.length <= max) return [...sections]
-  const rank = (section: UiScrollSection) =>
-    section.id === keep ? Infinity : (section.priority ?? 0)
-  const marks: UiScrollSection[] = []
-  for (const key of [...new Set(sections.map(rank))].sort(descending)) {
-    const group = sections.filter((section) => rank(section) === key)
-    const count = Math.min(group.length, max - marks.length)
-    for (let i = 0; i < count; i++) {
-      marks.push(group[Math.floor((i * group.length) / count)])
+  const kept = sections.filter(({ id }) => id === keep)
+  const marks = new Set(kept.slice(0, Math.max(max, 0)))
+  const room = () => Math.max(max - marks.size, 0)
+  const isNew = (section: UiScrollSection) => !marks.has(section)
+  const takeFromStart = (candidates: UiScrollSection[]) => {
+    for (const section of candidates.filter(isNew).slice(0, room())) {
+      marks.add(section)
     }
   }
-  return marks.sort((a, b) => a.index - b.index)
+
+  const first = sections.filter(({ place }) => place?.first)
+  if (first.filter(isNew).length <= room()) takeFromStart(first)
+
+  const starts = sections.filter((s) => !s.place && isNew(s))
+  const priorities = new Set(starts.map(({ priority }) => priority ?? 0))
+  for (const priority of [...priorities].sort((a, b) => b - a)) {
+    const group = starts.filter((s) => (s.priority ?? 0) === priority)
+    const count = Math.min(group.length, room())
+    for (let i = 0; i < count; i++) {
+      marks.add(group[Math.floor((i * group.length) / count)])
+    }
+  }
+
+  // Those that did not all fit fill the room, so then no others follow
+  takeFromStart(first)
+  takeFromStart(sections.filter((s) => s.place && !s.place.first))
+  return sections.filter((section) => marks.has(section))
 }
 
-// Not a difference: that of two infinite ranks is no number
-function descending(a: number, b: number): number {
-  if (a === b) return 0
-  return a < b ? 1 : -1
-}
-
-/** The ids of the marks of which a part is in view, up to the next mark */
+/**
+ * The ids of the marks of which a part is in view: that of a section up to the
+ * next section, that of a place as far as its rows go
+ */
 export function marksInView(
   marks: readonly UiScrollSection[],
   list: Pick<UiScrollMarksList, 'size' | 'offsetOf'>,
   scrollTop: number,
   height: number,
 ): Set<string> {
-  const startOf = (position: number) =>
-    position < marks.length ? list.offsetOf(marks[position].index) : list.size
-  return new Set(
-    marks
-      .filter(
-        (_, position) =>
-          startOf(position) < scrollTop + height &&
-          startOf(position + 1) > scrollTop + 1,
-      )
-      .map(({ id }) => id),
+  const ids: string[] = []
+  // From the last on, so that each section knows where the next one starts
+  let end = list.size
+  for (let position = marks.length - 1; position >= 0; position--) {
+    const mark = marks[position]
+    const start = list.offsetOf(mark.index)
+    const stop = mark.place ? endOfPlace(mark, list) : end
+    if (start < scrollTop + height && stop > scrollTop + 1) ids.push(mark.id)
+    if (!mark.place) end = start
+  }
+  return new Set(ids.toReversed())
+}
+
+// A list gives 0 for the row after its last
+function endOfPlace(
+  { index, place }: UiScrollSection,
+  list: Pick<UiScrollMarksList, 'size' | 'offsetOf'>,
+): number {
+  return list.offsetOf(index + (place?.rows ?? 1)) || list.size
+}
+
+/**
+ * The mark at `scrollTop`, the top of the view: a place while its rows are
+ * there, else the section
+ */
+export function markAt(
+  marks: readonly UiScrollSection[],
+  list: Pick<UiScrollMarksList, 'size' | 'offsetOf'>,
+  scrollTop: number,
+): UiScrollSection | undefined {
+  return marks.findLast(
+    (mark) =>
+      list.offsetOf(mark.index) <= scrollTop + 1 &&
+      (!mark.place || endOfPlace(mark, list) > scrollTop + 1),
   )
 }
 

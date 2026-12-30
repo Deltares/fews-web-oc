@@ -69,7 +69,7 @@
       </template>
     </UiVirtualList>
     <UiScrollMarks
-      aria-label="Days"
+      :aria-label="t('logDisplay.marks')"
       :sections="daySections"
       :list="virtualScroll"
     />
@@ -93,6 +93,7 @@ import UiTextField from '@/components/ui/field/UiTextField.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import PanelRefreshFooter from '@/components/sidepanel/PanelRefreshFooter.vue'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import LogItem from '@/components/logdisplay/LogItem.vue'
 import LogLevelFilter from '@/components/logdisplay/LogLevelFilter.vue'
 import LogTypeFilter from '@/components/logdisplay/LogTypeFilter.vue'
@@ -129,6 +130,7 @@ const props = defineProps<Props>()
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 
+const { t } = useI18n()
 const { preferredUsername } = useCurrentUser()
 const { workflows } = useAvailableWorkflowsStore()
 
