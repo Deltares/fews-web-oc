@@ -1,9 +1,9 @@
 <template>
   <div
-    v-if="time !== undefined || sharedUnit"
+    v-if="timeText !== undefined || sharedUnit"
     class="tw:mb-1 tw:flex tw:justify-between tw:gap-4 tw:px-2 tw:text-muted"
   >
-    <span>{{ time === undefined ? '' : d(time, 'dateTime') }}</span>
+    <span data-legend-list-time>{{ timeText }}</span>
     <span>{{ sharedUnit }}</span>
   </div>
   <UiToolbarItems
@@ -76,7 +76,6 @@ import {
   UiToolbarItems,
 } from '@/components/ui/toolbar'
 import { focusRingClasses } from '@/components/ui/button/variants'
-import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import type { LegendItem } from '@/lib/charts/v5/legend'
 import type { LegendValue } from '@/lib/charts/v5/legendValues'
 import type { LevelReport } from '@/lib/charts/v5/levelReport'
@@ -88,8 +87,8 @@ import { useLegendValueText } from '@/lib/charts/v5/useLegendValueText'
 const props = defineProps<{
   items: LegendItem[]
   values?: Map<string, LegendValue>
-  /** The selected time in milliseconds */
-  time?: number
+  /** What the values are of: the selected time, or the place of a finger */
+  timeText?: string
   /** A finger has no Alt key, so each series gets a button instead */
   touch?: boolean
   /** When the series are above the levels; only called while this is open */
@@ -99,7 +98,6 @@ const props = defineProps<{
 const emit = defineEmits<{ toggle: [id: string]; isolate: [id: string] }>()
 
 const { t } = useI18n()
-const { d } = useDisplayDateFormat()
 const getText = useLegendValueText()
 
 const sharedUnit = computed(() => {

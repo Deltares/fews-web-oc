@@ -3,11 +3,12 @@
     v-if="legend.items.length > 0 && maxRows > 0"
     ref="root"
     class="chart-legend"
-    :class="
+    :class="[
       overlay
         ? 'overlay tw:border tw:border-solid tw:border-(--ui-border) tw:bg-surface tw:rounded-control'
-        : 'tw:relative tw:px-2 tw:py-0.5'
-    "
+        : 'tw:relative tw:px-2 tw:py-0.5',
+      timeBeside ? 'tw:relative tw:flex tw:items-start tw:gap-2' : '',
+    ]"
     :style="cornerWidth ? { paddingInlineEnd: `${cornerWidth}px` } : undefined"
   >
     <div
@@ -17,14 +18,24 @@
       :title="legend.title"
     >
       <span class="tw:truncate">{{ title.start }}</span
-      ><span v-if="title.end" class="tw:shrink-0">{{ ` ${title.end}` }}</span>
+      ><span v-if="title.end" class="tw:shrink-0">{{ ` ${title.end}` }}</span
+      ><span
+        v-if="readingText"
+        class="tw:shrink-0 tw:ps-2 tw:font-normal tw:text-muted"
+        data-legend-time
+        >{{ readingText }}</span
+      >
     </div>
     <UiToolbarItems
       ref="list"
       :label="legend.title ?? t('charts.legend')"
       :orientation="overlay ? 'vertical' : 'horizontal'"
       class="tw:flex! tw:min-w-0 tw:gap-1!"
-      :class="overlay ? 'tw:items-start! tw:gap-0!' : 'tw:flex-wrap'"
+      :class="[
+        overlay ? 'tw:items-start! tw:gap-0!' : 'tw:flex-wrap tw:content-start',
+        timeBeside ? 'tw:flex-1' : '',
+      ]"
+      :style="kept ? { minHeight: `${kept.height}px` } : undefined"
     >
       <ChartLegendEntry
         v-for="item in shownItems"
@@ -81,7 +92,7 @@
         <ChartLegendList
           :items="legend.items"
           :values="values"
-          :time="time"
+          :time-text="timeText"
           :touch="isTouch"
           :get-level-report="hasLevels ? getLevelReport : undefined"
           @toggle="emit('toggle', $event)"
@@ -89,6 +100,18 @@
         />
       </UiPopover>
     </UiToolbarItems>
+    <!-- Without a title the time is on the row of the first entries, or on that
+         of the button in a legend on the plot -->
+    <span
+      v-if="timeBeside"
+      class="tw:shrink-0 tw:text-muted tw:leading-(--ui-control-height-sm)"
+      :class="{
+        'tw:pe-2': overlay,
+        'tw:absolute tw:end-0 tw:bottom-0': overlay && hasMore,
+      }"
+      data-legend-time
+      >{{ readingText }}</span
+    >
     <!-- The entries that are not shown whole, only to know how wide they are -->
     <div v-if="!overlay" ref="measure" class="measure" aria-hidden="true">
       <ChartLegendEntry
@@ -150,7 +173,12 @@ const props = defineProps<{
   reserveValues?: boolean
   /** Whether the selected time is in view; else that room is empty */
   showValues?: boolean
-  time?: number
+  /** What the values are of */
+  timeText?: string
+  /** The values are of a place that is read with a finger, for a short time */
+  reading?: boolean
+  /** Which time that is, when the plot has another one as well */
+  readingText?: string
   maxRows: number
   /** Changes with the width of the legend */
   width: number
@@ -197,6 +225,11 @@ const shownItems = computed(() => {
     (_, index) => index < count || index >= items.length - pinned,
   )
 })
+/** On the button for the legend there is no room for it; its list has it */
+const timeBeside = computed(
+  () =>
+    !!props.readingText && props.legend.title === undefined && !props.collapsed,
+)
 /** Changes only when other entries are shown */
 const shownIds = computed(() =>
   JSON.stringify(shownItems.value.map(({ id }) => id)),
@@ -288,6 +321,29 @@ function shorten(entry: HTMLElement, maxWidth: number) {
   )
 }
 
+/** How the legend was, so the plot does not move under the finger that reads */
+const kept = ref<{ height: number; rows: number }>()
+
+watch(
+  () => props.reading,
+  (reading) => {
+    const list = root.value?.querySelector<HTMLElement>('[role="toolbar"]')
+    kept.value = undefined
+    if (!reading || !list || props.overlay) return
+    const tops = [
+      ...list.querySelectorAll<HTMLElement>(
+        '[data-legend-entry], [data-legend-more]',
+      ),
+    ].map((element) => element.getBoundingClientRect().top)
+    if (tops.length === 0) return
+    kept.value = {
+      height: list.getBoundingClientRect().height,
+      rows: new Set(tops.map(Math.round)).size,
+    }
+  },
+  { flush: 'pre' },
+)
+
 function fit() {
   const list = root.value?.querySelector<HTMLElement>('[role="toolbar"]')
   const more = measure.value?.querySelector('[data-legend-more-size]')
@@ -315,7 +371,7 @@ function fit() {
     moreWidth: getWidth(more),
     gap: Number.parseFloat(style.columnGap) || 0,
     available,
-    maxRows: props.maxRows,
+    maxRows: Math.min(props.maxRows, kept.value?.rows ?? Infinity),
     alwaysMore: alwaysMore.value,
     pinned: pinnable,
   })
@@ -356,6 +412,8 @@ watch(
     ]),
     ...[...props.valueRooms.values()].flat(2),
     props.reserveValues,
+    props.reading,
+    timeBeside.value,
     props.maxRows,
     props.width,
     props.cornerWidth,
