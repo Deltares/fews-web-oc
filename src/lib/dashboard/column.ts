@@ -47,11 +47,12 @@ export interface ColumnContent {
 export function isGridTooNarrow(
   width: number,
   panelWidths: number[],
-  grid: { width: number; canScroll: boolean } = { width, canScroll: false },
+  grid?: { width: number; canScroll: boolean },
 ): boolean {
   if (width >= COLUMN_BELOW_PX) return false
-  if (!grid.canScroll && grid.width > width + CUT_OFF_PX) return true
-  const fits = grid.width <= width
+  const gridWidth = grid?.width ?? width
+  if (!grid?.canScroll && gridWidth > width + CUT_OFF_PX) return true
+  const fits = gridWidth <= width
   const limit = fits
     ? Math.min(MIN_PANEL_WIDTH_PX, FULL_WIDTH_SHARE * width)
     : MIN_PANEL_WIDTH_PX
