@@ -124,10 +124,16 @@ export const Acknowledged = defineComponent({
   props: frameProps,
   setup(props) {
     // Today's error and warning and one of yesterday are acknowledged
+    const levels: Record<number, string> = {
+      1: 'ERROR',
+      3: 'WARN',
+      10: 'ERROR',
+      18: 'ERROR',
+    }
     const messages = logs.slice(0, 24).map((log, i) => ({
       ...log,
       user: 'Forecaster',
-      level: [1, 10, 18].includes(i) ? 'ERROR' : i === 3 ? 'WARN' : 'INFO',
+      level: levels[i] ?? 'INFO',
       eventAcknowledged: [1, 3, 10].includes(i),
     }))
     mockFewsRequests(() => ({ logs: messages, taskRuns: [], workflows: [] }))
