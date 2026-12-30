@@ -56,6 +56,41 @@ function isTextInCell(locator: Locator) {
   })
 }
 
+/**
+ * Where the parts of the lowest header row are, in px from the top of the
+ * header: the ends of the names and of the coloured lines, and the middles of
+ * the buttons
+ */
+function headerEdges(component: Locator) {
+  return component.locator('thead').evaluate((thead) => {
+    const top = thead.getBoundingClientRect().top
+    const boxes = (selector: string) =>
+      [...thead.querySelectorAll(`tr:last-child ${selector}`)].map((element) =>
+        element.getBoundingClientRect(),
+      )
+    const names = boxes(':is(.table-column-header, .ui-table__sort-button)')
+    return {
+      names: names.map((box) => box.bottom - top),
+      nameHeights: names.map((box) => box.height),
+      lines: boxes('.ui-table__column-accent').map((box) => box.bottom - top),
+      buttons: boxes('.ui-table__actions button').map(
+        (box) => (box.top + box.bottom) / 2 - top,
+      ),
+    }
+  })
+}
+
+function spread(values: number[]) {
+  return Math.max(...values) - Math.min(...values)
+}
+
+function expectOneHeight(edges: Awaited<ReturnType<typeof headerEdges>>) {
+  for (const heights of [edges.names, edges.lines, edges.buttons]) {
+    expect(heights.length).toBeGreaterThan(5)
+    expect(spread(heights)).toBeLessThan(1)
+  }
+}
+
 function width(locator: Locator) {
   return locator.evaluate((element) => element.getBoundingClientRect().width)
 }
@@ -191,8 +226,6 @@ test.describe('columns of the time series table', () => {
             elements.map((element) => element.getBoundingClientRect()[side]),
           edge,
         )
-    const spread = (values: number[]) =>
-      Math.max(...values) - Math.min(...values)
 
     // One of the groups has a name of two lines
     const groups = await edges('thead .table-header-name--group', 'top')
@@ -205,24 +238,120 @@ test.describe('columns of the time series table', () => {
     expect(spread(names)).toBeLessThan(1)
   })
 
-  test('in a header with buttons, a column name stays centred beside its button', async ({
+  for (const { title, story, props } of [
+    { title: 'names of one and two lines', story: columns, props: {} },
+    {
+      title: 'touch density, in German',
+      story: columns,
+      props: { density: 'touch', locale: 'de', width: '390px' },
+    },
+    { title: 'notes under the names', story: forecast, props: {} },
+  ]) {
+    test(`in a header with buttons, names and lines end at one height: ${title}`, async ({
+      mount,
+    }) => {
+      const component = await mount(story, { ...props, editable: true })
+      const button = component
+        .locator('thead')
+        .getByRole('button', { name: /^Edit / })
+        .nth(1)
+      await expect(button).toBeVisible()
+      const before = await headerEdges(component)
+      expectOneHeight(before)
+      // The names differ in height
+      expect(spread(before.nameHeights)).toBeGreaterThan(5)
+
+      // The fields of the edited series get their names in a line of its own:
+      // the names of the series and the buttons stay where they were
+      await button.click()
+      const save = component.locator('thead').getByRole('button', {
+        name: 'Save',
+      })
+      await expect(save).toBeVisible()
+      const after = await headerEdges(component)
+      expectOneHeight(after)
+      expect(Math.abs(after.names[0] - before.names[0])).toBeLessThan(1)
+      expect(Math.abs(after.buttons[0] - before.buttons[0])).toBeLessThan(1)
+      expect(after.lines[0]).toBeGreaterThan(after.names[0] + 10)
+    })
+  }
+
+  for (const { title, story, props, edited } of [
+    {
+      title: 'beside names with more notes',
+      story: forecast,
+      props: {},
+      edited: 'ntu-alpha-hindcast',
+    },
+    {
+      title: 'beside a name of four lines',
+      story: columns,
+      props: { kind: 'tall' },
+      edited: 'short',
+    },
+  ]) {
+    test(`no name moves when editing starts and stops: ${title}`, async ({
+      mount,
+    }) => {
+      const component = await mount(story, { ...props, editable: true })
+      const cell = header(component, edited)
+      const edit = cell.getByRole('button', { name: /^Edit / })
+      await expect(edit).toBeVisible()
+      const before = await headerEdges(component)
+      const expectSameNames = async () => {
+        const { names, lines } = await headerEdges(component)
+        expect(spread(lines)).toBeLessThan(1)
+        expect(names).toHaveLength(before.names.length)
+        for (const name of names) {
+          expect(Math.abs(name - before.names[0])).toBeLessThan(1)
+        }
+      }
+      await expectSameNames()
+
+      await edit.click()
+      await expect(cell.getByRole('button', { name: 'Save' })).toBeVisible()
+      await expectSameNames()
+
+      await cell.getByRole('button', { name: 'Cancel' }).click()
+      await expect(edit).toBeVisible()
+      await expectSameNames()
+    })
+  }
+
+  test('the buttons to insert a row stay clear of the first row', async ({
     mount,
   }) => {
     const component = await mount('table/TimeSeriesTable/NonEquidistantRows')
-    const middle = async (locator: Locator) => {
-      const box = (await locator.boundingBox())!
-      return box.y + box.height / 2
-    }
-    const cell = component
-      .getByRole('columnheader')
-      .filter({ hasText: 'Editable series 1' })
-    const button = await middle(cell.getByRole('button', { name: /^Edit / }))
-    const text = await middle(cell.locator('.table-column-header'))
-    expect(Math.abs(text - button)).toBeLessThan(2)
-    const date = component.getByRole('columnheader', { name: 'Date' })
-    expect(
-      Math.abs((await middle(date.getByRole('button'))) - button),
-    ).toBeLessThan(2)
+    const thead = component.locator('thead')
+    await thead
+      .getByRole('button', { name: /^Edit / })
+      .first()
+      .click()
+    const insert = thead.getByRole('button', { name: /^Insert row before/ })
+    await expect(insert).toBeVisible()
+    const { names, buttons } = await headerEdges(component)
+    expect(spread(names)).toBeLessThan(1)
+    expect(spread(buttons)).toBeLessThan(1)
+    const box = (await insert.boundingBox())!
+    const header = (await thead.boundingBox())!
+    expect(header.y + header.height - box.y - box.height).toBeGreaterThan(24)
+  })
+
+  test('the checkbox for all rows works in the low row of the groups', async ({
+    mount,
+  }) => {
+    const component = await mount(columns, { editable: true, density: 'touch' })
+    const thead = component.locator('thead')
+    await thead
+      .getByRole('button', { name: /^Edit / })
+      .first()
+      .click()
+    const target = thead.locator('.ui-table__check-target')
+    const box = (await target.boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(43)
+    // Also where it reaches into the empty cell under it
+    await target.click({ position: { x: box.width / 2, y: box.height - 2 } })
+    await expect(thead.getByRole('checkbox')).toBeChecked()
   })
 
   test('without the buttons, in read-only mode, the names end at one height', async ({
