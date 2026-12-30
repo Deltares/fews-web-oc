@@ -38,6 +38,56 @@ const areaOf = ({ areas }: TouchReport, name: string | RegExp) => {
   return area
 }
 
+/** The bars as if their buttons were as small for touch as they were drawn */
+async function setSmall(page: Page, small: boolean): Promise<void> {
+  await page.evaluate((small) => {
+    const roots = [
+      document.documentElement,
+      ...document.querySelectorAll<HTMLElement>('[data-density]'),
+    ]
+    for (const { style } of roots) {
+      if (small) {
+        style.setProperty('--ui-control-height-bar', '2rem')
+        style.setProperty('--ui-target-size', '0px')
+      } else {
+        style.removeProperty('--ui-control-height-bar')
+        style.removeProperty('--ui-target-size')
+      }
+    }
+  }, small)
+}
+
+/** Areas of 44px may not cost a row in a bar, or height of a chart */
+async function expectSameAsSmall(
+  page: Page,
+  widths: number[],
+  measure: (width: number) => Promise<unknown>,
+): Promise<void> {
+  await setSmall(page, true)
+  const small = new Map<number, unknown>()
+  for (const width of widths) {
+    let last: unknown
+    await expect(async () => {
+      const before = last
+      last = await measure(width)
+      expect(last).toEqual(before)
+    }).toPass({ intervals: [120] })
+    small.set(width, last)
+  }
+  await setSmall(page, false)
+  for (const width of widths) {
+    await expect
+      .poll(() => measure(width), { message: `${width}px`, intervals: [120] })
+      .toEqual(small.get(width))
+  }
+}
+
+const range = (from: number, to: number, step: number) =>
+  Array.from(
+    { length: Math.floor((to - from) / step) + 1 },
+    (_, index) => from + index * step,
+  )
+
 const heightOf = async (bar: Locator) =>
   Math.round((await bar.boundingBox())!.height)
 
@@ -105,6 +155,22 @@ test('the toolbar of a chart has buttons of 44px and is not higher', async ({
   expect(await heightOf(bar)).toBe(72)
 })
 
+test('the toolbar of a chart has no more rows than with small buttons', async ({
+  mount,
+  page,
+}) => {
+  await mount('timeseries/TimeSeriesWindow/Toolbar', {
+    ...touch,
+    width: '100%',
+  })
+  const bar = page.locator('.window-bar')
+  await expect(bar).toBeVisible()
+  await expectSameAsSmall(page, range(200, 560, 10), async (width) => {
+    await page.setViewportSize({ width: width + 32, height: 600 })
+    return heightOf(bar)
+  })
+})
+
 test.describe('the legend', () => {
   const story = 'charts/v5/ChartLegendV5/DisplayLegend'
   const names = ['Forecast', 'Hindcast', 'Upper', 'Measured']
@@ -137,10 +203,16 @@ test.describe('the legend', () => {
 })
 
 test.describe('the run line', () => {
-  for (const { width, runs, height } of [
+  for (const { width, runs, height, least = 43 } of [
     { width: 358, runs: 'many', height: 57 },
     { width: 700, runs: 'many', height: 45 },
     { width: 358, runs: 'nonCurrent', height: 45 },
+    // "+2" is narrow and at the start of the line
+    { width: 358, runs: 'manyCurrent', height: 57 },
+    // "+3" is above the link to the newer run, each in a line of 32px
+    { width: 381, runs: 'many', height: 65, least: 31 },
+    { width: 390, runs: 'many', height: 65, least: 31 },
+    { width: 423, runs: 'many', height: 65, least: 31 },
   ]) {
     test(`does not cut off its areas: ${runs}, ${width}px`, async ({
       mount,
@@ -157,7 +229,7 @@ test.describe('the run line', () => {
       const report = await expectNoFaults(line)
       for (const area of report.areas) {
         expect(area.width).toBeGreaterThanOrEqual(44)
-        expect(area.height).toBeGreaterThanOrEqual(44)
+        expect(area.height).toBeGreaterThanOrEqual(least)
       }
       expect(await heightOf(line)).toBe(height)
     })
@@ -165,6 +237,41 @@ test.describe('the run line', () => {
 })
 
 test.describe('a page with charts', () => {
+  for (const { height, runs, widths } of [
+    { height: 360, runs: 1, widths: range(200, 700, 20) },
+    { height: 360, runs: 3, widths: range(300, 780, 20) },
+    { height: 844, runs: 3, widths: range(300, 680, 20) },
+  ]) {
+    test(`has charts as high as with small buttons: ${runs} runs, ${height}px high`, async ({
+      mount,
+      page,
+    }) => {
+      test.slow()
+      await page.setViewportSize({ width: 640, height })
+      await page.clock.install({ time: NOW })
+      await mockCharts(page, { runs })
+      await mount('layouts/DefaultLayout/Page', {
+        start: '/topology/t/node/inland/real-series',
+      })
+      const bar = page.locator('.window-bar')
+      const line = page.getByTestId('run-line').first()
+      const plot = page
+        .locator('.chart-container > svg > rect:not([data-layer])')
+        .first()
+      await expect(plot).toBeAttached()
+      await expectSameAsSmall(page, widths, async (width) => {
+        await page.setViewportSize({ width, height })
+        await page.clock.runFor(1000)
+        return {
+          bar: await heightOf(bar),
+          line: (await heightOf(line)) > 45 ? await heightOf(line) : 'one row',
+          isInBar: (await bar.getByTestId('run-line').count()) > 0,
+          plot: await heightOf(plot),
+        }
+      })
+    })
+  }
+
   for (const { size, height } of [
     { size: phone, height: 92 },
     { size: { width: 320, height: 844 }, height: 92 },
@@ -205,10 +312,17 @@ test.describe('a page with charts', () => {
       expect((await navigation.boundingBox())!.x).toBe(0)
     }).toPass()
     const { areas } = await measureTouchAreas(navigation)
-    // The names of the nodes are of the story
-    const ours = areas.filter(({ name }) => !/Inland|Coastal/.test(name))
-    expect(ours.length).toBeGreaterThanOrEqual(3)
-    for (const { height } of ours) expect(height).toBeGreaterThanOrEqual(43)
+    // The rows of the tree are 40px: over the full width, next to each other
+    const isRow = ({ name }: { name: string }) => /Inland|Coastal/.test(name)
+    const rows = areas.filter(isRow)
+    expect(rows.length).toBeGreaterThanOrEqual(2)
+    for (const { width, height } of rows) {
+      expect(height).toBeGreaterThanOrEqual(40)
+      expect(width).toBeGreaterThanOrEqual(200)
+    }
+    const others = areas.filter((area) => !isRow(area))
+    expect(others.length).toBeGreaterThanOrEqual(3)
+    for (const { height } of others) expect(height).toBeGreaterThanOrEqual(43)
   })
 })
 
@@ -261,6 +375,25 @@ test('the message board: filters, message and search', async ({
   await expect(page.getByPlaceholder('Search')).toBeVisible()
   await expectNoFaults(panel)
   expect((await filter.boundingBox())!.y - y).toBe(52)
+})
+
+test('the card for a message is not higher in a narrow panel', async ({
+  mount,
+  page,
+}) => {
+  const writing = page.locator('.new-log-card')
+  for (const [width, height] of [
+    [240, 174],
+    [280, 174],
+    [300, 154],
+  ]) {
+    await mount('logdisplay/LogLevelFilter/SidePanel', { ...touch, width })
+    await page.getByPlaceholder('Enter log message...').tap()
+    await page.getByPlaceholder('Enter log message...').fill('Text')
+    await expect.poll(() => heightOf(writing), `${width}px`).toBe(height)
+    const { covered } = await measureTouchAreas(writing)
+    expect(covered).toEqual([])
+  }
 })
 
 test.describe('the time slider', () => {
@@ -457,4 +590,44 @@ test('for a mouse the bars and their buttons stay small', async ({
   const { areas } = await measureTouchAreas(bar)
   const heights = areas.map(({ box }) => box.bottom - box.top)
   expect(new Set(heights)).toEqual(new Set([24]))
+})
+
+test.describe('the size bar', () => {
+  const sizeOf = async (control: Locator) => {
+    const { width, height } = (await control.boundingBox())!
+    return [Math.round(width), Math.round(height)]
+  }
+
+  for (const [density, wide, narrow] of [
+    ['touch', [44, 44], [32, 44]],
+    ['compact', [24, 24], [24, 24]],
+  ] as const) {
+    test(`of a button: ${density}`, async ({ mount, page }) => {
+      await mount('ui/button/UiButton/Bar', { density })
+      const button = (name: string) => page.getByRole('button', { name })
+      expect(await sizeOf(button('Close wide'))).toEqual(wide)
+      // Only as wide as there is room, in place of a row more
+      const [width, height] = await sizeOf(button('Close narrow'))
+      expect(width).toBeGreaterThanOrEqual(narrow[0])
+      expect(width).toBeLessThanOrEqual(wide[0])
+      expect(height).toBe(narrow[1])
+      expect(await heightOf(page.getByTestId('narrow'))).toBe(narrow[1])
+    })
+  }
+
+  test('of a segmented control', async ({ mount, page }) => {
+    const heights = async (density: string) => {
+      await mount('ui/segmented/UiSegmentedControl/Bar', { density })
+      return Promise.all(
+        ['Panel sm', 'Panel bar'].map((name) =>
+          heightOf(page.getByRole('radiogroup', { name })),
+        ),
+      )
+    }
+    const [small, bar] = await heights('touch')
+    expect(small).toBeLessThan(44)
+    expect(bar).toBe(44)
+    const [smallForMouse, barForMouse] = await heights('compact')
+    expect(barForMouse).toBe(smallForMouse)
+  })
 })

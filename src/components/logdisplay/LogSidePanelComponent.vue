@@ -251,9 +251,9 @@ async function toggleSearch() {
 
 <style scoped>
 /* A button of 44px takes no more room than a small one, else the filters beside
-   it do not fit on one line */
+   it do not fit on one line, or its own line is higher */
 .log-search-button {
-  margin-inline: calc(
+  margin: calc(
     (var(--ui-control-height-sm) - var(--ui-control-height-bar)) / 2
   );
 }

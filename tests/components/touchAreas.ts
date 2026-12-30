@@ -29,7 +29,7 @@ export interface TouchReport {
   small: string[]
   /** An area past the middle between two controls, while the other is small */
   overlaps: string[]
-  /** Something else is at the middle of the control */
+  /** Something else is at the middle of the control, or another on its corner */
   covered: string[]
 }
 
@@ -142,6 +142,14 @@ export function measureTouchAreas(bar: Locator): Promise<TouchReport> {
       }
     }
 
+    /** The controls on the corners of what is drawn, not of the areas */
+    const cornersOf = (control: Element) => {
+      const { left, top, right, bottom } = control.getBoundingClientRect()
+      return [left + 4, right - 4].flatMap((x) =>
+        [top + 4, bottom - 4].map((y) => at(x, y)),
+      )
+    }
+
     const edge = bar.getBoundingClientRect()
     const isFree = (x: number, y: number) =>
       x >= edge.left &&
@@ -160,6 +168,8 @@ export function measureTouchAreas(bar: Locator): Promise<TouchReport> {
         covered.push(name)
         return []
       }
+      const other = cornersOf(control).find((it) => it && it !== control)
+      if (other) covered.push(`${name}: ${nameOf(other)} on a corner`)
       const [x, y] = middleOf(control)
       const room = {
         x:

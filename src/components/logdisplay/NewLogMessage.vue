@@ -18,6 +18,7 @@
         aria-label="Log level"
         :density="isTouch ? undefined : 'compact'"
         class="tw:[--ui-select-width:10rem]"
+        :class="{ 'new-log-card__level': isTouch }"
       />
       <UiTooltip :text="routeButtonTooltip">
         <template #activator="{ props: tooltipProps }">
@@ -25,6 +26,7 @@
             v-bind="tooltipProps"
             :aria-label="routeButtonTooltip"
             size="bar"
+            class="new-log-card__button"
             :disabled="isPosting"
             @click="toggleCurrentRoute"
           >
@@ -36,6 +38,7 @@
       <UiIconButton
         icon="mdi-close"
         size="bar"
+        class="new-log-card__button"
         :disabled="isPosting"
         @click="discard"
         label="Close"
@@ -343,6 +346,23 @@ async function postNewLogMessage(
 .new-log-card:not(.new-log-card--inline).new-log-card--error:focus-within {
   border-color: var(--ui-error);
   box-shadow: 0 0 0 1px var(--ui-error);
+}
+
+/* Controls of 44px take no more room than small ones, so that they stay on one
+   line, and two lines are not higher */
+.new-log-card__button {
+  margin: calc(
+    (var(--ui-control-height-sm) - var(--ui-control-height-bar)) / 2
+  );
+}
+
+/* On two lines it is over the areas of the buttons below it */
+.new-log-card__level {
+  position: relative;
+  z-index: 1;
+  margin-block: calc(
+    (var(--ui-control-height-sm) - var(--ui-control-height-bar)) / 2
+  );
 }
 
 /* A button of 44px takes the place of the margin: the row stays as high */

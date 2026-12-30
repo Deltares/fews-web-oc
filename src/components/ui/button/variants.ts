@@ -40,8 +40,15 @@ const sizes: Record<UiButtonSize, string> = {
 const iconSizes: Record<UiButtonSize, string> = {
   md: 'tw:size-(--ui-control-height) tw:p-0',
   sm: 'tw:size-(--ui-control-height-sm) tw:p-0',
-  bar: 'tw:size-(--ui-control-height-bar) tw:p-0',
+  bar: 'tw:size-(--ui-control-height-bar) tw:max-w-(--ui-control-height-bar) tw:p-0 tw:basis-[var(--ui-bar-button-basis,auto)] tw:grow-[var(--ui-bar-button-grow,0)]',
 }
+
+/**
+ * For a bar that wraps: an icon button of size `bar` counts as wide as a small
+ * one, so the bar gets no extra row, and takes the room that is left over.
+ */
+export const wrappingBarClasses =
+  'tw:[--ui-bar-button-basis:var(--ui-control-height-sm)] tw:[--ui-bar-button-grow:1000]'
 
 const hover =
   'tw:hover:not-data-disabled:not-data-pressed:not-data-active:bg-(--ui-hover)'

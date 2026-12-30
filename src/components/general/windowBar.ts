@@ -96,6 +96,13 @@ function moveTo(part: HTMLElement, place: HTMLElement): void {
 /** The least width of the title in the row, see `WindowComponent` */
 const TITLE_REM = 8
 
+/** A button with an icon is wider for touch, but only where there is room */
+function getLeastWidth(item: HTMLElement): number {
+  if (!item.matches('[data-name="ui-icon-button"]')) return item.offsetWidth
+  const least = Number.parseFloat(getComputedStyle(item).minWidth)
+  return least || item.offsetWidth
+}
+
 /**
  * The room for the line in the row of the toolbar, next to its title and its
  * buttons, or undefined when it does not fit there. By the width of those
@@ -132,7 +139,7 @@ export function useWindowBarRoom(
         used += TITLE_REM * Number.parseFloat(fontSize) + gap
       } else if (item.offsetWidth > 0) {
         const { marginInlineStart, marginInlineEnd } = getComputedStyle(item)
-        used += item.offsetWidth + gap
+        used += getLeastWidth(item) + gap
         used += Number.parseFloat(marginInlineStart) || 0
         used += Number.parseFloat(marginInlineEnd) || 0
       }
