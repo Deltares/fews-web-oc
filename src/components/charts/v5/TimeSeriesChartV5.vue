@@ -222,6 +222,7 @@ import { useChartInWords } from '@/lib/charts/v5/useChartInWords'
 import { LONG_PERIOD } from '@/lib/charts/v5/chartInWords'
 import { createChosenTimeFormat } from '@/lib/charts/v5/chosenTimeLabel'
 import { useFittedAxisTitles } from '@/lib/charts/v5/useFittedAxisTitles'
+import { useCoveredChosenTime } from '@/lib/charts/v5/useCoveredChosenTime'
 import { useCoveredTimeLabels } from '@/lib/charts/v5/useCoveredTimeLabels'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useRunLabels } from '@/lib/charts/v5/useRunLabels'
@@ -1040,6 +1041,10 @@ const legendOverlayStyle = computed<CSSProperties>(() => {
 useFittedAxisTitles(
   () => plot.value?.element,
   () => cornerActions.value,
+)
+useCoveredChosenTime(
+  () => plot.value?.element,
+  () => isReading.value,
 )
 useCoveredTimeLabels(
   () => plot.value?.element,

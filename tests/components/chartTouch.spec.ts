@@ -174,10 +174,18 @@ test('the legend says of which of two times its values are', async ({
   await expect(time).toHaveText('25 Dec, 06:00')
   // Both are in the plot
   await expect(line(page)).toBeVisible()
-  await expect(page.locator('[data-cross-section-callout] text')).toContainText(
-    '21 Dec 2026',
+  await expect(page.locator('[data-cross-section-callout] text')).toHaveText(
+    /^21 Dec/,
   )
   expect(await plotBox(page)).toEqual(before)
+
+  // Half a label of the selected time says nothing
+  const selected = page.locator('[data-cross-section-callout]')
+  await expect(selected).toHaveCSS('opacity', '1')
+  await fingers.tap(await place(page, 0.3))
+  await expect(selected).toHaveCSS('opacity', '0')
+  await fingers.tap(await place(page, 0.75))
+  await expect(selected).toHaveCSS('opacity', '1')
 
   // Not of the selected time, which can move meanwhile
   await component.update({ ...props, selected: '2026-12-22T00:00:00Z' })
@@ -718,59 +726,78 @@ test('all charts that a finger has zoomed have a large reset button', async ({
   expect(await height(1)).toBeLessThan(44)
 })
 
-test('a long unit leaves room for the name and the value', async ({
-  mount,
-  page,
-}) => {
-  const unit = 'kilograms per square metre of the surface'
-  const items = (await display(page)).map((item, index) => ({
-    ...item,
-    legend: names[index],
-  }))
-  await page.route('**/story-fews/**', async (route) => {
-    const at = (day: string) => ({ date: `2026-12-${day}`, time: '00:00:00' })
-    const key = new URL(route.request().url()).searchParams.get('locationIds')!
-    await route.fulfill({
-      json: {
-        timeSeries: [
-          {
-            header: {
-              stationName: key,
-              parameterId: 'Q',
-              moduleInstanceId: 'module',
-              units: unit,
-              missVal: '-999',
-              startDate: at('20'),
-              endDate: at('27'),
+for (const kind of ['one word', 'several words']) {
+  test(`a long unit leaves room for a name of ${kind} and the value`, async ({
+    mount,
+    page,
+  }) => {
+    const unit = 'kilograms per square metre of the surface'
+    const items = (await display(page)).map((item, index) => ({
+      ...item,
+      legend:
+        kind === 'one word'
+          ? names[index]
+          : `${names[index]} of a place with a long name`,
+    }))
+    await page.route('**/story-fews/**', async (route) => {
+      const at = (day: string) => ({ date: `2026-12-${day}`, time: '00:00:00' })
+      const key = new URL(route.request().url()).searchParams.get(
+        'locationIds',
+      )!
+      await route.fulfill({
+        json: {
+          timeSeries: [
+            {
+              header: {
+                stationName: key,
+                parameterId: 'Q',
+                moduleInstanceId: 'module',
+                units: unit,
+                missVal: '-999',
+                startDate: at('20'),
+                endDate: at('27'),
+              },
+              events: ['20', '27'].map((day) => ({
+                ...at(day),
+                value: key.slice(1),
+                flag: '0',
+              })),
             },
-            events: ['20', '27'].map((day) => ({
-              ...at(day),
-              value: key.slice(1),
-              flag: '0',
-            })),
-          },
-        ],
-      },
+          ],
+        },
+      })
     })
+    await mount(story, { ...phone, items, width: '240px' })
+    const fingers = await useFingers(page)
+    await fingers.tap(await place(page, 0.3))
+    const first = page.locator('button[data-legend-entry]').first()
+    await expect(first).toContainText('0.00 kilog…')
+    await expect(first).toHaveAccessibleName(new RegExp(`0\\.00 ${unit}`))
+    await shoot(page, `long-unit-${kind}`)
+    const part = first.locator('[data-legend-name]')
+    const name = (await part.boundingBox())!
+    expect(name.width).toBeGreaterThan(20)
+    // The name is cut off at its end, before the value
+    await expect(part).toHaveText(/^Fo/)
+    const value = (await first.locator('[data-legend-value]').boundingBox())!
+    const nameEnd = await part.evaluate((element) =>
+      Math.max(
+        ...[...element.parentElement!.children].map(
+          (child) => child.getBoundingClientRect().right,
+        ),
+      ),
+    )
+    expect(nameEnd).toBeLessThanOrEqual(value.x + 0.5)
+    const [entryBox, more] = [
+      (await first.boundingBox())!,
+      (await page.locator('[data-legend-more]').boundingBox())!,
+    ]
+    const besideEachOther = entryBox.x + entryBox.width <= more.x + 0.5
+    expect(
+      besideEachOther || entryBox.y + entryBox.height <= more.y + 0.5,
+    ).toBe(true)
   })
-  await mount(story, { ...phone, items, width: '240px' })
-  const fingers = await useFingers(page)
-  await fingers.tap(await place(page, 0.3))
-  const first = page.locator('button[data-legend-entry]').first()
-  await expect(first).toContainText('0.00 kilog…')
-  await expect(first).toHaveAccessibleName(new RegExp(`0\\.00 ${unit}`))
-  await shoot(page, 'long-unit')
-  const name = (await first.locator('[data-legend-name]').boundingBox())!
-  expect(name.width).toBeGreaterThan(15)
-  const [entryBox, more] = [
-    (await first.boundingBox())!,
-    (await page.locator('[data-legend-more]').boundingBox())!,
-  ]
-  const besideEachOther = entryBox.x + entryBox.width <= more.x + 0.5
-  expect(besideEachOther || entryBox.y + entryBox.height <= more.y + 0.5).toBe(
-    true,
-  )
-})
+}
 
 for (const theme of ['light', 'dark']) {
   test(`images on a phone, ${theme}`, async ({ mount, page }) => {

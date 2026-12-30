@@ -361,13 +361,14 @@ function getMinWidth(entry: HTMLElement) {
 
 /**
  * The width of an entry that gets less than its own, and how its name fits in
- * it: with its start shortened and its end whole, or, when the end does not
- * fit, cut off at the end so that the start stays
+ * it: with its start shortened and its end whole, or, when that leaves less
+ * than the first letters, cut off at the end so that the start stays
  */
 function shorten(entry: HTMLElement, maxWidth: number) {
   const width = Math.max(maxWidth, getMinWidth(entry))
   const { name, end, besideName, measureText } = measureName(entry)
-  if (end && measureText(`…${end}`) > width - besideName) {
+  const least = `${name.textContent.slice(0, 2)}…${end}`
+  if (end && measureText(least) > width - besideName) {
     return { maxWidth: width, isCutAtEnd: true }
   }
   const rest = getWidth(entry) - getWidth(name)
