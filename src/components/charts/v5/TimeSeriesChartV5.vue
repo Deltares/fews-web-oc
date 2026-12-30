@@ -55,9 +55,7 @@
       <!-- Only its room, so the charts below do not move when it is there -->
       <ChartLegendV5
         v-if="expectedLegend"
-        class="tw:invisible"
-        inert
-        aria-hidden="true"
+        room-only
         data-legend-room
         :legend="expectedLegend"
         :value-rooms="expectedRooms"
@@ -946,6 +944,8 @@ const LEGEND_DELAY = 100
 const INCOMPLETE_LEGEND_DELAY = 500
 /** Of these the legend was there: other values do not change its size */
 const seriesWithLegend = ref<string>()
+/** Not when the series are there at once */
+const keepsLegendRoom = ref(false)
 watch(
   [
     () => JSON.stringify(props.config.series.map(getLabel)),
@@ -954,10 +954,19 @@ watch(
   ],
   ([series, isLoading, isComplete], _before, onCleanup) => {
     if (series === seriesWithLegend.value) return
-    seriesWithLegend.value = undefined
-    if (isLoading) return
+    if (isLoading) {
+      keepsLegendRoom.value = true
+      return
+    }
+    if (!keepsLegendRoom.value) {
+      if (isComplete) seriesWithLegend.value = series
+      return
+    }
     const timer = setTimeout(
-      () => (seriesWithLegend.value = series),
+      () => {
+        seriesWithLegend.value = series
+        keepsLegendRoom.value = false
+      },
       isComplete ? LEGEND_DELAY : INCOMPLETE_LEGEND_DELAY,
     )
     onCleanup(() => clearTimeout(timer))
@@ -966,12 +975,7 @@ watch(
 )
 /** Until all series are there; the legend of the first ones is smaller */
 const expectedLegend = computed(() => {
-  if (
-    !props.loadStatus ||
-    seriesWithLegend.value !== undefined ||
-    message.value ||
-    isLegendOverlay.value
-  ) {
+  if (!keepsLegendRoom.value || message.value || isLegendOverlay.value) {
     return undefined
   }
   const { items, title } = configuredLegend.value
