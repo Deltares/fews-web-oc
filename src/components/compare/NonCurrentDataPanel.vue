@@ -123,10 +123,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import {
-  UiScrollMarks,
-  type UiScrollSection,
-} from '@/components/ui/scroll-marks'
+import { UiScrollMarks } from '@/components/ui/scroll-marks'
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 import PanelRefreshFooter from '@/components/sidepanel/PanelRefreshFooter.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
@@ -160,6 +157,7 @@ import { useTaskRunColorsStore } from '@/stores/taskRunColors'
 
 import ForecastSummary from './ForecastSummary.vue'
 import UnknownRunRow from './UnknownRunRow.vue'
+import { useRunMarks } from './useRunMarks'
 import PeriodFilterControl from '@/components/tasks/PeriodFilterControl.vue'
 import { TaskStatus, type TopologyNode } from '@deltares/fews-pi-requests'
 import { useTaskRunsStore, type UnknownPick } from '@/stores/taskRuns'
@@ -221,7 +219,9 @@ const runs = computed(() => {
     taskRunsStore.selectedTaskRuns,
   )
   const unlisted = getUnlistedMapRuns(Object.values(groups).flat())
-  return { ...groups, older: [...groups.older, ...unlisted] }
+  // In the order of the list, so that the runs of a day stay together
+  const older = [...groups.older, ...unlisted].toSorted(sortTasks)
+  return { ...groups, older }
 })
 
 /**
@@ -371,25 +371,8 @@ const rows = computed<Row[]>(() => {
   return list
 })
 
-// A mark for each heading, with the number of runs that are listed below it
 const hasMarks = ref<boolean>()
-const sections = computed(() => {
-  const headings: UiScrollSection[] = []
-  let count = 0
-  for (let index = rows.value.length - 1; index >= 0; index--) {
-    const row = rows.value[index]
-    if (row.kind === 'run' || row.kind === 'unknown') count++
-    if (row.kind !== 'heading' && row.kind !== 'older') continue
-    headings.unshift({
-      id: row.key,
-      index,
-      label: row.kind === 'older' ? t('workflow.nonCurrent') : row.label,
-      detail: count ? t('workflow.marks.runCount', count) : undefined,
-    })
-    count = 0
-  }
-  return headings
-})
+const sections = useRunMarks(rows)
 
 function periodTitle(option: RelativePeriodOption): string {
   return formatPeriodTitle(option.duration, t, locale.value)
