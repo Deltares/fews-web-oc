@@ -9,6 +9,7 @@
           {
             'window-bar--low': isLow,
             'window-bar--one-row': isOneRow,
+            'window-bar--title-beside': isTitleBeside,
           },
         ]"
       >
@@ -37,8 +38,9 @@
 <script setup lang="ts">
 /**
  * A window with a toolbar. Give the title in the toolbar slot the class
- * `windowTitleClasses`: in a narrow window it moves to a row of its own below
- * the buttons, where the name of the location can be read in full.
+ * `windowTitleClasses`, and its text the attribute `data-title-text`: in a
+ * narrow window without enough room for it next to the buttons, it moves to a
+ * row of its own below them.
  *
  * In a low window the content can put a line in the toolbar, see
  * `useWindowBar`, when both fit: the title gives way first. Else the line stays
@@ -51,7 +53,12 @@ import { wrappingBarClasses } from '@/components/ui/button/variants'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import { useLowLayout } from '@/services/useLowLayout'
 import { providePanelRow } from '@/services/usePanelRow'
-import { useWindowBarRoom, windowBarKey, type BarLine } from './windowBar'
+import {
+  useIsTitleBeside,
+  useWindowBarRoom,
+  windowBarKey,
+  type BarLine,
+} from './windowBar'
 
 interface Props {
   title?: string
@@ -74,6 +81,7 @@ const toolbar = useTemplateRef('toolbar')
 providePanelRow(toolbar)
 
 const isLow = useLowLayout()
+const isTitleBeside = useIsTitleBeside(toolbar)
 const lineSlot = useTemplateRef('lineSlot')
 const line = ref<BarLine>()
 const room = useWindowBarRoom(toolbar, line)
@@ -93,6 +101,12 @@ provide(windowBarKey, { isOpen: isLow, target, room, line })
 
 .window-bar > :deep([data-name='ui-icon-button']) {
   margin-block: min(0px, calc((var(--ui-control-gap) - var(--higher)) / 2));
+}
+
+/* A title that is a button is cut off when it does not fit */
+.window-bar > :deep(.window-bar__title button) {
+  flex-shrink: 1;
+  min-width: 0;
 }
 
 .window-bar--low {
@@ -134,9 +148,11 @@ provide(windowBarKey, { isOpen: isLow, target, room, line })
   padding-bottom: 0;
 }
 
-.window-bar--low > :deep(.window-bar__title button) {
-  flex-shrink: 1;
-  min-width: 0;
+.window-bar--title-beside:not(.window-bar--low, [data-panel-row])
+  > :deep(.window-bar__title) {
+  order: 0;
+  flex: 1 1 0;
+  padding-bottom: 0;
 }
 
 /* In a dashboard panel, where the row of the toolbar has a menu */
@@ -144,11 +160,6 @@ provide(windowBarKey, { isOpen: isLow, target, room, line })
   order: 0;
   flex: 0 1 auto;
   padding-bottom: 0;
-}
-
-[data-panel-row] > :deep(.window-bar__title button) {
-  flex-shrink: 1;
-  min-width: 0;
 }
 
 [data-panel-row]:not(.window-bar--one-row) > .window-bar__space {

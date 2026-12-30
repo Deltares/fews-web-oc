@@ -298,6 +298,11 @@ describe('getV5PlotMargins', () => {
         corner: { width: 60, height: 33 },
       }),
     ).toMatchObject({ top: 33, right: 60 })
+    // Above the plot they leave it the room beside it
+    expect(
+      getV5PlotMargins(timeSeriesChart, { corner: { width: 0, height: 0 } })
+        .right,
+    ).toBe(12)
     expect(
       getV5PlotMargins(noYAxisLabel, {
         hasTimeLabels: true,

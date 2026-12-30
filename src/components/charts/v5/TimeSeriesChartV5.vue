@@ -55,7 +55,7 @@
     <div
       ref="cornerActions"
       class="chart-corner-actions"
-      :class="{ 'chart-corner-row': hasRightAxis }"
+      :class="{ 'chart-corner-row': isCornerInRow }"
     >
       <ChartImageActions
         v-if="imageActions && image.available"
@@ -230,6 +230,8 @@ import { LONG_PERIOD } from '@/lib/charts/v5/chartInWords'
 import { createChosenTimeFormat } from '@/lib/charts/v5/chosenTimeLabel'
 import { useFittedAxisTitles } from '@/lib/charts/v5/useFittedAxisTitles'
 import { useCoveredChosenTime } from '@/lib/charts/v5/useCoveredChosenTime'
+import { useTimeLabelsBesideCorner } from '@/lib/charts/v5/useTimeLabelsBesideCorner'
+import { useWholeEdgeLabels } from '@/lib/charts/v5/useWholeEdgeLabels'
 import { useCoveredTimeLabels } from '@/lib/charts/v5/useCoveredTimeLabels'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useNowValues } from '@/lib/charts/v5/useNowValues'
@@ -531,6 +533,32 @@ function getDragZoomModifier(): ModifierKey {
 
 const chartName = computed(() => getChartName(props.config, props.imageTitle))
 const hasRightAxis = computed(() => hasRightYAxis(props.config.yAxis))
+/** Below this width the plot needs the room beside it for itself */
+const NARROW_PX = 480
+/**
+ * The buttons are beside a legend above the plot, so the plot can be as wide as
+ * the chart. A column of two ends above the plot when the legend has a title;
+ * one series without that has a row of buttons beside it. Several series
+ * without a title keep the column beside the plot: next to a row of buttons
+ * they could need another row, and the height of the plot goes first.
+ */
+const isNarrow = computed(() => {
+  const { title, items } = legend.value
+  return (
+    !!props.imageActions &&
+    // There the title and the entries share a row
+    !isLow.value &&
+    width.value > 0 &&
+    width.value < NARROW_PX &&
+    props.settings.legend.placement === 'above chart' &&
+    legendRows.value > 0 &&
+    (title === undefined ? items.length === 1 : items.length > 0)
+  )
+})
+const isCornerInRow = computed(
+  () =>
+    hasRightAxis.value || (isNarrow.value && legend.value.title === undefined),
+)
 // Room in the plot for the buttons, set below once the plot is drawn
 const cornerRoom = shallowRef<{ width: number; height: number }>()
 
@@ -1147,6 +1175,9 @@ useFittedAxisTitles(
   () => plot.value?.element,
   () => cornerActions.value,
 )
+const narrowPlot = () => (isNarrow.value ? plot.value?.element : undefined)
+useWholeEdgeLabels(narrowPlot)
+useTimeLabelsBesideCorner(narrowPlot, () => cornerActions.value)
 useCoveredChosenTime(
   () => plot.value?.element,
   () => isReading.value,
@@ -1513,7 +1544,8 @@ const image = useChartImage(
 const TICK_LABEL_ROOM = 9
 
 // The buttons stand beside the plot. With a right value axis they are above its
-// values, in the row of the axis titles or of a legend above the chart. Kept as it is while the plot
+// values, in the row of the axis titles or of a legend above the chart. In a
+// narrow chart they are beside that legend too. Kept as it is while the plot
 // cannot be drawn: another plot config would clear the error of the drawing,
 // which hides the buttons, which would change the config again.
 watch(
@@ -1523,15 +1555,17 @@ watch(
       props.settings.legend.placement === 'above chart' && legendContainer.value
         ? legendContainerHeight.value
         : 0
-    return hasRightAxis.value
+    const isBesideLegend = isNarrow.value && !hasRightAxis.value
+    const plotCornerWidth = isBesideLegend ? 0 : cornerWidth.value
+    return isCornerInRow.value
       ? {
-          width: cornerWidth.value,
+          width: plotCornerWidth,
           height: Math.max(
             0,
             cornerHeight.value + TICK_LABEL_ROOM - legendHeight,
           ),
         }
-      : { width: cornerWidth.value, height: 0 }
+      : { width: plotCornerWidth, height: 0 }
   },
   (room) => {
     if (!room) return
@@ -1803,7 +1837,7 @@ defineExpose({ getSvgElement, getImage })
   align-items: flex-end;
 }
 
-/* Above the values of a right value axis there is room for one row */
+/* One row above the values of a right value axis, or beside a low legend */
 .chart-corner-actions.chart-corner-row {
   flex-direction: row-reverse;
   align-items: center;

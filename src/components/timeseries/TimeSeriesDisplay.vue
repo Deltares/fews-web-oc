@@ -30,7 +30,9 @@
               class="tw:min-w-0 tw:[&>span]:min-w-0"
               :title="displayConfig?.title"
             >
-              <span class="tw:truncate">{{ displayConfig?.title }}</span>
+              <span class="tw:truncate" data-title-text>{{
+                displayConfig?.title
+              }}</span>
             </UiButton>
           </WindowTitle>
         </template>
