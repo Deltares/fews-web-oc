@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { mockDashboardWebService } from './dashboardMocks'
 import { useFingers } from './fingers'
 
 /**
@@ -540,6 +541,49 @@ test('no label moves along with a gesture, also not in the other charts', async 
   await page.waitForTimeout(200)
   await fingers.up()
 })
+
+for (const charts of [1, 2]) {
+  test(`a dashboard on a phone has them in a panel of ${charts}, with plots as high`, async ({
+    mount,
+    page,
+  }) => {
+    await mockDashboardWebService(page, { charts: { charts } })
+    let isAnswered = false
+    await page.route('**/test-fews/**/systemtime*', (route) =>
+      isAnswered
+        ? route.fulfill({ body: '2026-12-25T10:01:00Z' })
+        : route.fulfill({ status: 503 }),
+    )
+    await mount('dashboard/DashboardDisplay/Panels', {
+      width: 390,
+      height: 780,
+      // No map: its time slider would choose a time
+      density: 'touch',
+    })
+    await expect(page.locator('[data-column]').first()).toBeVisible()
+    const all = page.locator('.chart-v5')
+    await expect(all).toHaveCount(charts)
+    const getPlaces = () =>
+      plot(page).evaluateAll((plots) =>
+        plots.map((area) => {
+          const { y, height } = area.getBoundingClientRect()
+          return { y, height }
+        }),
+      )
+    // Without the time of FEWS there is no now
+    await expect(values(page)).toHaveCount(0)
+    await settle(page)
+    const before = await getPlaces()
+
+    isAnswered = true
+    await page.clock.fastForward(61_000)
+    await expect(values(page)).toHaveText(
+      charts === 1 ? [/3\.00/] : [/3\.00/, /4\.68/],
+    )
+    await settle(page)
+    expect(await getPlaces()).toEqual(before)
+  })
+}
 
 test('a value reads the same everywhere', async ({ mount, page }) => {
   await page.setViewportSize(WIDE_VIEWPORT)
