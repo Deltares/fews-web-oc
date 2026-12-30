@@ -1,4 +1,5 @@
 import { sortTasks, TaskRun } from '@/lib/taskruns'
+import { useStorage } from '@vueuse/core'
 import { isEqual } from 'lodash-es'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
@@ -30,8 +31,17 @@ export const useTaskRunsStore = defineStore('taskRuns', () => {
   const keptTaskRuns = ref<TaskRun[]>([])
   /** The picks that a map does not go to by itself */
   const idsLeftOffMaps = ref(new Set<string>())
-  /** Of a run the previous one, by their ids, as a search found it */
-  const previousRunIds = ref(new Map<string, string>())
+  /**
+   * Of a run the previous one, by their ids, as a search found it. Kept for the
+   * tab: after a reload the address brings the picks back, but not which run
+   * comes before which.
+   */
+  const previousRunIds = useStorage(
+    'weboc-previous-runs-v1.0.0',
+    new Map<string, string>(),
+    globalThis.sessionStorage,
+    { writeDefaults: false },
+  )
 
   function getTaskRunById(taskRunId: string | undefined) {
     if (!taskRunId) return
