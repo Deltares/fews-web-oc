@@ -92,7 +92,10 @@ export interface ToPlotConfigOptions {
   isBrush?: boolean
   /** The chart has a Now line or T0 mark in its period */
   hasTimeLabels?: boolean
-  /** The least margins, for the buttons in the top right corner of the chart */
+  /**
+   * The least margins, for the buttons in the top right corner of the chart.
+   * Without a width they are not beside the plot, which then takes that room
+   */
   corner?: { width: number; height: number }
   /** Reuse one cache per plot; omitted for one-off configuration builds. */
   handles?: HandleCache
@@ -364,6 +367,9 @@ function createPlugins(
   return [...(options.plugins ?? []), ensembleHighlight]
 }
 
+/** Of a plot without buttons or an axis at its right side */
+const MARGIN_BESIDE_NOTHING = 12
+
 export function getV5PlotMargins(
   settings:
     | ChartsSettings['timeSeriesChart']
@@ -399,6 +405,7 @@ export function getV5PlotMargins(
     margins.bottom = 25
   }
 
+  if (options.corner?.width === 0) margins.right = MARGIN_BESIDE_NOTHING
   if (options.corner) {
     margins.right = Math.max(margins.right, options.corner.width)
     margins.top = Math.max(margins.top, options.corner.height)

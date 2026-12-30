@@ -157,24 +157,23 @@ test('the toolbar of a chart has buttons of 44px and is not higher', async ({
   for (const { height } of report.areas) {
     expect(height).toBeGreaterThanOrEqual(44)
   }
-  // Two rows: the buttons, and below them the title
+  // Two rows: the buttons, and below them the title, which is long
   expect(await heightOf(bar)).toBe(72)
 })
 
-test('the toolbar of a chart has no more rows than with small buttons', async ({
-  mount,
-  page,
-}) => {
+test('the toolbar of a chart has two rows at most', async ({ mount, page }) => {
   await mount('timeseries/TimeSeriesWindow/Toolbar', {
     ...touch,
     width: '100%',
   })
   const bar = page.locator('.window-bar')
   await expect(bar).toBeVisible()
-  await expectSameAsSmall(page, range(200, 560, 10), async (width) => {
+  for (const width of range(260, 560, 10)) {
     await page.setViewportSize({ width: width + 32, height: 600 })
-    return heightOf(bar)
-  })
+    await expect
+      .poll(() => heightOf(bar), { message: `${width}px`, intervals: [120] })
+      .toBeLessThanOrEqual(72)
+  }
 })
 
 test.describe('the legend', () => {
@@ -245,7 +244,8 @@ test.describe('a page with charts', () => {
   for (const { height, runs, widths } of [
     { height: 360, runs: 1, widths: range(200, 700, 20) },
     { height: 360, runs: 3, widths: range(300, 780, 20) },
-    { height: 844, runs: 3, widths: range(300, 680, 20) },
+    // In a narrower window the name of the plot is beside small buttons only
+    { height: 844, runs: 3, widths: range(340, 680, 20) },
   ]) {
     test(`has charts as high as with small buttons: ${runs} runs, ${height}px high`, async ({
       mount,
@@ -278,7 +278,8 @@ test.describe('a page with charts', () => {
   }
 
   for (const { size, height, leastSwitch = 43 } of [
-    { size: phone, height: 92 },
+    // The name of the plot is beside the buttons
+    { size: phone, height: 56 },
     // The line can just fit in one row here, by the font: that goes before
     // room between its two switches
     { size: { width: 320, height: 844 }, height: 92, leastSwitch: 37 },

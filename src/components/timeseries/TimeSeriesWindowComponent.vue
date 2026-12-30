@@ -49,6 +49,7 @@
                 <WindowTitle
                   v-if="displayConfig?.title"
                   class="tw:truncate tw:px-2"
+                  data-title-text
                   :title="displayConfig.title"
                 >
                   {{ displayConfig.title }}
