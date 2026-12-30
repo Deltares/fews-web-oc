@@ -129,7 +129,7 @@ export function providePanelRow(
     for (const item of inOrder(items)) {
       const part = item.element()
       if (!part || !element.contains(part)) continue
-      if (item.stays()) setPlace(part, undefined)
+      if (item.stays()) setPlace(part)
       else parts.push(part)
     }
     const next = placeParts(element, parts, menu.value)
@@ -143,7 +143,7 @@ export function providePanelRow(
   function reset(element: HTMLElement) {
     if (element.dataset.panelRow === undefined) return
     delete element.dataset.panelRow
-    for (const item of items) setPlace(item.element(), undefined)
+    for (const item of items) setPlace(item.element())
     for (const kept of element.querySelectorAll<HTMLElement>(KEEP)) {
       kept.style.minWidth = ''
     }
@@ -279,12 +279,12 @@ function placeParts(
   }
 
   setPlace(menu, MEASURED)
-  for (const part of parts) setPlace(part, undefined)
+  for (const part of parts) setPlace(part)
   if (fits()) {
     setPlace(menu, COLLAPSED)
     return new Set()
   }
-  setPlace(menu, undefined)
+  setPlace(menu)
   for (const part of parts) setPlace(part, MEASURED)
   // The buttons that stay need all of it
   if (!fits()) {
@@ -294,10 +294,10 @@ function placeParts(
   for (const part of parts) {
     // Has nothing to show now, such as a mark
     if (part.childElementCount === 0) {
-      setPlace(part, undefined)
+      setPlace(part)
       continue
     }
-    setPlace(part, undefined)
+    setPlace(part)
     if (fits()) continue
     setPlace(part, MEASURED)
     inMenu.add(part)

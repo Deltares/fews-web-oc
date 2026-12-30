@@ -38,8 +38,8 @@ export function usePanelContent(
   useResizeObserver([() => toValue(scroller), () => toValue(content)], measure)
   onScopeDispose(
     panel.registerContent(() => {
-      // The height can be that of an element, which is not reactive
-      void revision.value
+      // Read first: the height can be that of an element, which is not reactive
+      if (revision.value === 0) return undefined
       const height = getHeight()
       if (rest.value === undefined || height === undefined) return undefined
       return { kind, height: rest.value + height }
