@@ -1628,6 +1628,27 @@ defineExpose({ getSvgElement, getImage })
 }
 
 /*
+ * A chart is not lower than its legend, the least height of its plot and its
+ * overview, so it does not lie under the next one.
+ */
+.chart-v5:not(.maximized):not(.collapsed):not(.vertical-profile) {
+  min-height: min-content;
+}
+
+/* Not the height of the chart, which in a box of a fixed height would count in
+   `min-content` above, on top of the legend */
+.chart-v5:not(.maximized):not(.collapsed):not(.vertical-profile) .chart-body {
+  flex-basis: 0;
+}
+
+/* The plot follows the height of the chart. As it was drawn it would count in
+   `min-content` above, and keep the chart as high as it once was. */
+.chart-v5:not(.maximized):not(.collapsed):not(.vertical-profile)
+  .chart-container {
+  contain: size;
+}
+
+/*
  * In a low window a chart fills the view, with the next one a scroll away: two
  * would both be too low to read. A chart with its legend on more rows can be
  * higher than the view.
@@ -1635,15 +1656,7 @@ defineExpose({ getSvgElement, getImage })
 .chart-v5.low:not(.maximized):not(.collapsed):not(.vertical-profile) {
   flex: 0 0 auto;
   height: 100%;
-  min-height: min-content;
   max-height: none;
-}
-
-/* The plot follows the height of the chart. As it was drawn it would count in
-   `min-content` above, and keep the chart as high as it once was. */
-.chart-v5.low:not(.maximized):not(.collapsed):not(.vertical-profile)
-  .chart-container {
-  contain: size;
 }
 
 .chart-v5.low {

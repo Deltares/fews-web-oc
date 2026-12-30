@@ -22,6 +22,10 @@ export interface ChartsMock {
   quantity?: string
   /** Times the values of a chart, for wider labels on its axis */
   scales?: number[]
+  /** The number of series of each chart, instead of a pair for each run */
+  series?: number[]
+  /** The share of the height of each chart */
+  plotWeights?: number[]
   /** The start of the current run */
   t0?: number
 }
@@ -44,29 +48,38 @@ export function createChartAnswers(options: ChartsMock = {}) {
     runs = 1,
     quantity = 'Discharge',
     scales = [],
+    series = [],
+    plotWeights = [],
     t0: T0 = DEFAULT_T0,
   } = options
   const runIds = Array.from({ length: runs }, (_, index) => `run-${index + 1}`)
 
   const display = (title: string, index: number) => {
-    const subplots = Array.from({ length: charts }, (_, chart) => ({
-      items: runIds.flatMap((taskRunId, run) =>
-        ['forecast', 'hindcast'].map((kind) => ({
-          request: `${chart}.${kind}.${run}`,
-          legend: `${quantity} ${chart + 1}${runs > 1 ? ` [${run + 1}]` : ''} ${
-            kind === 'forecast' ? 'Forecast' : 'Hindcast'
-          }`,
-          color: kind === 'forecast' ? '#4a7fd4' : '#9467bd',
-          type: 'line',
-          lineStyle: 'solid',
-          visibleInLegend: true,
-          visibleInPlot: true,
-          visibleInTable: true,
-          taskRunId,
-          yAxis: { axisPosition: 'left', axisLabel: 'Discharge (m3/s)' },
-        })),
-      ),
-    }))
+    const subplots = Array.from({ length: charts }, (_, chart) => {
+      const count = series[chart] ?? 2 * runs
+      return {
+        items: Array.from({ length: count }, (_, item) => {
+          const kind = item % 2 === 0 ? 'forecast' : 'hindcast'
+          const run = Math.floor(item / 2)
+          const number = count > 2 ? ` [${run + 1}]` : ''
+          return {
+            request: `${chart}.${kind}.${run}`,
+            legend: `${quantity} ${chart + 1}${number} ${
+              kind === 'forecast' ? 'Forecast' : 'Hindcast'
+            }`,
+            color: kind === 'forecast' ? '#4a7fd4' : '#9467bd',
+            type: 'line',
+            lineStyle: 'solid',
+            visibleInLegend: true,
+            visibleInPlot: true,
+            visibleInTable: true,
+            taskRunId: runIds[run % runIds.length],
+            yAxis: { axisPosition: 'left', axisLabel: 'Discharge (m3/s)' },
+            plotWeight: plotWeights[chart],
+          }
+        }),
+      }
+    })
     return {
       type: 'PI',
       requests: subplots.flatMap(({ items }) =>
