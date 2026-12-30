@@ -157,3 +157,44 @@ test('acknowledged messages are not marked', async ({ mount }) => {
   )
   await expect.poll(() => widthsOf(component)).toEqual([8, 8, 20, 20])
 })
+
+/** The contrast that is drawn: with the opacity, and the tint of the card */
+async function getContrast(icon: Locator): Promise<number> {
+  const image = await icon.screenshot({ scale: 'css' })
+  return icon.evaluate(async (_, base64) => {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([bytes]))
+    const { width, height } = bitmap
+    const context = new OffscreenCanvas(width, height).getContext('2d')!
+    context.drawImage(bitmap, 0, 0)
+    const { data } = context.getImageData(0, 0, width, height)
+    const luminances = Array.from({ length: width * height }, (_, i) => {
+      const [r, g, b] = [...data.slice(4 * i, 4 * i + 3)].map((value) => {
+        const part = value / 255
+        return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    })
+    return (Math.max(...luminances) + 0.05) / (Math.min(...luminances) + 0.05)
+  }, image.toString('base64'))
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`the icon of an acknowledged message has contrast, ${theme}`, async ({
+    mount,
+  }) => {
+    const component = await mount(
+      'components/logdisplay/LogDayMarks/Acknowledged',
+      { theme },
+    )
+    for (const level of ['Critical', 'Warning']) {
+      const icon = component
+        .locator('.log-message-card')
+        .getByRole('img', { name: level })
+        .first()
+      await expect(icon).toBeVisible()
+      const contrast = await getContrast(icon)
+      expect(contrast).toBeGreaterThanOrEqual(3)
+    }
+  })
+}
