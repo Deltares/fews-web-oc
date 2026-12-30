@@ -93,10 +93,13 @@ async function settle(page: Page) {
 async function read(page: Page) {
   const box = await settle(page)
   const fingers = await useFingers(page)
-  await fingers.tap({
+  await fingers.down({
     x: box.x + 0.9 * box.width,
     y: box.y + 0.9 * box.height,
   })
+  // It rests before it lifts
+  await page.waitForTimeout(200)
+  await fingers.up()
   await expect(line(page)).toBeVisible()
   await settle(page)
 }
