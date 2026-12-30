@@ -39,7 +39,7 @@ type Message = StatusText | { text: string }
 const statusMessage = ref<Message>()
 const errorMessage = ref<Message>()
 
-const GROUP_NAMES = ['parameters', 'locations']
+const GROUP_NAMES = new Set(['parameters', 'locations'])
 
 function toText(message: Message | undefined): string {
   if (!message) return ''
@@ -48,7 +48,7 @@ function toText(message: Message | undefined): string {
   const name = String(params.name)
   return i18n.global.t(key, {
     ...params,
-    ...(GROUP_NAMES.includes(name) && {
+    ...(GROUP_NAMES.has(name) && {
       name: i18n.global.t(`download.smartQuery.groups.${name}`),
     }),
   })

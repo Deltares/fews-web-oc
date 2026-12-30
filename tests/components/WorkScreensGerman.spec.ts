@@ -156,7 +156,7 @@ test('what-if scenarios', async ({ mount, page }) => {
   const component = await mount('tasksdisplay/WhatIfDisplay/Default', {
     hideTimeZeroSelect: false,
   })
-  await expect(component.getByRole('combobox').first()).toBeVisible()
+  await expect(component.getByRole('button', { name: 'Submit' })).toBeVisible()
   await page.waitForLoadState('networkidle')
 
   expect(await keptInGerman(page, /Template|Workflow|Temporary|UTC/g)).toEqual(
