@@ -5,6 +5,7 @@ import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import { Series } from '@/lib/timeseries/timeSeries'
 import { SeriesUrlRequest } from '@/lib/timeseries/timeSeriesResource'
 import { defaultChartSettings } from '@/lib/topology/componentSettings/chartSettings'
+import { useConfigStore } from '@/stores/config'
 import { useFewsPropertiesStore } from '@/stores/fewsProperties'
 import TimeSeriesTable from './TimeSeriesTable.vue'
 
@@ -62,6 +63,34 @@ export const EditableEmptyCell = createEditableStory({
     data: [{ x: date, y: null, flag: '9' }],
   },
 } as unknown as Record<string, Series>)
+
+/**
+ * Series that can be edited, in a Web OC that only reads: no buttons in the
+ * header. One of the names takes more than one line.
+ */
+export const ReadOnlyMode = defineComponent({
+  setup() {
+    const configStore = useConfigStore()
+    configStore.general = { ...configStore.general, readonlyMode: true }
+    const [first, second] = config.series
+    const names = {
+      ...config,
+      series: [
+        { ...first, name: 'Water level measured upstream of the weir' },
+        { ...second, name: 'Discharge' },
+      ],
+    }
+    return () =>
+      h('div', { style: { height: '400px', width: '360px' } }, [
+        h(TimeSeriesTable, {
+          config: names,
+          series,
+          settings: defaultChartSettings.timeSeriesTable,
+          isLoading: false,
+        }),
+      ])
+  },
+})
 
 function createEditableStory(series: Record<string, Series>) {
   return defineComponent({
