@@ -1,20 +1,29 @@
 <template>
   <WindowComponent>
     <template v-slot:toolbar>
-      <UiSegmentedControl
-        class="tw:shrink-0"
-        :label="t('charts.displayType.label')"
-        :items="displayTypeItems"
-        :model-value="displayType"
-        @update:model-value="displayType = $event ?? displayType"
-      />
+      <PanelRowPart part="mainChoice" :entries="displayTypeEntries">
+        <UiSegmentedControl
+          class="tw:shrink-0"
+          :label="t('charts.displayType.label')"
+          :items="displayTypeItems"
+          :model-value="displayType"
+          @update:model-value="displayType = $event ?? displayType"
+        />
+      </PanelRowPart>
       <UiDivider
         v-if="displayConfig?.title"
         vertical
         decorative
         :class="windowTitleDividerClasses"
       />
-      <div :class="windowTitleClasses">
+      <PanelRowPart
+        part="selection"
+        :entries="[]"
+        stays
+        :keep="KEEP_NAME_PX"
+        wrap
+        :class="windowTitleClasses"
+      >
         <WindowTitle
           v-if="displayConfig?.title"
           class="tw:truncate tw:px-2"
@@ -22,7 +31,7 @@
         >
           {{ displayConfig.title }}
         </WindowTitle>
-      </div>
+      </PanelRowPart>
     </template>
     <template v-slot:toolbar-append>
       <slot name="toolbar-append" />
@@ -46,10 +55,12 @@ import {
   windowTitleClasses,
   windowTitleDividerClasses,
 } from '@/components/general/windowTitle'
+import PanelRowPart from '@/components/dashboard/PanelRowPart.vue'
 import WindowComponent from '@/components/general/WindowComponent.vue'
 import WindowTitle from '@/components/general/WindowTitle.vue'
 import TimeSeriesComponent from '@/components/timeseries/TimeSeriesComponent.vue'
 import { DisplayType } from '@/lib/display/DisplayConfig'
+import { KEEP_NAME_PX, type PanelMenuEntry } from '@/services/usePanelRow'
 import { useUserSettingsStore } from '@/stores/userSettings'
 
 interface Props {
@@ -87,6 +98,21 @@ const displayTypeItems = computed<UiSegmentedItem<DisplayType>[]>(() => [
     icon: 'mdi-table',
     label: t('charts.displayType.table'),
     value: DisplayType.TimeSeriesTable,
+  },
+])
+
+/** In the menu of a dashboard panel */
+const displayTypeEntries = computed<PanelMenuEntry[]>(() => [
+  {
+    id: 'displayType',
+    name: t('charts.displayType.label'),
+    icon: 'mdi-chart-box-outline',
+    choices: displayTypeItems.value.map(({ value, label }) => ({
+      value,
+      name: label,
+    })),
+    chosen: displayType.value,
+    choose: (value) => (displayType.value = value as DisplayType),
   },
 ])
 

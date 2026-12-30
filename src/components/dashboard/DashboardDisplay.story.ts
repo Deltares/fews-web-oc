@@ -1,3 +1,5 @@
+import 'maplibre-gl/dist/maplibre-gl.css'
+import '@/assets/maplibre-override.css'
 import {
   computed,
   defineAsyncComponent,
@@ -6,6 +8,7 @@ import {
   ref,
   Suspense,
 } from 'vue'
+import { Map as MapLibreMap } from 'maplibre-gl'
 import { RouterView, type RouteRecordRaw, useRouter } from 'vue-router'
 import { defineCustomElements } from '@deltares/fews-ssd-webcomponent/loader'
 import {
@@ -134,9 +137,17 @@ const dashboard = {
   ],
 } as unknown as WebOCDashboard
 
+/** For tests: what the map draws cannot be read from the page */
+const { addLayer } = MapLibreMap.prototype
+MapLibreMap.prototype.addLayer = function (...args) {
+  Object.assign(globalThis, { storyMap: this })
+  return addLayer.apply(this, args)
+}
+
 const panelsProps = {
   ...frameProps,
   width: { type: Number, default: 1100 },
+  height: { type: Number, default: 560 },
   /** Another dashboard with the same panels, to test a change of dashboard */
   dashboardId: { type: String, default: 'story-dashboard' },
   /** The name of the node of the chart and the dynamic report */
@@ -167,6 +178,8 @@ const panelsProps = {
    * the map, whose dashboard action opens a location of the map
    */
   mapLocation: { type: Boolean, default: false },
+  /** The map has locations: the web service says which thresholds they cross */
+  locations: { type: Boolean, default: false },
   /** A schematic in place of the panel without a toolbar */
   schematic: { type: Boolean, default: false },
   /** The system monitor in place of the panel without a toolbar */
@@ -178,6 +191,7 @@ const panelsProps = {
 
 interface PanelsProps extends FrameProps {
   width: number
+  height: number
   dashboardId: string
   overviewNodeName: string
   reportNodeName: string
@@ -185,6 +199,7 @@ interface PanelsProps extends FrameProps {
   map: boolean
   swap: boolean
   mapLocation: boolean
+  locations: boolean
   twoMaps: boolean
   schematic: boolean
   systemMonitor: boolean
@@ -213,6 +228,7 @@ function usePanelsStory(props: PanelsProps) {
     ...node,
     name: names[node.id] ?? node.name,
     displayId: props.chartsDisplay ? node.displayId : undefined,
+    ...(props.locations && node.id === 'coast' && { filterIds: ['gauges'] }),
   }))
   // Two groups, so that nodes with the same name differ in their parent
   const groups = [
@@ -289,7 +305,7 @@ function usePanelsStory(props: PanelsProps) {
   const layoutAttributes = () => ({
     class: 'weboc-layout',
     'data-layout': props.layout,
-    style: { height: '560px', width: `${props.width}px` },
+    style: { height: `${props.height}px`, width: `${props.width}px` },
   })
   return { shownDashboard, layoutAttributes }
 }

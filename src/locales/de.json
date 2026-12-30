@@ -1012,6 +1012,7 @@
     "maximize": "Zeitreihen maximieren",
     "notLoaded": "Die Daten dieser Anzeige konnten nicht geladen werden.",
     "picksNotLoaded": "Die ausgewählten Läufe konnten nicht geladen werden. Die Diagramme zeigen die vorherige Auswahl.",
+    "plot": "Diagramm",
     "profileNotLoaded": "Das Vertikalprofil konnte nicht geladen werden.",
     "resize": "Breite der Zeitreihen ändern",
     "restore": "Zeitreihen verkleinern",
@@ -1086,6 +1087,7 @@
     "previousNextMember": "vorheriges/nächstes Mitglied"
   },
   "dynamicReport": {
+    "location": "Standort",
     "valueInputLabel": "Wert um {time}",
     "valueInputPlaceholder": "Wert",
     "editReport": "Bearbeiten",
@@ -1409,6 +1411,13 @@
     "logsNotFound": "Logs nicht gefunden"
   },
   "dashboard": {
+    "morePanelButtons": "Mehr für {name}",
+    "isOn": "ein",
+    "mapGestures": {
+      "touch": "Die Karte mit zwei Fingern verschieben",
+      "wheel": "Strg + Scrollen zoomt die Karte",
+      "wheelMac": "⌘ + Scrollen zoomt die Karte"
+    },
     "enlargePanel": "{name} vergrößern",
     "restorePanel": "{name} wiederherstellen",
     "openFullDisplay": "{name} in voller Ansicht öffnen",

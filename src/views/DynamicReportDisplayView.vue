@@ -21,33 +21,62 @@
         <!-- Before the buttons of the workspace, which come first in its
              toolbar. The workspace says for which time a report with edits
              is; the title does not say it again. -->
-        <div
-          v-if="panel"
-          class="tw:order-first tw:flex tw:max-w-full tw:min-w-0 tw:shrink-[100] tw:items-center"
-        >
+        <div v-if="panel" class="dynamic-report__panel-title">
           <DashboardPanelTitle
             :valid-time="showsReportTime ? undefined : reportTime"
+            collapsible
           />
         </div>
-        <UiAutocomplete
+        <PanelRowPart
           v-if="locations.length > 1"
-          :aria-label="t('search.searchForLocations')"
-          class="tw:min-w-[200px] tw:max-w-full"
-          :model-value="selectedLocation?.id"
-          :items="
-            locations.map((loc) => ({
-              value: loc.id,
-              label: loc.name,
-              keywords: [loc.id],
-            }))
-          "
-          @update:model-value="
-            (value) =>
-              (selectedLocation = locations.find((loc) => loc.id === value))
-          "
-        /><span v-else-if="locations.length" class="tw:mx-5">{{
-          selectedLocation?.name
-        }}</span>
+          part="selection"
+          :entries="[
+            {
+              id: 'location',
+              name: t('dynamicReport.location'),
+              icon: 'mdi-map-marker',
+              choices: locations.map(({ id, name }) => ({
+                value: id,
+                name,
+                keywords: [id],
+              })),
+              chosen: selectedLocation?.id,
+              choose: selectLocation,
+            },
+          ]"
+        >
+          <UiAutocomplete
+            :aria-label="t('search.searchForLocations')"
+            class="tw:min-w-[200px] tw:max-w-full"
+            :model-value="selectedLocation?.id"
+            :items="
+              locations.map((loc) => ({
+                value: loc.id,
+                label: loc.name,
+                keywords: [loc.id],
+              }))
+            "
+            @update:model-value="selectLocation"
+          />
+        </PanelRowPart>
+        <PanelRowPart
+          v-else-if="locations.length"
+          part="selection"
+          :entries="[
+            {
+              id: 'location',
+              name: selectedLocation?.name ?? '',
+              icon: 'mdi-map-marker',
+            },
+          ]"
+          :keep="KEEP_NAME_PX"
+        >
+          <span
+            :class="panel ? 'tw:truncate tw:px-2' : 'tw:mx-5'"
+            :title="panel ? selectedLocation?.name : undefined"
+            >{{ selectedLocation?.name }}</span
+          >
+        </PanelRowPart>
       </template>
       <template v-if="panel" #toolbar-end>
         <DashboardPanelActions />
@@ -85,6 +114,7 @@
 </template>
 
 <script setup lang="ts">
+import type { UiSelectValue } from '@/components/ui/select/UiSelect.vue'
 import UiAutocomplete from '@/components/ui/select/UiAutocomplete.vue'
 
 import {
@@ -113,7 +143,9 @@ import { useDateRegistry } from '@deltares/fews-web-oc-composables'
 import { useI18n } from 'vue-i18n'
 import DashboardPanelTitle from '@/components/dashboard/DashboardPanelTitle.vue'
 import DashboardPanelActions from '@/components/dashboard/DashboardPanelActions.vue'
+import PanelRowPart from '@/components/dashboard/PanelRowPart.vue'
 import { useDashboardPanel } from '@/services/useDashboardPanel'
+import { KEEP_NAME_PX } from '@/services/usePanelRow'
 type SelectableLocation = NonNullable<
   DynamicReportDisplayCapabilitiesResponse['dynamicReportDisplayCapabilities']['selectableLocations']
 >[number]
@@ -128,6 +160,9 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const { t } = useI18n()
+function selectLocation(id: UiSelectValue | undefined) {
+  selectedLocation.value = locations.value.find((loc) => loc.id === id)
+}
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const selectedLocation = ref<SelectableLocation>()
 // A report with a time slider of its own starts at the time of the URL
@@ -199,3 +234,14 @@ watch(locations, (newLocations) => {
   }
 })
 </script>
+
+<style scoped>
+/* Parts of the toolbar, before the buttons of the workspace */
+.dynamic-report__panel-title {
+  display: contents;
+}
+
+.dynamic-report__panel-title > :deep(*) {
+  order: -1;
+}
+</style>
