@@ -57,7 +57,7 @@
       v-else-if="mark !== '0'"
       aria-hidden="true"
       :data-mark="mark"
-      class="tw:before:content-[attr(data-mark)] tw:absolute tw:top-px tw:end-0 tw:min-w-[1.125rem] tw:rounded-full tw:px-1 tw:text-center tw:text-[0.75rem] tw:leading-[1.125rem] tw:bg-(--ui-surface) tw:outline-solid tw:outline-1 tw:-outline-offset-1"
+      class="tw:before:content-[attr(data-mark)] tw:absolute tw:top-px tw:end-0 tw:min-w-[1.125rem] tw:rounded-full tw:px-1 tw:text-center tw:text-[0.75rem] tw:leading-[1.125rem] tw:bg-(--ui-surface) tw:text-(--ui-on-surface) tw:outline-solid tw:outline-1 tw:-outline-offset-1"
     />
   </UiIconButton>
 </template>

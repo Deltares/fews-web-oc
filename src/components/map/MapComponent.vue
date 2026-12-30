@@ -65,6 +65,7 @@ import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { transformStyle } from '@/lib/map'
+import { noteFewsRequest } from '@/lib/requests/fewsRequests'
 import { getRequestHeaders } from '@/lib/requests/transformRequest'
 import { useCooperativeGestures } from '@/services/useCooperativeGestures'
 import { useLayerOrder } from '@/services/useLayerOrder'
@@ -173,6 +174,7 @@ async function transformRequest(
 ): Promise<RequestParameters> {
   if (resourceType === 'Image' && url.includes('GetMap')) {
     const requestAuthHeaders = await getRequestHeaders()
+    noteFewsRequest(url)
     return {
       url,
       headers: requestAuthHeaders,

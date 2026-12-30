@@ -9,7 +9,21 @@ import {
   systemTimeAuthority,
   SystemTimeSyncSnapshot,
 } from '@/services/system-time'
-import { MAX_WAIT_MS, RESYNC_INTERVAL_MS } from '@/services/system-time/model'
+import { createConnectionState } from '@/services/system-time/connection'
+import {
+  SystemTimeError,
+  type FetchSystemTimeOptions,
+} from '@/services/system-time/fetch'
+import {
+  MAX_WAIT_MS,
+  RESYNC_INTERVAL_MS,
+  RETRY_LIMIT_MS,
+  RETRY_MS,
+  VIEW_SPREAD_MS,
+} from '@/services/system-time/model'
+import { randomFraction } from '@/services/system-time/random'
+import { useFewsAnswers } from '@/services/system-time/useFewsAnswers'
+import { useEventListener } from '@vueuse/core'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { DateTime } from 'luxon'
 import { getDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
@@ -210,9 +224,134 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
   let attempts = 0
   let answered = 0
   let noAnswer: ReturnType<typeof setTimeout> | undefined
+  let askedAt = 0
 
-  async function syncFromBackend() {
+  /** How long the last answer for the time took */
+  let answerMs = 0
+  // A retry gets less time than a request in turn, unless FEWS is that slow
+  const retryLimitMs = () =>
+    Math.min(RESYNC_INTERVAL_MS, Math.max(RETRY_LIMIT_MS, 1.5 * answerMs))
+
+  const answers = useFewsAnswers(onFewsAnswer)
+  const connection = createConnectionState(
+    () => checkConnection({ keepRedirect: true, limitMs: retryLimitMs() }),
+    answers.isHeldBackSince,
+  )
+  /** The FEWS time of the last contact, while there is no connection */
+  const noConnectionSince = computed(() => {
+    const contact = connection.lastContact.value
+    return connection.isLost.value && contact !== undefined
+      ? systemTimeAuthority.fromClientTime(contact)
+      : undefined
+  })
+  /** The views may have missed an answer since the last one for the time */
+  let hasMissed = false
+  let viewTimer: ReturnType<typeof setTimeout> | undefined
+
+  /**
+   * Asks FEWS out of turn, to see whether there is a connection. A check without
+   * an answer leaves the views as they are.
+   */
+  async function checkConnection(options: FetchSystemTimeOptions = {}) {
+    // Until the first answer it is asked in turn only
+    if (hasServerTime.value) await syncFromBackend(options)
+  }
+
+  /** Another request than the one for the time got an answer */
+  function onFewsAnswer(isClear: boolean) {
+    const wasLost = connection.isLost.value
+    if (wasLost && !isClear) {
+      // Maybe from the cache: not enough to take the mark away, only to ask
+      if (Date.now() - askedAt >= RETRY_MS) void checkConnection()
+      return
+    }
+    connection.contact()
+    // For the views to follow
+    if (wasLost) void checkConnection()
+  }
+
+  /**
+   * Keeps the connection state up to date with what a request for the time told.
+   * A request that never left tells nothing.
+   */
+  function followConnection(error: unknown, sentAt: number, isRetry: boolean) {
+    // Before the first answer there is a message of its own
+    if (!hasServerTime.value || !(error instanceof SystemTimeError)) return
+    if (error.failure === 'answered') connection.contact()
+    if (error.failure === 'failed' || error.failure === 'timedOut') {
+      hasMissed = true
+      const hasFailed = error.failure === 'failed'
+      connection.unanswered({ askedAt: sentAt, hasFailed, isRetry })
+    }
+  }
+
+  /** Lets what follows the system time do so, maybe a little later */
+  function followViews(delayMs: number) {
+    clearTimeout(viewTimer)
+    const follow = () => (lastSyncAttemptAt.value = new Date())
+    if (delayMs) viewTimer = setTimeout(follow, delayMs)
+    else follow()
+  }
+
+  /**
+   * Takes over an answer of FEWS.
+   *
+   * @returns how long the views wait before they follow, undefined when they
+   * keep what they have
+   */
+  function followAnswer(
+    snapshot: SystemTimeSyncSnapshot,
+    attempt: number,
+    isCheck: boolean,
+  ): number | undefined {
+    // The views follow each sync, but not a check that changes nothing for them
+    const isStale =
+      Date.now() - (lastSyncAttemptAt.value?.getTime() ?? 0) >=
+      RESYNC_INTERVAL_MS
+    let viewDelayMs: number | undefined = 0
+    if (hasMissed) viewDelayMs = randomFraction() * VIEW_SPREAD_MS
+    else if (isCheck && !isStale) viewDelayMs = undefined
+    hasMissed = false
+    connection.contact(snapshot.fetchedAtClientMs)
+    answered = Math.max(answered, attempt)
+    hasServerTime.value = true
+    lastSyncedAt.value = new Date(snapshot.fetchedAtClientMs)
+    lastSyncedSystemTime.value = snapshot.systemTime
+    // Not before the answer, or a warning goes away during each attempt
+    syncError.value = undefined
+    return viewDelayMs
+  }
+
+  function followFailure(
+    error: unknown,
+    attempt: number,
+    sentAt: number,
+    check?: FetchSystemTimeOptions,
+  ) {
+    // Says nothing anymore when a later attempt was answered
+    if (attempt <= answered) return
+    syncError.value = error instanceof Error ? error.message : String(error)
+    // Not for each check, which follow each other while FEWS is silent
+    if (!check) {
+      console.warn(`Failed to synchronise FEWS system time: ${syncError.value}`)
+    }
+    followConnection(error, sentAt, !!check?.keepRedirect)
+  }
+
+  /** The time without an answer: that of the last one, running on */
+  function runningSnapshot(): SystemTimeSyncSnapshot {
+    if (!systemTimeAuthority.hasAnchor()) {
+      return systemTimeAuthority.setFallbackRunningNow()
+    }
+    return {
+      systemTime: systemTimeAuthority.now(),
+      fetchedAtClientMs: Date.now(),
+    }
+  }
+
+  async function syncFromBackend(check?: FetchSystemTimeOptions) {
     const attempt = ++attempts
+    const sentAt = (askedAt = Date.now())
     // Until the first answer the data uses the clock of this computer, so say
     // so when it takes longer than what waits for it
     clearTimeout(noAnswer)
@@ -224,39 +363,37 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     }
 
     let snapshot: SystemTimeSyncSnapshot
+    // Undefined: the views keep what they have
+    let viewDelayMs: number | undefined
     try {
-      snapshot = await systemTimeAuthority.syncFromBackend()
-      answered = Math.max(answered, attempt)
-      hasServerTime.value = true
-      lastSyncedAt.value = new Date(snapshot.fetchedAtClientMs)
-      lastSyncedSystemTime.value = snapshot.systemTime
-      // Not before the answer, or a warning goes away during each attempt
-      syncError.value = undefined
+      snapshot = await systemTimeAuthority.syncFromBackend(check)
+      answerMs = Date.now() - sentAt
+      viewDelayMs = followAnswer(snapshot, attempt, !!check)
     } catch (error) {
-      snapshot = systemTimeAuthority.hasAnchor()
-        ? {
-            systemTime: systemTimeAuthority.now(),
-            fetchedAtClientMs: Date.now(),
-          }
-        : systemTimeAuthority.setFallbackRunningNow()
-
-      // Says nothing anymore when a later attempt was answered
-      if (attempt > answered) {
-        syncError.value = error instanceof Error ? error.message : String(error)
-        console.warn(
-          `Failed to synchronise FEWS system time: ${syncError.value}`,
-        )
-      }
+      viewDelayMs = check ? undefined : 0
+      snapshot = runningSnapshot()
+      followFailure(error, attempt, sentAt, check)
     } finally {
       clearTimeout(noAnswer)
     }
 
     systemTime.value = snapshot.systemTime
-    lastSyncAttemptAt.value = new Date()
+    if (viewDelayMs !== undefined) followViews(viewDelayMs)
   }
+
+  // The browser does not know whether FEWS can be reached, but a change of the
+  // network, or a page that is shown again, is a reason to ask at once
+  useEventListener(globalThis.window, ['online', 'offline'], () => {
+    void checkConnection()
+  })
+  useEventListener(globalThis.document, 'visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return
+    if (Date.now() - askedAt >= RETRY_MS) void checkConnection()
+  })
 
   async function startClock() {
     stopClock()
+    connection.start()
     intervalTimer = setInterval(() => {
       systemTime.value = systemTimeAuthority.now()
     }, CLOCK_TICK_MS)
@@ -272,6 +409,8 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
   function stopClock() {
     clearInterval(intervalTimer)
     clearInterval(resyncTimer)
+    clearTimeout(viewTimer)
+    connection.stop()
     intervalTimer = undefined
     resyncTimer = undefined
   }
@@ -329,6 +468,8 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
     lastSyncAttemptAt,
     syncError,
     hasServerTime,
+    noConnectionSince,
+    checkConnection,
     startTime,
     endTime,
     requestWindow,
