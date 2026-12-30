@@ -204,10 +204,14 @@ function withElevation(legend: Record<string, unknown>) {
         useTemplateRef<InstanceType<typeof ElevationSlider>>('slider')
       const base = useTemplateRef<HTMLElement>('base')
       const element = () => slider.value?.$el as HTMLElement | undefined
-      const { placement, style } = useSliderPlacement(element, () => base.value)
+      const { placement, reach, style } = useSliderPlacement(
+        element,
+        () => base.value,
+      )
       const legendSlider = computed(() => ({
         element: element(),
         right: placement.value?.right,
+        reach: reach.value,
       }))
       return () =>
         onMap(

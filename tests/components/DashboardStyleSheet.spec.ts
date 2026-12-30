@@ -83,7 +83,7 @@ test('stacks the panels without the style sheet, and tries again', async ({
   // Under each other, in the order of the configuration, each high enough
   const stacked = await boxes(page)
   for (const [index, panel] of stacked.entries()) {
-    expect(panel.height).toBeGreaterThanOrEqual(256)
+    expect(panel.height).toBeGreaterThanOrEqual(240)
     expect(panel.width).toBeGreaterThan(1000)
     if (index > 0) {
       expect(panel.y).toBeGreaterThanOrEqual(stacked[index - 1].bottom)

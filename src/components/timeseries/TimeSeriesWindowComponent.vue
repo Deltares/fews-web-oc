@@ -20,13 +20,15 @@
           <template v-else>
             <slot name="toolbar-prepend" />
             <template v-if="displayTypeItems.length > 1">
-              <UiSegmentedControl
-                class="tw:shrink-0"
-                :label="t('charts.displayType.label')"
-                :items="displayTypeItems"
-                :model-value="displayType"
-                @update:model-value="onDisplayTypeChange"
-              />
+              <PanelRowPart part="mainChoice" :entries="displayTypeEntries">
+                <UiSegmentedControl
+                  class="tw:shrink-0"
+                  :label="t('charts.displayType.label')"
+                  :items="displayTypeItems"
+                  :model-value="displayType"
+                  @update:model-value="onDisplayTypeChange"
+                />
+              </PanelRowPart>
               <UiDivider
                 v-if="displayConfig?.title"
                 vertical
@@ -34,7 +36,14 @@
                 :class="windowTitleDividerClasses"
               />
             </template>
-            <div :class="windowTitleClasses">
+            <PanelRowPart
+              part="selection"
+              :entries="titleEntries ?? ownTitleEntries"
+              :stays="isTitleOfPanel"
+              :keep="titleEntries ? KEEP_SELECT_PX : KEEP_NAME_PX"
+              wrap
+              :class="windowTitleClasses"
+            >
               <slot name="toolbar-title">
                 <WindowTitle
                   v-if="displayConfig?.title"
@@ -44,7 +53,7 @@
                   {{ displayConfig.title }}
                 </WindowTitle>
               </slot>
-            </div>
+            </PanelRowPart>
           </template>
         </template>
         <template v-if="!reportExportMode" v-slot:toolbar-append>
@@ -89,6 +98,9 @@ import {
   UiSegmentedControl,
   type UiSegmentedItem,
 } from '@/components/ui/segmented'
+import PanelRowPart from '@/components/dashboard/PanelRowPart.vue'
+import { isSameName, useDashboardPanel } from '@/services/useDashboardPanel'
+import { KEEP_NAME_PX, type PanelMenuEntry } from '@/services/usePanelRow'
 import { computed, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -123,6 +135,8 @@ interface Props {
   downloadReport?: boolean
   filter?: FilterActionsFilter | TimeSeriesGridActionsFilter
   settings: ChartsSettings
+  /** What the slot of the title is in the menu of a dashboard panel */
+  titleEntries?: PanelMenuEntry[]
 }
 
 const props = withDefaults(defineProps<Props>(), { downloadReport: true })
@@ -197,6 +211,32 @@ watch(
 )
 
 const displayTypeItems = ref<UiSegmentedItem<DisplayType>[]>([])
+
+/** With the padding and the arrow of the button */
+const KEEP_SELECT_PX = 96
+// In a dashboard panel, for what the row of the toolbar has no room for
+const panel = useDashboardPanel()
+const isTitleOfPanel = computed(() =>
+  isSameName(props.displayConfig?.title, panel?.name.value),
+)
+const displayTypeEntries = computed<PanelMenuEntry[]>(() => [
+  {
+    id: 'displayType',
+    name: t('charts.displayType.label'),
+    icon: 'mdi-chart-box-outline',
+    choices: displayTypeItems.value.map(({ value, label, disabled }) => ({
+      value,
+      name: label,
+      disabled,
+    })),
+    chosen: displayType.value,
+    choose: (value) => onDisplayTypeChange(value as DisplayType),
+  },
+])
+const ownTitleEntries = computed<PanelMenuEntry[]>(() => {
+  const title = props.displayConfig?.title
+  return title ? [{ id: 'title', name: title }] : []
+})
 
 watchEffect(() => {
   const noElevationCharts =

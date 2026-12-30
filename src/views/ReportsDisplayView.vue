@@ -40,13 +40,14 @@
         @retry="retry"
         @show-current="onShowCurrent"
       />
-      <ReactiveIframe
-        v-if="viewState === 'ready'"
-        :src="src"
-        :title="frameTitle"
-        class="report-display-view__item tw:w-full"
-        @dimmable="isDimmable = $event"
-      />
+      <div v-if="viewState === 'ready'" ref="reportContent">
+        <ReactiveIframe
+          :src="src"
+          :title="frameTitle"
+          class="report-display-view__item tw:w-full"
+          @dimmable="isDimmable = $event"
+        />
+      </div>
     </section>
   </div>
 </template>
@@ -71,6 +72,7 @@ import { configManager } from '@/services/application-config'
 import { getReportUrl, useReport } from '@/services/useReport'
 import { useReports } from '@/services/useReports'
 import { useDashboardPanel } from '@/services/useDashboardPanel'
+import { usePanelContent } from '@/services/usePanelContent'
 import { useReportSelection } from '@/services/useReportSelection'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import {
@@ -217,6 +219,14 @@ const frameTitle = computed(() => {
 })
 
 const reportArea = useTemplateRef<HTMLElement>('reportArea')
+const reportContent = useTemplateRef<HTMLElement>('reportContent')
+// The frame is as high as its document, or has no height while it loads
+usePanelContent(
+  'text',
+  reportArea,
+  () => reportContent.value?.offsetHeight || undefined,
+  reportContent,
+)
 
 function retry() {
   reportArea.value?.focus()

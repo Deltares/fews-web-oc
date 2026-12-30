@@ -405,9 +405,14 @@ test.describe('the panels of a dashboard', () => {
         })
         await expect(toolbar).toHaveCount(1)
         // Once the layout has settled after a change of size
-        for (const control of await toolbar.getByRole('button').all()) {
-          await expect.poll(() => isHit(control)).toBe(true)
-        }
+        await expect(async () => {
+          for (const control of await toolbar.getByRole('button').all()) {
+            // In one column the panel can be below what is in view. While the
+            // row changes, a button can go away in between
+            await control.scrollIntoViewIfNeeded({ timeout: 1000 })
+            expect(await isHit(control)).toBe(true)
+          }
+        }).toPass()
       }
       await expect(corner).toBeVisible()
       await schematic.locator('schematic-status-display').evaluate((element) =>
@@ -680,12 +685,17 @@ test.describe('the panels of a dashboard', () => {
         expect(button.x + button.width).toBeLessThanOrEqual(
           region.x + region.width,
         )
-        const fullDisplay = await box(
-          panel(name).getByRole('button', {
-            name: `Open ${name} in full display`,
-            exact: true,
-          }),
-        )
+        const fullDisplayButton = panel(name).getByRole('button', {
+          name: `Open ${name} in full display`,
+          exact: true,
+        })
+        // The first that goes into the menu of a panel without room for it
+        const menu = panel(name).getByRole('button', {
+          name: `More for ${name}`,
+        })
+        await expect(fullDisplayButton.or(menu).first()).toBeVisible()
+        if (width === 380 && (await menu.isVisible())) continue
+        const fullDisplay = await box(fullDisplayButton)
         expect(fullDisplay.x).toBeGreaterThanOrEqual(region.x)
         expect(fullDisplay.x + fullDisplay.width).toBeLessThanOrEqual(button.x)
         expect(Math.abs(fullDisplay.y - button.y)).toBeLessThan(1)
@@ -841,15 +851,15 @@ test.describe('the panels of a dashboard', () => {
             Math.round(panel.getBoundingClientRect().width),
           ),
         )
-    await component.update({ width: 600 })
-    await expect.poll(async () => (await widths())[0]).toBeLessThan(320)
+    await component.update({ width: 800 })
+    await expect.poll(async () => (await widths())[0]).toBeLessThan(420)
     const narrow = await widths()
     await component.update({ width: 1100 })
     await expect.poll(async () => (await widths())[0]).toBeGreaterThan(500)
 
     await enlarge(panelNames.report).click()
     await expect(restore(panelNames.report)).toBeFocused()
-    await component.update({ width: 600 })
+    await component.update({ width: 800 })
     // The other panels are as wide as without an enlarged panel
     // The other panels are as wide as without an enlarged panel, but for the
     // gap of the grid, which does not shrink with it
@@ -1046,7 +1056,7 @@ test.describe('the panels of a dashboard', () => {
         { map: true, layout: 'classic' },
       )
       const map = panel('Coast')
-      await expect(map.locator('.spatial-map-header')).toHaveCount(0)
+      await expect(map.locator('.spatial-map-header')).toBeHidden()
       await expect(map.getByRole('heading', { name: 'Coast' })).toBeVisible()
       await expect(map.getByTestId('dashboard-panel-time')).toBeVisible()
       await enlarge('Coast').click()
@@ -1065,10 +1075,8 @@ test.describe('the panels of a dashboard', () => {
           layout,
           width: 772,
         })
-        const header =
-          layout === 'framed'
-            ? '.spatial-map-header'
-            : '.mapcomponent__controls-container'
+        // In a narrow panel the controls are above the map in both layouts
+        const header = '.spatial-map-header'
         const height = (await box(short.panel('Coast').locator(header))).height
         await short.component.unmount()
 

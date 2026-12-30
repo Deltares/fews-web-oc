@@ -1013,6 +1013,7 @@
     "maximize": "Maximize time series",
     "notLoaded": "Could not load the data of this display.",
     "picksNotLoaded": "The picked runs could not be loaded. The charts show the earlier choice.",
+    "plot": "Plot",
     "profileNotLoaded": "The vertical profile could not be loaded.",
     "resize": "Resize time series",
     "restore": "Restore time series",
@@ -1087,6 +1088,7 @@
     "previousNextMember": "previous/next member"
   },
   "dynamicReport": {
+    "location": "Location",
     "valueInputLabel": "Value at {time}",
     "valueInputPlaceholder": "value",
     "editReport": "Edit",
@@ -1415,6 +1417,13 @@
     "logsNotFound": "Logs not found"
   },
   "dashboard": {
+    "morePanelButtons": "More for {name}",
+    "isOn": "on",
+    "mapGestures": {
+      "touch": "Use two fingers to move the map",
+      "wheel": "Use Ctrl + scroll to zoom the map",
+      "wheelMac": "Use ⌘ + scroll to zoom the map"
+    },
     "enlargePanel": "Enlarge {name}",
     "restorePanel": "Restore {name}",
     "openFullDisplay": "Open {name} in full display",
