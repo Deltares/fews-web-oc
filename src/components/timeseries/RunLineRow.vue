@@ -22,6 +22,7 @@
         :now="now"
         :show-index="showIndex"
         :name="nameRoom"
+        :without-year="level >= Level.NoYear"
         :status-text="level < Level.Icons"
         :compact="level >= Level.Compact"
         :multiline="level >= Level.Wrap"
@@ -39,81 +40,94 @@
         show-index
         :short="level >= Level.Short"
         :name="nameRoom"
+        :without-year="level >= Level.NoYear"
         :probe="probe"
         :test-id="
           level >= Level.Short ? 'run-line-entry-short' : 'run-line-entry'
         "
       />
-      <template v-if="hasList">
-        <!-- The copy for measuring has the button without its list -->
+      <!-- In more than one line the buttons stay together: with one in each
+           line both lines are as high as a button -->
+      <div
+        :class="
+          level >= Level.Wrap
+            ? 'tw:ms-auto tw:flex tw:flex-auto tw:items-center tw:gap-x-1'
+            : 'tw:contents'
+        "
+      >
+        <template v-if="hasList">
+          <!-- The copy for measuring has the button without its list -->
+          <UiButton
+            v-if="probe"
+            variant="text"
+            size="sm"
+            class="tw:shrink-0"
+            :class="[morePadding, INSET_RING]"
+            :aria-label="moreLabel"
+          >
+            <RunLineMore
+              :text="moreShown"
+              :warnings="moreWarnings"
+              :warning-text="level < Level.Icons"
+              probe
+            />
+          </UiButton>
+          <UiPopover
+            v-else
+            v-model:open="isListOpen"
+            :title="t('runLine.allRuns')"
+          >
+            <template #activator="{ props: activator }">
+              <UiButton
+                v-bind="activator"
+                variant="text"
+                size="sm"
+                class="tw:shrink-0"
+                :class="[morePadding, INSET_RING]"
+                :aria-label="moreLabel"
+                data-testid="run-line-more"
+              >
+                <RunLineMore
+                  :text="moreShown"
+                  :warnings="moreWarnings"
+                  :warning-text="level < Level.Icons"
+                />
+              </UiButton>
+            </template>
+            <ul
+              class="tw:m-0 tw:flex tw:list-none tw:flex-col tw:gap-y-1 tw:p-0"
+            >
+              <li v-for="run in runsByIndex" :key="run.key">
+                <RunLineEntry :run="run" :now="now" show-index wrap />
+              </li>
+              <li
+                v-for="{ taskRunId, reason, run } in missingPicks"
+                :key="`missing-${taskRunId}`"
+                data-testid="run-line-missing"
+              >
+                {{ run ? getRunName(run) : taskRunId }} ·
+                <span class="tw:text-muted">{{ t(REASONS[reason]) }}</span>
+              </li>
+            </ul>
+          </UiPopover>
+        </template>
         <UiButton
-          v-if="probe"
+          v-if="newerRun"
           variant="text"
           size="sm"
-          class="tw:shrink-0"
-          :class="[morePadding, INSET_RING]"
-          :aria-label="moreLabel"
+          prepend-icon="mdi-cog-sync-outline"
+          class="tw:ms-auto tw:shrink-0 tw:text-primary!"
+          :class="INSET_RING"
+          :aria-label="t('runLine.newerRunInProgress')"
+          :title="newerRun.hint"
+          :data-testid="probe ? undefined : 'run-line-newer'"
+          @click="emit('open-task-overview')"
         >
-          <RunLineMore
-            :text="moreShown"
-            :warnings="moreWarnings"
-            :warning-text="level < Level.Icons"
-            probe
-          />
+          <span v-if="level < Level.LinkIcon">
+            {{ t('runLine.newerRunInProgress') }}
+          </span>
         </UiButton>
-        <UiPopover
-          v-else
-          v-model:open="isListOpen"
-          :title="t('runLine.allRuns')"
-        >
-          <template #activator="{ props: activator }">
-            <UiButton
-              v-bind="activator"
-              variant="text"
-              size="sm"
-              class="tw:shrink-0"
-              :class="[morePadding, INSET_RING]"
-              :aria-label="moreLabel"
-              data-testid="run-line-more"
-            >
-              <RunLineMore
-                :text="moreShown"
-                :warnings="moreWarnings"
-                :warning-text="level < Level.Icons"
-              />
-            </UiButton>
-          </template>
-          <ul class="tw:m-0 tw:flex tw:list-none tw:flex-col tw:gap-y-1 tw:p-0">
-            <li v-for="run in runsByIndex" :key="run.key">
-              <RunLineEntry :run="run" :now="now" show-index wrap />
-            </li>
-            <li
-              v-for="{ taskRunId, reason, run } in missingPicks"
-              :key="`missing-${taskRunId}`"
-              data-testid="run-line-missing"
-            >
-              {{ run ? getRunName(run) : taskRunId }} ·
-              <span class="tw:text-muted">{{ t(REASONS[reason]) }}</span>
-            </li>
-          </ul>
-        </UiPopover>
-      </template>
-      <UiButton
-        v-if="newerRun"
-        variant="text"
-        size="sm"
-        prepend-icon="mdi-cog-sync-outline"
-        class="tw:ms-auto tw:shrink-0 tw:text-primary!"
-        :class="INSET_RING"
-        :aria-label="t('runLine.newerRunInProgress')"
-        :title="newerRun.hint"
-        :data-testid="probe ? undefined : 'run-line-newer'"
-        @click="emit('open-task-overview')"
-      >
-        <span v-if="level < Level.LinkIcon">
-          {{ t('runLine.newerRunInProgress') }}
-        </span>
-      </UiButton>
+      </div>
     </div>
     <!-- The spinner in the button says nothing to a screen reader, and a note
          that appears with its text is not read -->
@@ -352,7 +366,7 @@ function keepFocus(): void {
 }
 
 /* What is drawn of a button is its own, over the area of the next one */
-[data-run-text] > :deep(button)::after {
+[data-run-text] :deep(button)::after {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -362,7 +376,7 @@ function keepFocus(): void {
 /* In more than one line a button is in the first or the last one, which are
    less than 44px high. The area goes on up and down, as far as the text does:
    there can be buttons of the chart below it */
-.run-line-wrap > :deep(button)::before {
+.run-line-wrap :deep(button)::before {
   height: calc(100% + 2 * min(12px, var(--ui-target-size)));
 }
 </style>

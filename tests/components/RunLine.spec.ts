@@ -137,7 +137,7 @@ test('the list of runs stays open when a minute passes and series are loaded aga
   mount,
   page,
 }) => {
-  const component = await mount(story, { case: 'two', width: '600px' })
+  const component = await mount(story, { case: 'two', width: '570px' })
   const line = component.getByTestId('run-line')
   const more = line.getByTestId('run-line-more')
   await more.focus()
@@ -235,7 +235,7 @@ test('a short entry of a run without index says its T0', async ({ mount }) => {
   const component = await mount(story, { case: 'twoNoIndex', width: '800px' })
   const short = component.getByTestId('run-line-entry-short')
   await expect(short).toHaveText(
-    /^\s*T0 23 Dec 2026, \d\d:00 \S+\s*·\s*30 h old\s*·\s*Non-current$/,
+    /^\s*T0 23 Dec, \d\d:00 \S+\s*·\s*30 h old\s*·\s*Non-current$/,
   )
   const line = (await component.getByTestId('run-line').boundingBox())!
   const box = (await short.boundingBox())!
@@ -246,7 +246,7 @@ test('a short entry of a run without index says its T0', async ({ mount }) => {
 test('no room for a second run: its button says that it is non-current', async ({
   mount,
 }) => {
-  const component = await mount(story, { case: 'two', width: '600px' })
+  const component = await mount(story, { case: 'two', width: '570px' })
   const line = component.getByTestId('run-line')
   await expect(line.getByTestId('run-line-entry').nth(0)).toContainText(
     'Current',
@@ -316,6 +316,27 @@ test('a narrow window shows one run and keeps the age', async ({ mount }) => {
   // One line: no wrapping
   expect(box.height).toBeLessThanOrEqual(36)
   if (shots) await component.screenshot({ path: `${shots}/narrow.png` })
+})
+
+test('T0 goes without its year before the line takes a second row', async ({
+  mount,
+}) => {
+  // A panel of a dashboard on a phone of 390 px
+  const props = { newerRun: true, density: 'touch', width: '365px' }
+  const component = await mount(story, props)
+  const t0 = component.getByTestId('run-line-t0')
+  await expect(t0).toHaveText(/^T0 24 Dec, \d\d:00 \S+$/)
+  // The whole of it is a hover away
+  await expect(component.getByTestId('run-line-entry')).toHaveAttribute(
+    'title',
+    /^Coastal model · T0 24 Dec 2026, /,
+  )
+  const line = (await component.getByTestId('run-line').boundingBox())!
+  expect(line.height).toBeLessThan(50)
+
+  // With room it is there
+  const wide = await mount(story, { ...props, width: '900px' })
+  await expect(wide.getByTestId('run-line-t0')).toHaveText(/ 2026, /)
 })
 
 test('a long name is cut off, not T0 or the age', async ({ mount }) => {

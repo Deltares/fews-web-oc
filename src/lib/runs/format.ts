@@ -2,6 +2,7 @@ import { getTimeZoneShortName } from '@/components/ui/date-time/conversion'
 import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import { getDisplayTimeZone } from '@/lib/date/timeZone'
 import { i18n } from '@/plugins/i18n'
+import type { DisplayDateFormat } from '@/lib/date/formats'
 import { getLegendLineIndex, getRunAge, type DisplayRun } from './displayRuns'
 
 type Translate = (key: string, named?: Record<string, unknown>) => string
@@ -10,8 +11,9 @@ type Translate = (key: string, named?: Record<string, unknown>) => string
 export function formatRunDate(
   date: Date,
   locale = i18n.global.locale.value,
+  format: DisplayDateFormat = 'tableDateTime',
 ): string {
-  const text = formatDisplayDate(date, 'tableDateTime', locale)
+  const text = formatDisplayDate(date, format, locale)
   const zone = getTimeZoneShortName(date, getDisplayTimeZone(), locale)
   return zone ? `${text} ${zone}` : text
 }
@@ -23,6 +25,23 @@ export function formatRunT0(
   locale?: string,
 ): string {
   return t('runLine.t0', { date: formatRunDate(run.t0, locale) })
+}
+
+// A date this near can only be of one year
+const HALF_A_YEAR_IN_MS = 180 * 24 * 60 * 60 * 1000
+
+/** "T0 24 Dec, 01:00 CET"; with the year when it is not near */
+export function formatRunShortT0(
+  run: DisplayRun,
+  now: Date,
+  t: Translate,
+  locale?: string,
+): string {
+  const isNear = Math.abs(now.getTime() - run.t0.getTime()) < HALF_A_YEAR_IN_MS
+  if (!isNear) return formatRunT0(run, t, locale)
+  return t('runLine.t0', {
+    date: formatRunDate(run.t0, locale, 'shortDateTime'),
+  })
 }
 
 /** "18 h old", or "in 2 h" for a T0 that is still to come */
