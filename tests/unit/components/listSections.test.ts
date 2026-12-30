@@ -146,6 +146,19 @@ it('marks the days of the runs under each heading', () => {
   const ids = sections.value.map(({ id }) => id)
   expect(new Set(ids).size).toBe(ids.length)
 
+  // Runs without a day on both sides of those with one
+  rows.value = [
+    { kind: 'heading', key: 'heading-picked', label: 'Picked' },
+    runRow(null),
+    runRow('2026-02-03T07:00:00Z'),
+    { kind: 'unknown' },
+  ]
+  expect(sections.value.map(({ id }) => id)).toEqual([
+    'heading-picked:',
+    'heading-picked:2026-02-03',
+    'heading-picked:undated',
+  ])
+
   // A folded heading, and one of which no run matches the search
   rows.value = [{ kind: 'older', key: 'older' }, { kind: 'note' }]
   expect(textsOf(sections.value)).toEqual([[0, 'Non-current', undefined]])

@@ -530,7 +530,7 @@ test('shows the run of the map that no other group holds', async ({
   mount,
   page,
 }) => {
-  const lastDay: object[] = [now, older]
+  const lastDay: object[] = [now, older, oldest]
   await mockPeriods(page, lastDay)
   const component = await mount(runs, { map: true })
   await component.getByRole('checkbox', { name: /Yesterday evening/ }).click()
@@ -546,6 +546,11 @@ test('shows the run of the map that no other group holds', async ({
     component.getByRole('button', { name: 'Non-current' }),
   ).toBeVisible()
   await expect(card).toContainText('outside this period')
+  // By the time it was dispatched, among the runs of the list
+  const ids = await component
+    .locator('[data-task-run-id]')
+    .evaluateAll((cards) => cards.map((el) => el.dataset.taskRunId))
+  expect(ids).toEqual(['newer', 'older', 'now', 'oldest'])
   await expect(mapButton(component, 'Latest')).toHaveAttribute(
     'aria-pressed',
     'true',

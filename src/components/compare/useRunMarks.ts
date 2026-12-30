@@ -59,8 +59,10 @@ export function useRunMarks(rows: MaybeRefOrGetter<readonly RunMarkRow[]>) {
   return computed<UiScrollSection[]>(() =>
     daysOf().map(({ heading, label, day, index, isFirst, count }) => {
       const key = day ? 'runsDispatched' : 'runCount'
+      // Undated runs can be both first and last under a heading
+      const undated = isFirst ? '' : 'undated'
       return {
-        id: `${heading}:${day ?? ''}`,
+        id: `${heading}:${day ?? undated}`,
         index,
         label: day ? `${label}, ${weekdayLabel(day)}` : label,
         detail: count ? t(`workflow.marks.${key}`, count) : undefined,
