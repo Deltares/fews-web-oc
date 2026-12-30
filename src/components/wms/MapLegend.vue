@@ -13,7 +13,7 @@
       ref="plate"
       class="map-legend__plate colourbar-container"
       :class="{
-        'map-legend__plate--cramped': isCramped,
+        'map-legend__plate--cramped': isCramped || isShort,
         'map-legend__plate--reading': hasReadout && isScrolling,
         'map-legend__plate--run-below': isRunBelow,
         'map-legend__plate--run-before-colours': isRunBeforeColours,
@@ -258,8 +258,11 @@ interface Props {
   useGradients?: boolean
   /** Height of what covers the bottom of the map, as a CSS length */
   bottom?: string
-  /** The elevation slider, and its distance to the right side of the map */
-  slider?: { element?: HTMLElement; right?: number }
+  /**
+   * The elevation slider, its distance to the right side of the map, and how
+   * far it has to come from that side when this legend leaves it room
+   */
+  slider?: { element?: HTMLElement; right?: number; reach?: number }
   /** In a low window: with less space around its parts, the levels as a line */
   isLow?: boolean
   /** The time slider can leave room at its start for the legend */
@@ -635,9 +638,9 @@ const keyChoice = useStorage<KeyChoice>(
 const listLeast = computed(() =>
   hasKey.value ? keyHeading.value + keyRow.value + PLATE_EDGE / 2 : 0,
 )
-/** How far the slider for the depths comes from the side of the map */
-const depthsReach = ref(0)
-const besideDepths = computed(() => mapWidth.value - depthsReach.value - 4)
+const besideDepths = computed(
+  () => mapWidth.value + SLIDER_GAP - (props.slider?.reach ?? 0) - 4,
+)
 /**
  * On a low map the levels have no room below that slider, but next to it. Also
  * while they are folded, as that depends on the width that this gives
@@ -645,7 +648,7 @@ const besideDepths = computed(() => mapWidth.value - depthsReach.value - 4)
 const isBesideDepths = computed(
   () =>
     !!props.slider?.element &&
-    depthsReach.value > 0 &&
+    !!props.slider.reach &&
     legendRoom.value > 0 &&
     legendRoom.value - ABOVE_LEGEND < listLeast.value,
 )
@@ -653,6 +656,19 @@ const isBesideDepths = computed(
 const isUnfoldedHere = ref(false)
 
 const legendRoom = ref(0)
+/**
+ * In a dashboard panel without room for the levels and all of the colours. The
+ * configured title is left out then, so that the unit and the scale are in view
+ * together. Not by how high the legend is now, or it would come and go
+ */
+const COLOUR_LINES = 4
+const isShort = computed(
+  () =>
+    headerHeight.value > 0 &&
+    hasKey.value &&
+    legendRoom.value > 0 &&
+    legendRoom.value < keyHeading.value + COLOUR_LINES * lineHeight.value,
+)
 /** Whether the key is one line, with so much else in the legend */
 function isFoldedWith(legendHeight: number): boolean {
   return isFoldedFor(
@@ -830,10 +846,6 @@ function updateHeights(): void {
   }
   const legendBottom = height - root.value.offsetTop
   const sliderSide = props.slider?.element && sliderLeft(props.slider.element)
-  if (sliderSide !== undefined) {
-    const { right } = root.value.getBoundingClientRect()
-    depthsReach.value = Math.max(0, Math.ceil(right - sliderSide))
-  }
   const underSlider =
     sliderSide !== undefined &&
     plate.value.getBoundingClientRect().right > sliderSide

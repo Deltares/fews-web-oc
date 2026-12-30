@@ -61,6 +61,53 @@ function freeParts(
   return parts
 }
 
+const trackIn = ({ top, bottom }: Room) => Math.min(TRACK, bottom - top - EXTRA)
+
+/**
+ * The places with room for the slider, from the side of the map, that cover
+ * nothing or only what has the lowest ranks
+ */
+function getRooms(
+  map: { width: number; height: number },
+  obstacles: SliderObstacle[],
+  width: number,
+): Room[] {
+  const columns = [
+    RIGHT,
+    ...obstacles.map((obstacle) => map.width - obstacle.left + SPACE),
+  ]
+    .filter((right) => right >= RIGHT && right + width <= map.width)
+    .toSorted((a, b) => a - b)
+
+  for (const rank of [1, 2, 3]) {
+    const rooms = columns.flatMap((right) => {
+      const blockers = obstacles.filter(
+        (obstacle) =>
+          obstacle.rank >= rank &&
+          obstacle.left < map.width - right &&
+          obstacle.right > map.width - right - width,
+      )
+      return freeParts(map.height, blockers).map((part) => ({ right, ...part }))
+    })
+    const large = rooms.filter((room) => trackIn(room) >= LEAST_TRACK)
+    if (large.length > 0) return large
+  }
+  return []
+}
+
+/**
+ * How far the slider comes from the side of the map in the nearest place with
+ * room for it, also when it would be longer further from the side
+ */
+export function nearestReach(
+  map: { width: number; height: number },
+  obstacles: SliderObstacle[],
+  width: number,
+): number {
+  const [nearest] = getRooms(map, obstacles, width)
+  return Math.ceil((nearest?.right ?? RIGHT) + width)
+}
+
 /**
  * Where the elevation slider goes, to cover nothing else on the map. It stays
  * in the corner at its base when it is free there. Else its track gets shorter
@@ -78,28 +125,6 @@ export function placeSlider(
   base: number,
 ): SliderPlacement {
   const preferredBottom = map.height - base + OVERHANG
-  const columns = [
-    RIGHT,
-    ...obstacles.map((obstacle) => map.width - obstacle.left + SPACE),
-  ]
-    .filter((right) => right >= RIGHT && right + width <= map.width)
-    .toSorted((a, b) => a - b)
-
-  function getRooms(rank: number): Room[] {
-    return columns.flatMap((right) => {
-      const blockers = obstacles.filter(
-        (obstacle) =>
-          obstacle.rank >= rank &&
-          obstacle.left < map.width - right &&
-          obstacle.right > map.width - right - width,
-      )
-      return freeParts(map.height, blockers).map((part) => ({
-        right,
-        ...part,
-      }))
-    })
-  }
-
   const size = ({ top, bottom }: Room) => bottom - top
   const fit = (room: Room, track: number): SliderPlacement => {
     const bottom = Math.min(
@@ -112,11 +137,9 @@ export function placeSlider(
       track: Math.floor(track),
     }
   }
-  const trackIn = (room: Room) => Math.min(TRACK, size(room) - EXTRA)
 
-  for (const rank of [1, 2, 3]) {
-    const rooms = getRooms(rank).filter((room) => trackIn(room) >= LEAST_TRACK)
-    if (rooms.length === 0) continue
+  const rooms = getRooms(map, obstacles, width)
+  if (rooms.length > 0) {
     // The column nearest to the side with a slider of a good length, and there
     // the part nearest to the base
     const good = rooms.filter((room) => trackIn(room) >= MIN_TRACK)

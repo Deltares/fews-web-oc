@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
   maxLegendHeight,
+  nearestReach,
   placeSlider,
   type SliderObstacle,
 } from '@/lib/legend/sliderPlacement'
@@ -79,6 +80,25 @@ describe('placeSlider', () => {
   it('keeps a track of a target on a map without any room', () => {
     const size = { width: 100, height: 80 }
     expect(place([box(0, 0, 100, 80)], size).track).toBe(44)
+  })
+})
+
+describe('nearestReach', () => {
+  it('is that of the corner when it is free', () => {
+    expect(nearestReach(map, [], 70)).toBe(75)
+  })
+
+  it('is that of a short slider near the side, not of a longer one', () => {
+    // Between the buttons and the scale bar there is room for a short one
+    const low = { width: 400, height: 190 }
+    const others = [box(350, 0, 400, 56), box(290, 160, 400, 190, 1)]
+    expect(nearestReach(low, others, 70)).toBe(75)
+    expect(placeSlider(low, others, 70, 40).right).toBeGreaterThan(5)
+  })
+
+  it('is past the buttons without room below them', () => {
+    const low = { width: 400, height: 90 }
+    expect(nearestReach(low, [box(350, 0, 400, 56)], 70)).toBe(124)
   })
 })
 

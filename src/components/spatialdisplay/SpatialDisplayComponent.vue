@@ -1788,13 +1788,18 @@ const elevationSlider = useTemplateRef('elevationSlider')
 const elevationBase = useTemplateRef('elevationBase')
 const getSliderElement = () =>
   elevationSlider.value?.$el as HTMLElement | undefined
-const { placement: sliderPlacement, style: sliderStyle } = useSliderPlacement(
-  getSliderElement,
-  () => elevationBase.value,
-)
+const {
+  placement: sliderPlacement,
+  reach: sliderReach,
+  style: sliderStyle,
+} = useSliderPlacement(getSliderElement, () => elevationBase.value)
 const legendSlider = computed(() =>
   layerHasElevation.value
-    ? { element: getSliderElement(), right: sliderPlacement.value?.right }
+    ? {
+        element: getSliderElement(),
+        right: sliderPlacement.value?.right,
+        reach: sliderReach.value,
+      }
     : undefined,
 )
 const elevationStyle = computed(

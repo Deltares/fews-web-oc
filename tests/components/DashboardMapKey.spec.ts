@@ -7,15 +7,20 @@ import { mockDashboardWebService } from './dashboardMocks'
  */
 const story = 'dashboard/DashboardDisplay/Panels'
 
+interface MountedStory {
+  update: (props: object) => Promise<unknown>
+}
+
 async function mountMap(
-  mount: (story: string, props?: object) => Promise<unknown>,
+  mount: (story: string, props?: object) => Promise<MountedStory>,
   page: Page,
   [width, height]: readonly [number, number],
   { depths = true, ...props }: { depths?: boolean; [name: string]: unknown },
 ) {
   await page.setViewportSize({ width: width + 40, height: height + 40 })
   await mockDashboardWebService(page, { depths })
-  await mount(story, { width, height, map: true, locations: true, ...props })
+  const all = { width, height, map: true, locations: true, ...props }
+  const component = await mount(story, all)
   await expect(page.locator('.threshold-key')).toBeVisible()
   // In one column it can be below what is in view
   await page.locator('.maplibregl-map').evaluate((map) => {
@@ -24,6 +29,9 @@ async function mountMap(
   if (depths) {
     await expect(page.locator('.elevation-slider')).toBeAttached()
   }
+  const resize = (next: { width: number; height: number }) =>
+    component.update({ ...all, ...next })
+  return { resize }
 }
 
 /** What of the key can't be seen or clicked, and what leaves the map */
@@ -134,5 +142,117 @@ for (const { name, size, density, panelHeight } of [
       await expectWholeKey(page, isUnfolded ? 'unfolded' : 'folded')
       await button.click()
     }
+  })
+}
+
+/** Where the depth slider with its value is, from the top left of the map */
+const readSlider = (page: Page) =>
+  page.evaluate(() => {
+    const map = document
+      .querySelector('.maplibregl-map')!
+      .getBoundingClientRect()
+    const key = document
+      .querySelector('.map-legend__plate')!
+      .getBoundingClientRect()
+    const boxes = ['.elevation-slider', '.elevation-slider__tooltip'].map(
+      (part) => document.querySelector(part)!.getBoundingClientRect(),
+    )
+    return {
+      isOnMap: boxes.every(
+        (box) =>
+          box.height > 0 &&
+          box.left >= map.left &&
+          box.right <= map.right &&
+          box.top >= map.top &&
+          box.bottom <= map.bottom,
+      ),
+      isOverLegend: boxes.some(
+        (box) =>
+          box.left < key.right &&
+          box.right > key.left &&
+          box.top < key.bottom &&
+          box.bottom > key.top,
+      ),
+    }
+  })
+
+for (const size of [
+  [780, 460],
+  [800, 388],
+  [800, 480],
+] as const) {
+  test(`leaves the depth slider its place on the map, ${size.join('x')}`, async ({
+    mount,
+    page,
+  }) => {
+    await mountMap(mount, page, size, { density: 'touch' })
+    await expect
+      .poll(() => readSlider(page))
+      .toEqual({ isOnMap: true, isOverLegend: false })
+    await expectWholeKey(page)
+    // And the depth can be chosen there
+    const value = page.locator('.elevation-slider__tooltip')
+    await expect(value).toHaveText('0 m')
+    const track = page.locator('.elevation-slider [data-slot=slider-control]')
+    const box = (await track.boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height - 8)
+    await expect(value).not.toHaveText('0 m')
+  })
+}
+
+test('has the same size whatever the size of the map was before', async ({
+  mount,
+  page,
+}) => {
+  const size = { width: 390, height: 640 }
+  const { resize } = await mountMap(mount, page, [390, 640], {
+    density: 'touch',
+  })
+  await page.setViewportSize({ width: 700, height: 700 })
+  const read = () =>
+    page.locator('.map-legend__plate').evaluate((plate) => {
+      const { width, height } = plate.getBoundingClientRect()
+      return [width, height].map(Math.round)
+    })
+  /** Once it no longer changes */
+  const readSettled = async () => {
+    let settled: number[] = []
+    await expect(async () => {
+      settled = await read()
+      await page.waitForTimeout(250)
+      expect(await read()).toEqual(settled)
+    }).toPass()
+    return settled
+  }
+  const first = await readSettled()
+  await resize({ ...size, width: 600 })
+  await expect.poll(async () => (await read())[0]).not.toBe(first[0])
+  await resize(size)
+  await expect.poll(read).toEqual(first)
+  expect(await readSettled()).toEqual(first)
+})
+
+for (const size of [
+  [667, 375],
+  [740, 360],
+] as const) {
+  test(`the unit and the scale of the colours are in view together, ${size.join('x')}`, async ({
+    mount,
+    page,
+  }) => {
+    await mountMap(mount, page, size, { density: 'touch' })
+    await expectWholeKey(page)
+    const isInView = () =>
+      page.locator('.map-legend__plate').evaluate((plate) => {
+        plate.scrollTop = plate.scrollHeight
+        const view = plate.getBoundingClientRect()
+        return ['.map-legend__unit', '.map-legend__scale'].every((part) => {
+          const box = plate.querySelector(part)!.getBoundingClientRect()
+          return (
+            box.height > 0 && box.top >= view.top && box.bottom <= view.bottom
+          )
+        })
+      })
+    await expect.poll(isInView).toBe(true)
   })
 }
