@@ -35,6 +35,7 @@
         :show-values="isTimeInView || isReading"
         :time-text="legendTime"
         :reading="isReading"
+        :has-tooltip="isPlacedHere"
         :reading-text="readingText"
         :max-rows="legendRows"
         :width="width"
@@ -794,20 +795,20 @@ const showResetZoom = computed(() =>
     : // A double click resets it, but a double tap reads two values
       isZoomed.value && isZoomedByTouch.value,
 )
-const { position: readingPosition, view: readingView } = useTouchReading(
-  plot,
-  touchInteraction,
-  {
-    root: () => root.value,
-    scale: () =>
-      props.verticalProfile ? { id: 'y0', axis: 'y' } : { id: 'x', axis: 'x' },
-    pointer: () =>
-      props.verticalProfile
-        ? chartGroup.v5?.elevationPointer
-        : chartGroup.v5?.pointer,
-    chartId: () => props.config.id,
-  },
-)
+const {
+  position: readingPosition,
+  view: readingView,
+  isPlacedHere,
+} = useTouchReading(plot, touchInteraction, {
+  root: () => root.value,
+  scale: () =>
+    props.verticalProfile ? { id: 'y0', axis: 'y' } : { id: 'x', axis: 'x' },
+  pointer: () =>
+    props.verticalProfile
+      ? chartGroup.v5?.elevationPointer
+      : chartGroup.v5?.pointer,
+  chartId: () => props.config.id,
+})
 // The image with a name is the container, not one without a name in it
 watch(plot, (current) => current?.element.removeAttribute('role'), {
   flush: 'sync',

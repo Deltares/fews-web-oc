@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { useFingers } from './fingers'
 import { mockCharts, NOW } from './lowWindowMocks'
 
@@ -89,12 +89,16 @@ async function settle(page: Page) {
   return (await plot.boundingBox())!
 }
 
-/** A tap in the plot, clear of a legend that is at its top */
-async function read(page: Page) {
-  const box = await settle(page)
+/** A tap in a plot, clear of a legend that is at its top */
+async function read(page: Page, index = 0, across = 0.9) {
+  await settle(page)
+  const box = (await page
+    .locator('.chart-v5 .chart-container > svg > rect:not([data-layer])')
+    .nth(index)
+    .boundingBox())!
   const fingers = await useFingers(page)
   await fingers.down({
-    x: box.x + 0.9 * box.width,
+    x: box.x + across * box.width,
     y: box.y + 0.9 * box.height,
   })
   // It rests before it lifts
@@ -104,10 +108,10 @@ async function read(page: Page) {
   await settle(page)
 }
 
-/** What the legend shows of each name, and the room that it has for it */
-const readNames = (page: Page) =>
-  entries(page).evaluateAll((buttons) =>
-    buttons.map((button) => {
+/** What a legend shows of each name, and the room that it has for it */
+const readNames = (buttons: Locator) =>
+  buttons.evaluateAll((elements) =>
+    elements.map((button) => {
       const start = button.querySelector<HTMLElement>('[data-legend-name]')!
       const whole = start.parentElement!
       const end = start.nextElementSibling?.textContent?.trim()
@@ -169,7 +173,7 @@ test('a finger on a legend on the plot keeps the names, else has the tooltip', a
       await expect(tooltip(page)).toContainText(RADAR)
     } else {
       ways.add('legend')
-      for (const name of await readNames(page)) {
+      for (const name of await readNames(entries(page))) {
         // Both end in "station", so their starts are what stays
         expect(name.end, `at ${width}`).toBeUndefined()
         expect(name.start).toMatch(/^Rad|^Rain/)
@@ -203,20 +207,23 @@ test('the values come back to the legend on the plot in a wider window', async (
   await expect(tooltip(page)).toHaveCount(0)
 })
 
+const RAIN: [string, string] = ['Rainfall at the weir', 'mm']
+
 for (const [kind, names] of [
-  ['another', ['Water level observed', 'Water level forecast']],
-  ['the same', ['Water level observed', 'Discharge observed']],
+  // With another unit, so there is no title
+  [
+    'another end than the next one',
+    [['Water level observed'], ['Water level forecast'], RAIN],
+  ],
+  [
+    'the same end as the next one',
+    [['Water level observed'], ['Discharge observed'], RAIN],
+  ],
+  ['no other name beside it', [['Water level at the northern station']]],
 ] as const) {
-  test(`an end of a name with ${kind} end as the next one`, async ({
-    mount,
-    page,
-  }) => {
-    // The third has another unit, so there is no title
-    const items = await display(page, [
-      [names[0]],
-      [names[1]],
-      ['Rainfall at the weir', 'mm'],
-    ])
+  test(`the end of a name with ${kind}`, async ({ mount, page }) => {
+    const items = await display(page, names as never)
+    const isToldApart = kind.startsWith('another')
     let withEnd = 0
     let cutThoughEndFits = 0
     await mount(story, {
@@ -226,16 +233,16 @@ for (const [kind, names] of [
       selected: '2026-12-21T00:00:00Z',
     })
     // The chart is as wide as the window, without its frame
-    for (let width = 210; width <= 330; width += 8) {
+    for (let width = 196; width <= 330; width += 8) {
       await page.setViewportSize({ width, height: 700 })
       await settle(page)
       await shoot(page, `ends-${kind}-${width}`)
-      for (const name of await readNames(page)) {
+      for (const name of await readNames(entries(page))) {
         if (!name.isCut) continue
         if (name.end) {
           withEnd++
           // Of an end that tells nothing, two letters are before it
-          if (kind === 'the same') {
+          if (!isToldApart) {
             expect(name.startRoom, `at ${width}`).toBeGreaterThanOrEqual(
               name.twoLetters - 1,
             )
@@ -245,7 +252,7 @@ for (const [kind, names] of [
         }
       }
     }
-    if (kind === 'another') {
+    if (isToldApart) {
       // The end stays as long as it fits, and tells the two apart
       expect(withEnd).toBeGreaterThan(0)
       expect(cutThoughEndFits).toBe(0)
@@ -256,13 +263,123 @@ for (const [kind, names] of [
   })
 }
 
-test('turning with a reading line gives the legend the rows of its width', async ({
+test('names that read the same beside their values give them up', async ({
+  mount,
+  page,
+}) => {
+  // Each width is a new page
+  test.slow()
+  // Each with its unit, so there is no title
+  const items = await display(page, [
+    ['Water level at the northern station', 'm'],
+    ['Water level at the southern station', 'cm'],
+  ])
+  await page.setViewportSize({ width: 560, height: 844 })
+  const ways = new Set<string>()
+  for (let width = 340; width <= 500; width += 40) {
+    await mount(story, {
+      items,
+      width: `${width}px`,
+      height: '300px',
+      density: 'touch',
+      placement: 'upper left',
+    })
+    await read(page)
+    await shoot(page, `equal-${width}`)
+    if ((await values(page).count()) === 0) {
+      ways.add('tooltip')
+      await expect(tooltip(page)).toContainText('northern station')
+    } else {
+      ways.add('legend')
+      // One of the two gets as far as the first letter that differs
+      const needed = await entries(page)
+        .first()
+        .locator('[data-legend-name]')
+        .evaluate((element) => {
+          const context = document.createElement('canvas').getContext('2d')!
+          context.font = getComputedStyle(element).font
+          return context.measureText('Water level at the n…').width
+        })
+      const rooms = (await readNames(entries(page))).map(({ room }) => room)
+      expect(Math.max(...rooms), `at ${width}`).toBeGreaterThanOrEqual(
+        needed - 1,
+      )
+    }
+  }
+  expect([...ways].sort()).toEqual(['legend', 'tooltip'])
+})
+
+test('a linked chart keeps its values, beside names cut at their end', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, [[GAUGE], [RADAR]])
+  await mount(story, {
+    items,
+    width: '250px',
+    height: '640px',
+    density: 'touch',
+    placement: 'upper left',
+    charts: 2,
+  })
+  const chart = (index: number) => page.locator('.chart-v5').nth(index)
+  const valuesOf = (index: number) =>
+    chart(index).locator('.chart-legend [data-legend-value]')
+  await read(page)
+  await expect(valuesOf(0)).toHaveCount(0)
+  await expect(valuesOf(1)).toHaveCount(2)
+  await expect(tooltip(page)).toHaveCount(1)
+  const linked = chart(1).locator('.chart-legend button[data-legend-entry]')
+  for (const name of await readNames(linked)) {
+    expect(name.end).toBeUndefined()
+    expect(name.start).toMatch(/^Rad|^Rain/)
+  }
+
+  // The finger goes to the other chart, which then has the tooltip. To another
+  // time: at the very same one the library leaves the first tooltip too.
+  await read(page, 1, 0.6)
+  await expect(valuesOf(0)).toHaveCount(2)
+  await expect(valuesOf(1)).toHaveCount(0)
+  await expect(tooltip(page)).toHaveCount(1)
+})
+
+test('a narrower window keeps the plot as it is under a reading line', async ({
   mount,
   page,
 }) => {
   const items = await display(page, [
-    ['Water level observed at the upstream gauge'],
-    ['Water level forecast of the newest run'],
+    ['Water level observed'],
+    ['Water level forecast'],
+    ['Rain', 'mm'],
+  ])
+  await page.setViewportSize({ width: 732, height: 844 })
+  await mount(story, {
+    items,
+    width: '100%',
+    height: '300px',
+    density: 'touch',
+  })
+  await read(page)
+  const plot = await settle(page)
+  // By a pixel, by a scroll bar, and on to a phone
+  for (const width of [731, 717, 600, 500, 420]) {
+    await page.setViewportSize({ width, height: 844 })
+    const { y, height } = await settle(page)
+    expect({ y, height }, `at ${width}`).toEqual({
+      y: plot.y,
+      height: plot.height,
+    })
+  }
+})
+
+test('turning with a reading line gives the legend the rows of its width', async ({
+  mount,
+  page,
+}) => {
+  // Each with its unit, so there is no title
+  const items = await display(page, [
+    ['Water level observed', 'm'],
+    ['Water level forecast', 'cm'],
   ])
   await mount(story, {
     items,
@@ -292,6 +409,39 @@ test('turning with a reading line gives the legend the rows of its width', async
   expect(list!.height).toBeLessThan(1.5 * entry!.height)
   await expect(line(page)).toBeVisible()
   await shoot(page, 'turned-rows')
+})
+
+test('after a turn the legend is kept as it is in the new window', async ({
+  mount,
+  page,
+}) => {
+  // The shared start of the names is the title
+  const items = await display(page, [
+    ['Water level at the upstream gauge observed'],
+    ['Water level at the upstream gauge forecast'],
+  ])
+  await mount(story, {
+    items,
+    width: '100%',
+    height: '300px',
+    density: 'touch',
+  })
+  await read(page)
+  await page.setViewportSize({ width: 844, height: 390 })
+  const legendHeight = async () => {
+    await settle(page)
+    return (await legend(page).boundingBox())!.height
+  }
+  // One row, with the title beside the series
+  const turned = await legendHeight()
+  expect(turned).toBeLessThan(
+    1.5 * (await entries(page).first().boundingBox())!.height,
+  )
+  // Too narrow for both, so the title gives way
+  for (const width of [829, 600, 480]) {
+    await page.setViewportSize({ width, height: 390 })
+    expect(await legendHeight(), `at ${width}`).toBe(turned)
+  }
 })
 
 test('turning with a reading line puts the title beside the series', async ({

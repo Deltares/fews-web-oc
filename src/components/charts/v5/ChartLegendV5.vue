@@ -191,6 +191,8 @@ const props = defineProps<{
   timeText?: string
   /** The values are of a place that is read with a finger, for a short time */
   reading?: boolean
+  /** The finger is in this plot, which has the tooltip; a linked one has not */
+  hasTooltip?: boolean
   /** Which time that is, when the plot has another one as well */
   readingText?: string
   maxRows: number
@@ -214,7 +216,10 @@ const props = defineProps<{
 const emit = defineEmits<{
   toggle: [id: string]
   isolate: [id: string]
-  /** On the plot, the names have no room next to the values of a finger */
+  /**
+   * On the plot, the names have no room next to the values of a finger, which
+   * are then only in the tooltip
+   */
   crowded: [isCrowded: boolean]
 }>()
 
@@ -235,10 +240,12 @@ const shortened = ref(
   >(),
 )
 
-/** Then the entries are as without a finger, and the tooltip has the values */
+/** On the plot, the names have no room next to the values of a finger */
 const isCrowded = ref(false)
+/** Then the entries are as without a finger, and the tooltip has the values */
+const hidesValues = computed(() => isCrowded.value && !!props.hasTooltip)
 const shownReadingText = computed(() =>
-  isCrowded.value ? undefined : props.readingText,
+  hidesValues.value ? undefined : props.readingText,
 )
 
 const isTouch = computed(() => isTouchDensity.value || coarsePointer.value)
@@ -295,13 +302,13 @@ function entryProps(item: LegendItem) {
   // The title has the unit when there is one
   const unit = props.legend.title === undefined ? item.unit : ''
   const shortUnit = shortenUnit(unit, props.width)
-  const hasValue = props.showValues && !isCrowded.value
+  const hasValue = props.showValues && !hidesValues.value
   return {
     item,
     value: hasValue ? props.values?.get(item.id) : undefined,
     unit,
     shortUnit,
-    room: isCrowded.value ? undefined : getRoom(item, shortUnit),
+    room: hidesValues.value ? undefined : getRoom(item, shortUnit),
   }
 }
 
@@ -318,11 +325,14 @@ function sharesEnd({ id, shortName }: LegendItem) {
 
 /**
  * On the plot the values take room from the names. Then the names that end
- * alike are cut off at their end, so that their starts stay.
+ * alike are cut off at their end, so that their starts stay; without a tooltip
+ * to take the values, all names when there is no room for them.
  */
 function cutOnPlot(item: LegendItem) {
-  const hasRoomForValues = props.reserveValues && !isCrowded.value
-  return { isCutAtEnd: hasRoomForValues && sharesEnd(item) }
+  const hasRoomForValues = props.reserveValues && !hidesValues.value
+  return {
+    isCutAtEnd: hasRoomForValues && (isCrowded.value || sharesEnd(item)),
+  }
 }
 
 /** To the same series, else to the button for all series, else to any entry */
@@ -396,13 +406,15 @@ function getMinWidth(entry: HTMLElement) {
 /**
  * The width of an entry that gets less than its own, and how its name fits in
  * it: with its start shortened and its end whole, or, when that does not fit,
- * cut off at the end so that the start stays. Of an end that another entry has
- * too, this is already so without room for the first letters before it.
+ * cut off at the end so that the start stays. Of the only entry, and of an end
+ * that another entry has too, this is already so without room for the first
+ * letters before it.
  */
 function shorten(entry: HTMLElement, item: LegendItem, maxWidth: number) {
   const width = Math.max(maxWidth, getMinWidth(entry))
   const { name, end, besideName, measureText } = measureName(entry)
-  const firstLetters = sharesEnd(item) ? name.textContent.slice(0, 2) : ''
+  const needsStart = props.legend.items.length === 1 || sharesEnd(item)
+  const firstLetters = needsStart ? name.textContent.slice(0, 2) : ''
   const least = `${firstLetters}…${end}`
   if (end && measureText(least) > width - besideName) {
     return { maxWidth: width, isCutAtEnd: true }
@@ -469,41 +481,98 @@ const keptStyle = computed(() => {
   }
 })
 
+/** Keeps the legend as it is now */
+function keep() {
+  const list = root.value?.querySelector<HTMLElement>('[role="toolbar"]')
+  kept.value = undefined
+  if (!list || props.overlay) return
+  const tops = [
+    ...list.querySelectorAll<HTMLElement>(
+      '[data-legend-entry], [data-legend-more]',
+    ),
+  ].map((element) => element.getBoundingClientRect().top)
+  if (tops.length === 0) return
+  kept.value = {
+    height: list.getBoundingClientRect().height,
+    rows: new Set(tops.map(Math.round)).size,
+    isBeside: isTitleBeside.value,
+  }
+}
+
 watch(
   () => props.reading,
   (reading) => {
-    const list = root.value?.querySelector<HTMLElement>('[role="toolbar"]')
-    kept.value = undefined
-    if (!reading || !list || props.overlay) return
-    const tops = [
-      ...list.querySelectorAll<HTMLElement>(
-        '[data-legend-entry], [data-legend-more]',
-      ),
-    ].map((element) => element.getBoundingClientRect().top)
-    if (tops.length === 0) return
-    kept.value = {
-      height: list.getBoundingClientRect().height,
-      rows: new Set(tops.map(Math.round)).size,
-      isBeside: isTitleBeside.value,
-    }
+    if (reading) keep()
+    else kept.value = undefined
   },
   { flush: 'pre' },
 )
 
-// In another width the legend has other rows, e.g. after turning a phone
+// A narrower legend stays as it was, e.g. next to a scroll bar. A wider one can
+// do with fewer rows, as on a phone that is turned, but not with more.
 watch(
-  () => [props.width, props.titleBeside],
-  () => (kept.value = undefined),
+  () => props.width,
+  (width, before) => {
+    if (kept.value && width > before) kept.value = { ...kept.value, height: 0 }
+  },
+  { flush: 'pre' },
+)
+
+// In a window that gets low, or is not low any more, it is laid out anew
+watch(
+  () => props.titleBeside,
+  () => {
+    kept.value = undefined
+    // Its width follows in the same frame; after that it is kept again
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (props.reading) keep()
+      }),
+    )
+  },
   { flush: 'pre' },
 )
 
 /** Fewer letters of a name than this do not tell what it is */
 const FEW_LETTERS = 4
 
-function cutsNamesTooShort() {
+/** A part of a name, and what an ellipsis leaves of it */
+interface ShownPart {
+  text: string
+  shown: string
+}
+
+function getShownPart(
+  element: Element,
+  measureText: (text: string) => number,
+): ShownPart {
+  const text = element.textContent
+  if (element.scrollWidth <= element.clientWidth) return { text, shown: text }
+  const width = getWidth(element)
+  let length = text.length - 1
+  while (length > 0 && measureText(`${text.slice(0, length)}…`) > width)
+    length--
+  return { text, shown: text.slice(0, length) }
+}
+
+/** Different names of which what is shown does not say which is which */
+function lookTheSame(a: ShownPart[], b: ShownPart[]) {
+  return (
+    a.length === b.length &&
+    a.some(({ text }, index) => text !== b[index].text) &&
+    a.every(
+      ({ text, shown }, index) =>
+        b[index].text.startsWith(shown) && text.startsWith(b[index].shown),
+    )
+  )
+}
+
+/** A name gets only a few letters, or looks the same as another one */
+function hasNoRoomForNames() {
   const entries = root.value?.querySelectorAll<HTMLElement>(
     '[role="toolbar"] [data-legend-entry]',
   )
+  const names: ShownPart[][] = []
   return [...(entries ?? [])].some((entry) => {
     const { name, whole, measureText } = measureName(entry)
     const least = Math.min(
@@ -511,14 +580,21 @@ function cutsNamesTooShort() {
       measureText(`${whole.slice(0, FEW_LETTERS)}…`),
     )
     // A part of a pixel less is no letter less
-    return getWidth(name.parentElement!) < least - 1
+    if (getWidth(name.parentElement!) < least - 1) return true
+    const end = name.nextElementSibling
+    const parts = (end ? [name, end] : [name]).map((part) =>
+      getShownPart(part, measureText),
+    )
+    if (names.some((other) => lookTheSame(other, parts))) return true
+    names.push(parts)
+    return false
   })
 }
 
 // Also when it is as it was here: the chart can have another legend before
 function setCrowded(value: boolean) {
   isCrowded.value = value
-  emit('crowded', value)
+  emit('crowded', hidesValues.value)
 }
 
 // As a string, so it is not done again for each value under the finger
@@ -528,6 +604,9 @@ watch(
       props.overlay,
       props.collapsed,
       props.reading,
+      props.hasTooltip,
+      // The time takes room as well
+      !!props.readingText,
       props.width,
       props.legend.items.map(({ id, shortName, unit }) => [
         id,
@@ -542,7 +621,7 @@ watch(
     if (!props.overlay || !props.reading) return
     // With the values, and no wider than the plot
     await nextTick()
-    setCrowded(cutsNamesTooShort())
+    setCrowded(hasNoRoomForNames())
   },
   { immediate: true, flush: 'post' },
 )
