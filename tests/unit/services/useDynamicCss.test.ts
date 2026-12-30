@@ -23,6 +23,18 @@ const links = () => [...document.head.querySelectorAll<HTMLLinkElement>('link')]
 const answer = (type: 'load' | 'error', link = links()[0]) =>
   link.dispatchEvent(new Event(type))
 
+/** Gives the link a sheet with these rules, or one that can't be read */
+function setSheet(rules: unknown[] | 'unreadable') {
+  Object.defineProperty(links()[0], 'sheet', {
+    value: {
+      get cssRules() {
+        if (rules === 'unreadable') throw new Error('SecurityError')
+        return rules
+      },
+    },
+  })
+}
+
 afterEach(() => {
   unmount()
   unmount = () => {}
@@ -55,6 +67,28 @@ describe('useDynamicCss', () => {
     expect(css.isRetrying.value).toBe(false)
     expect(css.hasFailedCss.value).toBe(false)
     expect(css.hasLoadedCss.value).toBe(true)
+  })
+
+  it('has failed with a sheet without rules', () => {
+    const { css } = setUp('one.css')
+    setSheet([])
+    answer('load')
+    expect(css.hasFailedCss.value).toBe(true)
+    expect(css.hasLoadedCss.value).toBe(false)
+  })
+
+  it('says that a sheet cannot be read, which may be rejected', () => {
+    const { css } = setUp('one.css')
+    setSheet('unreadable')
+    answer('load')
+    expect(css.hasLoadedCss.value).toBe(true)
+    expect(css.isUnread.value).toBe(true)
+
+    css.reject()
+    expect(css.hasLoadedCss.value).toBe(false)
+    expect(css.hasFailedCss.value).toBe(true)
+    css.retry()
+    expect(css.isUnread.value).toBe(false)
   })
 
   it('takes no answer of a style sheet that was removed', async () => {

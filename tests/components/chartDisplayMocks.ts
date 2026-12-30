@@ -21,6 +21,8 @@ export interface TestSeries {
   empty?: boolean
   scale?: number
   members?: number
+  /** The title of the right axis, for a series on it */
+  rightAxis?: string
 }
 
 const colors = ['#1e88e5', '#b71c1c', '#2e7d32', '#8e63b5', '#ef6c00']
@@ -80,7 +82,7 @@ export async function display(
       },
     })
   })
-  return series.map(({ name, lineStyle }, index) => ({
+  return series.map(({ name, lineStyle, rightAxis }, index) => ({
     request: `s${index}`,
     legend: name,
     type: 'line',
@@ -89,6 +91,8 @@ export async function display(
     visibleInLegend: true,
     visibleInPlot: true,
     visibleInTable: true,
-    yAxis: { axisPosition: 'left', axisLabel },
+    yAxis: rightAxis
+      ? { axisPosition: 'right', axisLabel: rightAxis }
+      : { axisPosition: 'left', axisLabel },
   }))
 }

@@ -30,12 +30,28 @@ describe('createChosenTimeFormat', () => {
     expect(format(0)).toBe('29 Dec 2026, 23:00')
   })
 
+  it('decides on the widest date, not on the chosen one', () => {
+    const months = 'Jan Feb Mar Apr May Jun Jul Aug Sept Oct Nov Dec'.split(' ')
+    const formatFull = (time: number) =>
+      `${new Date(time).getUTCDate()} ${months[new Date(time).getUTCMonth()]}`
+    // "20 Sept" is wider than "1 May"
+    const format = (plotWidth: number) =>
+      createChosenTimeFormat({
+        ...options,
+        plotWidth,
+        formatFull,
+        formatShort: () => 'short',
+      })(Date.UTC(2026, 4, 1))
+    expect(format(7 * 8 + 12)).toBe('1 May')
+    expect(format(7 * 8 + 11)).toBe('short')
+  })
+
   it('does not change with the digits of the time', () => {
-    const widths: string[] = []
+    const widths = new Set<string>()
     createChosenTimeFormat({
       ...options,
-      getTextWidth: (text) => (widths.push(text), 0),
-    })(0)
-    expect(widths).toEqual(['00 Dec 0000, 00:00'])
+      getTextWidth: (text) => (widths.add(text), 0),
+    })
+    expect([...widths]).toEqual(['00 Dec 0000, 00:00'])
   })
 })

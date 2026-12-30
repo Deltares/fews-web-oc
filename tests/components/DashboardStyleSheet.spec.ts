@@ -34,6 +34,25 @@ test('shows that it is loading until the style sheet is there', async ({
   mount,
   page,
 }) => {
+  // How long after it came the loading circle was first to be seen
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      const circle = document.querySelector('[role="progressbar"]')
+      if (!circle) return
+      observer.disconnect()
+      const added = performance.now()
+      const look = () => {
+        if (getComputedStyle(circle).visibility === 'hidden') {
+          requestAnimationFrame(look)
+        } else {
+          document.body.dataset.shownAfter = `${performance.now() - added}`
+        }
+      }
+      look()
+    })
+    observer.observe(document, { childList: true, subtree: true })
+  })
+  await page.reload()
   await mockDashboardWebService(page)
   let answer = (_status: number) => {}
   const status = new Promise<number>((resolve) => (answer = resolve))
@@ -42,6 +61,8 @@ test('shows that it is loading until the style sheet is there', async ({
   const loading = page.getByRole('progressbar', { name: 'Loading' })
   await expect(loading).toBeVisible()
   await expect(panels(page)).toHaveCount(0)
+  const shownAfter = await page.locator('body').getAttribute('data-shown-after')
+  expect(Number(shownAfter)).toBeGreaterThan(150)
   answer(200)
   await expect(panels(page)).toHaveCount(4)
   await expect(loading).toHaveCount(0)
@@ -112,4 +133,89 @@ test('an enlarged panel fills the area without the style sheet', async ({
   await expect
     .poll(async () => (await panel.boundingBox())!.height)
     .toBeLessThan(area.height)
+})
+
+const answerWith = (page: Page, contentType: string, body: string) =>
+  page.route('**/test-fews/**/story-dashboard.css*', (route) =>
+    route.fulfill({ contentType, body }),
+  )
+
+/** Where the panels start, to tell whether they lie on top of each other */
+const places = async (page: Page) =>
+  new Set((await boxes(page)).map(({ x, y }) => `${x},${y}`)).size
+
+const signInPage =
+  '<!DOCTYPE html><html><head><style>body { margin: 0 }</style></head>' +
+  '<body><p>Sign in</p></body></html>'
+
+for (const [answer, contentType, body] of [
+  ['a page', 'text/html', signInPage],
+  ['an empty sheet', 'text/css', ''],
+]) {
+  test(`${answer} in place of the style sheet has failed`, async ({
+    mount,
+    page,
+  }) => {
+    await mockDashboardWebService(page)
+    await answerWith(page, contentType, body)
+    await mount(story)
+    await expect(message(page)).toBeVisible()
+    await expect(panels(page)).toHaveCount(4)
+    expect(await places(page)).toBe(4)
+  })
+}
+
+test.describe('a style sheet of which the rules cannot be read', () => {
+  // As the browser does for a sheet of another origin
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const prototype = CSSStyleSheet.prototype
+      const rules = Object.getOwnPropertyDescriptor(prototype, 'cssRules')!
+      Object.defineProperty(prototype, 'cssRules', {
+        configurable: true,
+        get(this: CSSStyleSheet) {
+          if (this.href?.includes('story-dashboard')) {
+            throw new DOMException('Not allowed', 'SecurityError')
+          }
+          return rules.get!.call(this)
+        },
+      })
+    })
+    await page.reload()
+    await mockDashboardWebService(page)
+  })
+
+  const unread = 'does not place the panels'
+
+  test(`has failed when it ${unread}`, async ({ mount, page }) => {
+    await answerWith(page, 'text/css', 'body { margin: 0 }')
+    await mount(story)
+    await expect(message(page)).toBeVisible()
+    expect(await places(page)).toBe(4)
+    // Judged again after another try
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(message(page)).toBeVisible()
+    await expect.poll(() => places(page)).toBe(4)
+  })
+
+  for (const [name, css] of [
+    ['areas', grid],
+    ['no grid', '.dashboard-area .dashboard-container { display: flex }'],
+    [
+      'places of its own',
+      `.dashboard-container { grid-template-columns: 1fr 1fr }
+       .dashboard-panel:nth-of-type(1) { grid-area: 1 / 1 !important }
+       .dashboard-panel:nth-of-type(2) { grid-area: 1 / 2 !important }
+       .dashboard-panel:nth-of-type(3) { grid-area: 2 / 1 !important }
+       .dashboard-panel:nth-of-type(4) { grid-area: 2 / 2 !important }`,
+    ],
+  ]) {
+    test(`is kept with ${name}`, async ({ mount, page }) => {
+      await answerWith(page, 'text/css', css)
+      await mount(story)
+      await expect(panels(page)).toHaveCount(4)
+      await expect.poll(() => places(page)).toBe(4)
+      await expect(message(page)).toHaveCount(0)
+    })
+  }
 })

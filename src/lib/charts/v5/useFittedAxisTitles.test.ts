@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { fitAxisTitle } from './useFittedAxisTitles'
+import { divideRoom, fitAxisTitle } from './useFittedAxisTitles'
 
 /** Each character is 10 wide */
 const width = (text: string) => [...text].length * 10
@@ -28,5 +28,20 @@ describe('fitAxisTitle', () => {
 
   it('leaves a bracket in the middle of a name', () => {
     expect(fit('Level (NAP) at sea', 100)).toBe('Level (NA…')
+  })
+})
+
+describe('divideRoom', () => {
+  it('gives each what it needs when that fits', () => {
+    expect(divideRoom(100, 50, 200)).toEqual([100, 50])
+  })
+
+  it('gives the spare room of a short title to the other', () => {
+    expect(divideRoom(60, 300, 200)).toEqual([60, 140])
+    expect(divideRoom(300, 60, 200)).toEqual([140, 60])
+  })
+
+  it('halves the room of two long titles', () => {
+    expect(divideRoom(300, 150, 200)).toEqual([100, 100])
   })
 })

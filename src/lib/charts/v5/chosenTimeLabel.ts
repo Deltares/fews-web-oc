@@ -11,6 +11,14 @@ export interface ChosenTimeLabelOptions {
   getTextWidth: (text: string) => number
 }
 
+/**
+ * Times with every month, and with a day and an hour of two digits in every
+ * time zone, for the widest label that a locale can write
+ */
+const WIDEST_TIMES = Array.from({ length: 12 }, (_, month) =>
+  [0, 6, 10, 12, 18, 22].map((hour) => Date.UTC(2000, month, 20, hour, 58)),
+).flat()
+
 /** The text of the label below the plot: without the year in a narrow plot */
 export function createChosenTimeFormat({
   plotWidth,
@@ -19,11 +27,13 @@ export function createChosenTimeFormat({
   formatShort,
   getTextWidth,
 }: ChosenTimeLabelOptions) {
-  return (time: number): string => {
-    const full = formatFull(time)
-    if (isLongPeriod || plotWidth <= 0) return full
-    // As with digits of one width, so the text does not change with the time
-    const width = getTextWidth(full.replaceAll(/\d/g, '0')) + PADDING
-    return width > plotWidth ? formatShort(time) : full
-  }
+  if (isLongPeriod || plotWidth <= 0) return formatFull
+  // Decided by the widest date, so the year does not come and go with the
+  // chosen time. As with digits of one width.
+  const widest = Math.max(
+    ...WIDEST_TIMES.map((time) =>
+      getTextWidth(formatFull(time).replaceAll(/\d/g, '0')),
+    ),
+  )
+  return widest + PADDING > plotWidth ? formatShort : formatFull
 }

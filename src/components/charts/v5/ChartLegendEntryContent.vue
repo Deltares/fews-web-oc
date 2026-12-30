@@ -4,21 +4,31 @@
     :class="{ 'tw:invisible': item.hidden }"
   />
   <!-- The name is cut off before the value gets less room. Its end, which
-       tells a forecast from a hindcast, stays the longest. -->
+       tells a forecast from a hindcast, stays the longest; when that does not
+       fit either, the name is cut off at its end, so that its start stays. -->
   <span
     class="tw:flex tw:min-w-0 tw:whitespace-pre"
     :class="{ 'tw:line-through': item.hidden }"
-    ><span
-      class="tw:truncate tw:leading-normal"
-      :class="{ shortened }"
-      data-legend-name
-      >{{ shortened ?? name.start }}</span
-    ><span
-      v-if="name.end"
-      class="tw:max-w-full tw:shrink-0 tw:overflow-hidden tw:text-ellipsis tw:leading-normal"
-      >{{ ` ${name.end}` }}</span
-    ></span
   >
+    <span
+      v-if="isCutAtEnd"
+      class="tw:truncate tw:leading-normal"
+      data-legend-name
+      >{{ name.end ? `${name.start} ${name.end}` : name.start }}</span
+    >
+    <template v-else>
+      <span
+        class="tw:truncate tw:leading-normal"
+        :class="{ shortened }"
+        data-legend-name
+        >{{ shortened ?? name.start }}</span
+      ><span
+        v-if="name.end"
+        class="tw:max-w-full tw:shrink-0 tw:overflow-hidden tw:text-ellipsis tw:leading-normal"
+        >{{ ` ${name.end}` }}</span
+      >
+    </template>
+  </span>
   {{ ' ' }}
   <!-- As wide as the widest value it can have, whatever it has now -->
   <span
@@ -56,6 +66,8 @@ const props = defineProps<{
   room?: ValueRoom
   /** The start of the name when there is no room for all of it */
   shortened?: string
+  /** There is no room for the end of the name */
+  isCutAtEnd?: boolean
 }>()
 
 const name = computed(() => splitName(props.item.shortName))

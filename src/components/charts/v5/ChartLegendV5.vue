@@ -176,7 +176,10 @@ const open = ref(false)
 const fitting = ref({ count: Infinity, pinned: 0 })
 /** For the entries with a name that is longer than a row */
 const shortened = ref(
-  new Map<string, { maxWidth: number; shortened?: string }>(),
+  new Map<
+    string,
+    { maxWidth: number; shortened?: string; isCutAtEnd?: boolean }
+  >(),
 )
 
 const isTouch = computed(() => isTouchDensity.value || coarsePointer.value)
@@ -271,24 +274,53 @@ watch(
 
 const canvas = document.createElement('canvas').getContext('2d')
 
+/** The parts of an entry that decide how much of its name fits */
+function measureName(entry: HTMLElement) {
+  const name = entry.querySelector<HTMLElement>('[data-legend-name]')!
+  // The name with its end is in the parent of its start
+  const whole = name.parentElement!
+  if (canvas) {
+    const { font, letterSpacing } = getComputedStyle(name)
+    canvas.font = font
+    canvas.letterSpacing = letterSpacing === 'normal' ? '0px' : letterSpacing
+  }
+  return {
+    name,
+    whole: whole.textContent,
+    end: name.nextElementSibling?.textContent,
+    besideName: getWidth(entry) - getWidth(whole),
+    measureText: (part: string) => canvas?.measureText(part).width ?? 0,
+  }
+}
+
 /**
- * The width of an entry that gets less than its own, and the start of its name
- * that fits in it. It keeps room for the value: the name is at least "…".
+ * The least width of a shortened entry: room for its value, and for the first
+ * letters of its name, as "No…"
+ */
+function getMinWidth(entry: HTMLElement) {
+  const { whole, besideName, measureText } = measureName(entry)
+  // Not rounded up: a part of a pixel more can take an entry off its row
+  const firstLetters = measureText(`${whole.slice(0, 2)}…`)
+  return Math.min(getWidth(entry), besideName + firstLetters)
+}
+
+/**
+ * The width of an entry that gets less than its own, and how its name fits in
+ * it: with its start shortened and its end whole, or, when the end does not
+ * fit, cut off at the end so that the start stays
  */
 function shorten(entry: HTMLElement, maxWidth: number) {
-  const name = entry.querySelector<HTMLElement>('[data-legend-name]')!
-  const text = name.textContent
-  if (!canvas) return { maxWidth }
-  const { font, letterSpacing } = getComputedStyle(name)
-  canvas.font = font
-  canvas.letterSpacing = letterSpacing === 'normal' ? '0px' : letterSpacing
-  const measureText = (part: string) => canvas.measureText(part).width
-  // The name with its end is in the parent of its start
-  const besideName = getWidth(entry) - getWidth(name.parentElement!)
-  const width = Math.max(maxWidth, Math.ceil(besideName + measureText(' …')))
+  const width = Math.max(maxWidth, getMinWidth(entry))
+  const { name, end, besideName, measureText } = measureName(entry)
+  if (end && measureText(`…${end}`) > width - besideName) {
+    return { maxWidth: width, isCutAtEnd: true }
+  }
   const rest = getWidth(entry) - getWidth(name)
-  // A pixel more, as the canvas can round otherwise than the page
-  const shortened = shortenAtWord(text, width - rest - 1, measureText)
+  const shortened = shortenAtWord(
+    name.textContent,
+    width - rest - 1,
+    measureText,
+  )
   return { maxWidth: width, shortened }
 }
 
@@ -322,6 +354,7 @@ function fit() {
     maxRows: props.maxRows,
     alwaysMore: alwaysMore.value,
     pinned: pinnable,
+    minWidths: measured.map(getMinWidth),
   })
   fitting.value = { count, pinned }
   // Also the only entry, when it leaves no room for the button on its row

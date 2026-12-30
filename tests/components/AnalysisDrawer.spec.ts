@@ -9,17 +9,21 @@ const header = (locationId: string, parameterId: string) => ({
   header: { locationId, parameterId, moduleInstanceId: 'Gauges' },
 })
 
-/** Two places with a water level and a discharge */
-async function mockWebService(page: Page) {
+/** Two places with a water level and a discharge, and `more` without values */
+async function mockWebService(page: Page, more = 0) {
   await page.route('**/test-fews/**', (route) => {
     const path = new URL(route.request().url()).pathname
     if (path.endsWith('/locations')) {
       return route.fulfill({
         json: {
           type: 'FeatureCollection',
-          features: ['North', 'South'].map((name, index) => ({
+          features: [
+            'North',
+            'South',
+            ...Array.from({ length: more }, (_, n) => `Station ${n}`),
+          ].map((name, index) => ({
             type: 'Feature',
-            geometry: { type: 'Point', coordinates: [index, 52] },
+            geometry: { type: 'Point', coordinates: [index / 100, 52] },
             properties: { locationId: name, locationName: `${name} gauge` },
           })),
         },
@@ -38,7 +42,13 @@ async function mockWebService(page: Page) {
     if (path.endsWith('/timeseries')) {
       return route.fulfill({
         json: {
-          timeSeries: [header('North', 'H'), header('South', 'Q')],
+          timeSeries: [
+            header('North', 'H'),
+            header('South', 'Q'),
+            ...Array.from({ length: more }, (_, n) =>
+              header(`Station ${n}`, 'H'),
+            ),
+          ],
         },
       })
     }
@@ -137,6 +147,29 @@ test.describe('on a phone', () => {
   })
 })
 
+test('a list of the drawer is where it was after it has been closed', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize(phone)
+  await mockWebService(page, 200)
+  await mount(story)
+  await railButton(page).click()
+  const list = drawer(page).getByRole('listbox', { name: 'Locations' })
+  await expect(place(page)).toBeVisible()
+  await list.evaluate((element) => (element.scrollTop = 1500))
+  const shown = drawer(page).getByRole('option', { name: 'Station 40 gauge' })
+  await expect(shown).toBeVisible()
+
+  for (let time = 0; time < 2; time++) {
+    await page.keyboard.press('Escape')
+    await expect(drawer(page)).toHaveCount(0)
+    await railButton(page).click()
+    await expect(shown).toBeVisible()
+    expect(await list.evaluate((element) => element.scrollTop)).toBe(1500)
+  }
+})
+
 test('takes its width beside the page on a desktop', async ({
   mount,
   page,
@@ -210,9 +243,6 @@ test.describe('with a finger', () => {
           await page.getByRole('tab', { name: /resampling/i }).click()
           await expect.poll(() => beside(page)).toEqual([])
         }
-        await page.screenshot({
-          path: `/tmp/f-repairs-shots/drawer-${name}-${width}.png`,
-        })
         await page.keyboard.press('Escape')
         await expect(drawer(page)).toHaveCount(0)
       }

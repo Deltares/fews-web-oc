@@ -15,30 +15,32 @@
          its content when it closes, and what was filled in has to stay -->
     <div hidden>
       <Teleport :to="drawerSlot ?? 'body'" :disabled="!drawerSlot">
-        <div v-show="tab === 'data-selection'" class="tw:h-full">
-          <AnalysisDataSelection
-            :charts="selectedCollection.charts"
-            :filters="config.filters"
-            :boundingBox="boundingBox"
-            :config="config.selectionPanel"
-            :startTime="startTime"
-            :endTime="endTime"
-            @addChart="addChart"
-          />
-        </div>
-        <div v-show="tab === 'analysis'" class="tw:h-full">
-          <AnalysisFunctions
-            :charts="selectedCollection.charts"
-            :series="series"
-            :startTime="startTime"
-            :endTime="endTime"
-            :config="config"
-            :settings="settings"
-            @addChart="addChart"
-          />
-        </div>
-        <div v-show="tab === 'workflows'" class="tw:h-full">
-          <AnalysisWorkflows :workflows="workflows" @addChart="addChart" />
+        <div class="tw:h-full" @scroll.capture="rememberScroll">
+          <div v-show="tab === 'data-selection'" class="tw:h-full">
+            <AnalysisDataSelection
+              :charts="selectedCollection.charts"
+              :filters="config.filters"
+              :boundingBox="boundingBox"
+              :config="config.selectionPanel"
+              :startTime="startTime"
+              :endTime="endTime"
+              @addChart="addChart"
+            />
+          </div>
+          <div v-show="tab === 'analysis'" class="tw:h-full">
+            <AnalysisFunctions
+              :charts="selectedCollection.charts"
+              :series="series"
+              :startTime="startTime"
+              :endTime="endTime"
+              :config="config"
+              :settings="settings"
+              @addChart="addChart"
+            />
+          </div>
+          <div v-show="tab === 'workflows'" class="tw:h-full">
+            <AnalysisWorkflows :workflows="workflows" @addChart="addChart" />
+          </div>
         </div>
       </Teleport>
     </div>
@@ -108,7 +110,7 @@ import type {
   BoundingBox,
   DataAnalysisDisplayElement,
 } from '@deltares/fews-pi-requests'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { useTimeSeries } from '@/services/useTimeSeries'
 import {
@@ -308,6 +310,25 @@ const drawerSlot = useTemplateRef('drawerSlot')
 /** The last one that was chosen, which stays while the drawer is closed */
 const tab = ref<string>()
 const isDrawerOpen = ref(false)
+
+// Content that moves in the page, out of a drawer over it and back, loses how
+// far its lists were scrolled
+const scrolled = new Map<Element, number>()
+
+function rememberScroll({ target }: Event) {
+  if (target instanceof Element) scrolled.set(target, target.scrollTop)
+}
+
+watch(
+  drawerSlot,
+  async (slot) => {
+    if (!slot) return
+    // Once the content is in it
+    await nextTick()
+    for (const [element, top] of scrolled) element.scrollTop = top
+  },
+  { flush: 'post' },
+)
 
 // The drawer also asks to open when the window gets wide; it stays as it is
 function onDrawerOpen(isOpen: boolean) {

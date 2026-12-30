@@ -10,6 +10,9 @@ const TITLES = {
 /** Between the end of a title and a button */
 const GAP = 4
 
+/** Between the titles of the two value axes */
+const TITLE_GAP = 8
+
 /** A unit at the end: "Water level (m NAP)" or "Discharge [m3/s]" */
 const UNIT = /(\([^()]*\)|\[[^[\]]*\])$/
 
@@ -42,56 +45,107 @@ export function fitAxisTitle(
   return cut(title, '') ?? '…'
 }
 
+/**
+ * The room of two titles that share a row: what they need when that fits,
+ * else half each, where a short one leaves its spare room to the other
+ */
+export function divideRoom(
+  left: number,
+  right: number,
+  room: number,
+): [number, number] {
+  if (left + right <= room) return [left, right]
+  const half = room / 2
+  if (left <= half) return [left, room - left]
+  if (right <= half) return [room - right, right]
+  return [half, half]
+}
+
 const canvas = () => document.createElement('canvas').getContext('2d')
 let context: ReturnType<typeof canvas>
 
 /**
  * Ends the titles of the value axes before the buttons in the corner and at
- * the edge of the chart. Only on screen: the image of the chart is drawn
- * again, with the whole titles.
+ * the edge of the chart. Two titles that would meet move to the two edges and
+ * share the row. Only on screen: the image of the chart is drawn again, with
+ * the whole titles.
  */
 export function useFittedAxisTitles(
   getPlot: () => SVGSVGElement | null | undefined,
   /** The element with the buttons in the corner */
   getCorner: () => HTMLElement | null | undefined,
 ) {
-  function fit(title: SVGTextElement, side: keyof typeof TITLES) {
-    const full = title.dataset.fullTitle ?? title.textContent
-    const box = title.getBoundingClientRect()
-    const chart = title.ownerSVGElement!.getBoundingClientRect()
-    context ??= canvas()
-    // Not laid out, e.g. next to a maximized chart
-    if (!context || chart.width === 0) return
-    const { font } = getComputedStyle(title)
-    context.font = font
-    const getTextWidth = (text: string) => context!.measureText(text).width
-
-    let room = box.right - chart.left
-    if (side === 'left') {
-      // The buttons on the row of the title that it would reach
-      const starts = [...(getCorner()?.querySelectorAll('button') ?? [])]
-        .map((button) => button.getBoundingClientRect())
-        .filter(
-          ({ top, bottom, right }) =>
-            top < box.bottom - 1 && bottom > box.top + 1 && right > box.left,
-        )
-        .map(({ left }) => left - GAP)
-      room = Math.min(chart.right, ...starts) - box.left
+  /** The title as the plot drew it */
+  function read(title: SVGTextElement) {
+    const full = (title.dataset.fullTitle ??= title.textContent)
+    const x = (title.dataset.ownX ??= title.getAttribute('x') ?? '')
+    if (x) title.setAttribute('x', x)
+    else title.removeAttribute('x')
+    context!.font = getComputedStyle(title).font
+    return {
+      title,
+      full,
+      box: title.getBoundingClientRect(),
+      width: context!.measureText(full).width,
     }
-    const text = fitAxisTitle(full, room, getTextWidth)
-    if (text === title.textContent) return
-    title.dataset.fullTitle = full
-    title.textContent = text
+  }
+
+  function write(title: SVGTextElement, full: string, room: number) {
+    context!.font = getComputedStyle(title).font
+    const text = fitAxisTitle(
+      full,
+      room,
+      (value) => context!.measureText(value).width,
+    )
+    if (text !== title.textContent) title.textContent = text
+  }
+
+  function move(title: SVGTextElement, distance: number) {
+    const x = Number(title.dataset.ownX) + distance
+    title.setAttribute('x', `${x}`)
+  }
+
+  /** Where the row of a title ends: at the chart, or at a button on it */
+  function getRowEnd(box: DOMRect, chart: DOMRect) {
+    const starts = [...(getCorner()?.querySelectorAll('button') ?? [])]
+      .map((button) => button.getBoundingClientRect())
+      .filter(
+        ({ top, bottom, right }) =>
+          top < box.bottom - 1 && bottom > box.top + 1 && right > box.left,
+      )
+      .map(({ left }) => left - GAP)
+    return Math.min(chart.right, ...starts)
   }
 
   function update() {
     const plot = getPlot()
-    for (const side of ['left', 'right'] as const) {
-      for (const title of plot?.querySelectorAll<SVGTextElement>(
-        TITLES[side],
-      ) ?? []) {
-        fit(title, side)
+    const chart = plot?.getBoundingClientRect()
+    context ??= canvas()
+    // Not laid out, e.g. next to a maximized chart
+    if (!context || !chart?.width) return
+    const [left, right] = [TITLES.left, TITLES.right].map((selector) => {
+      const title = plot!.querySelector<SVGTextElement>(selector)
+      return title ? read(title) : undefined
+    })
+
+    if (left && right) {
+      const end = getRowEnd(left.box, chart)
+      const fitsInPlace =
+        right.box.right <= end &&
+        right.box.right - right.width >= left.box.left + left.width + TITLE_GAP
+      const [leftRoom, rightRoom] = fitsInPlace
+        ? [left.width, right.width]
+        : divideRoom(left.width, right.width, end - chart.left - TITLE_GAP)
+      if (!fitsInPlace) {
+        move(left.title, chart.left - left.box.left)
+        move(right.title, end - right.box.right)
       }
+      write(left.title, left.full, leftRoom)
+      write(right.title, right.full, rightRoom)
+    } else if (left) {
+      write(left.title, left.full, getRowEnd(left.box, chart) - left.box.left)
+    } else if (right) {
+      write(right.title, right.full, right.box.right - chart.left)
     }
   }
 

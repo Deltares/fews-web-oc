@@ -35,6 +35,8 @@
 </template>
 
 <script setup lang="ts">
+import { cssLength } from '../layout/length'
+
 export type UiSkeletonType =
   | 'text'
   | 'heading'
@@ -53,8 +55,4 @@ withDefaults(
 
 const bone =
   'tw:block tw:rounded-(--ui-radius-control) tw:bg-[color-mix(in_srgb,var(--ui-contrast)_12%,transparent)] tw:animate-pulse tw:motion-reduce:animate-none'
-
-function cssLength(value: number | string) {
-  return typeof value === 'number' ? `${value}px` : value
-}
 </script>

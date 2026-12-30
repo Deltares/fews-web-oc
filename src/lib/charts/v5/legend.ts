@@ -132,6 +132,8 @@ export interface FitOptions {
   maxRows: number
   /** The button is there also when all entries fit */
   alwaysMore?: boolean
+  /** Per entry: a shortened one does not get narrower than this */
+  minWidths?: number[]
 }
 
 function countRows(widths: number[], { gap, available }: FitOptions) {
@@ -190,7 +192,7 @@ function fitBeforePinned(
   pinned: number,
   options: FitOptions,
 ): FittingEntries {
-  const { moreWidth, gap, available, maxRows, alwaysMore } = options
+  const { moreWidth, gap, available, maxRows, alwaysMore, minWidths } = options
   const length = widths.length - pinned
   const pinnedWidths = widths.slice(length)
   // One is always shown, next to the button
@@ -198,7 +200,11 @@ function fitBeforePinned(
   const countFor = (maxWidth: number) => {
     const sizes = widths
       .slice(0, length)
-      .map((width) => (width > available ? Math.min(width, maxWidth) : width))
+      .map((width, index) =>
+        width > available
+          ? Math.min(width, Math.max(maxWidth, minWidths?.[index] ?? 0))
+          : width,
+      )
     const fits = (count: number, more: boolean) =>
       countRows(
         [
