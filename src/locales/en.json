@@ -873,11 +873,12 @@
     "linkIsCut": "Not all runs in the address could be picked: some are not valid, or there are too many.",
     "marks": {
       "tasks": "Go to a day or a failed task",
-      "runs": "Go to a group of runs",
+      "runs": "Go to a group or a day of runs",
       "dispatched": "{count} task dispatched | {count} tasks dispatched",
       "waiting": "{count} task not dispatched yet | {count} tasks not dispatched yet",
       "failed": "{count} failed",
-      "runCount": "{count} run | {count} runs"
+      "runCount": "{count} run | {count} runs",
+      "runsDispatched": "{count} run dispatched | {count} runs dispatched"
     }
   },
   "whatIfRuns": {

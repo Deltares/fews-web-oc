@@ -435,6 +435,30 @@ test('searches a long list', async ({ mount, page }) => {
   ).toBeVisible()
 })
 
+test('has a mark for each day of the older runs', async ({ mount, page }) => {
+  // Two runs a day
+  const long = Array.from({ length: 12 }, (_, i) =>
+    aged(`run-${i}`, 3 + 12 * i),
+  )
+  await mockPeriods(page, [now, ...long])
+  const component = await mount(runs)
+  const marks = component
+    .getByRole('navigation', { name: 'Go to a group or a day of runs' })
+    .locator('[data-mark]')
+  await expect(marks.first()).toHaveAccessibleName(
+    /^Always shown, .* · 1 run dispatched$/,
+  )
+  const day = component.getByRole('button', {
+    name: /^Non-current, \w+,? \d+ \w+( \d+)? · 2 runs dispatched$/,
+  })
+  expect(await day.count()).toBeGreaterThanOrEqual(3)
+  // Out of view until the mark of the last whole day is pressed
+  const run = component.locator('[data-task-run-id="run-9"]')
+  await expect(run).not.toBeInViewport()
+  await day.last().click()
+  await expect(run).toBeInViewport()
+})
+
 test('has no search for a short list', async ({ mount, page }) => {
   await mockPeriods(page, [now, older])
   const component = await mount(runs)

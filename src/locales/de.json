@@ -872,11 +872,12 @@
     "linkIsCut": "Nicht alle Läufe in der Adresse konnten ausgewählt werden: Einige sind ungültig, oder es sind zu viele.",
     "marks": {
       "tasks": "Zu einem Tag oder einer fehlgeschlagenen Aufgabe gehen",
-      "runs": "Zu einer Gruppe von Läufen gehen",
+      "runs": "Zu einer Gruppe oder einem Tag von Läufen gehen",
       "dispatched": "{count} Aufgabe gestartet | {count} Aufgaben gestartet",
       "waiting": "{count} Aufgabe noch nicht gestartet | {count} Aufgaben noch nicht gestartet",
       "failed": "{count} fehlgeschlagen",
-      "runCount": "{count} Lauf | {count} Läufe"
+      "runCount": "{count} Lauf | {count} Läufe",
+      "runsDispatched": "{count} Lauf gestartet | {count} Läufe gestartet"
     }
   },
   "whatIfRuns": {

@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { useDayLabel } from '@/components/logdisplay/useDayLabel'
 import type { UiScrollSection } from '@/components/ui/scroll-marks'
 import { toShortHumanReadableDate } from '@/lib/date'
-import { toDisplayDateTime } from '@/lib/date/timeZone'
+import { createDayOf } from '@/lib/date/dayOf'
 import { runsOf } from '@/lib/list/runs'
 import {
   getTaskStatusCategory,
@@ -31,23 +31,6 @@ const hasFailed = (task: TaskRun) =>
 
 /** The look of failed tasks, as that of critical messages in the logs */
 const failedLook = { color: 'error', strong: true, long: true } as const
-
-/** Gives the day of a time; tasks of one day follow each other */
-function createDayOf() {
-  let start = 0
-  let end = 0
-  let date: string | undefined
-  return (time: number | null) => {
-    if (time === null) return undefined
-    if (time < start || time >= end) {
-      const day = toDisplayDateTime(time).startOf('day')
-      start = day.toMillis()
-      end = day.plus({ days: 1 }).toMillis()
-      date = day.toISODate() ?? undefined
-    }
-    return date
-  }
-}
 
 function daysOf(rows: readonly (TaskRun | TaskSectionHeader)[]) {
   const days: DayOfTasks[] = []

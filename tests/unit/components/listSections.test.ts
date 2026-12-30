@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import { createApp, ref, type Ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test'
+import { useRunMarks, type RunMarkRow } from '@/components/compare/useRunMarks'
 import { useDaySections } from '@/components/logdisplay/useDaySections'
 import type { ImportExportStatusItem } from '@/components/systemmonitor/statusTypes'
 import { useStatusSections } from '@/components/systemmonitor/useStatusSections'
@@ -108,6 +109,52 @@ it('a folded heading has a mark without a count', () => {
   const rows = [{ label: 'Non Current' as const, expanded: false }]
   expect(textsOf(run(() => useTaskMarks(rows)).value)).toEqual([
     [0, 'Non-current', undefined],
+  ])
+})
+
+it('marks the days of the runs under each heading', () => {
+  const runRow = (dispatched: string | null): RunMarkRow => ({
+    kind: 'run',
+    run: task('run', dispatched),
+  })
+  const rows = ref<RunMarkRow[]>([
+    { kind: 'heading', key: 'heading-current', label: 'Always shown' },
+    runRow('2026-02-03T08:00:00Z'),
+    { kind: 'heading', key: 'heading-picked', label: 'Picked' },
+    runRow('2026-02-03T07:00:00Z'),
+    { kind: 'unknown' },
+    { kind: 'older', key: 'older' },
+    runRow('2026-02-03T00:00:00Z'),
+    runRow('2026-02-02T23:00:00Z'),
+    runRow('2026-02-02T22:00:00Z'),
+    runRow('2026-02-01T12:00:00Z'),
+    { kind: 'note' },
+  ])
+  const sections = run(() => useRunMarks(rows))
+  expect(textsOf(sections.value)).toEqual([
+    [0, 'Always shown, Today', '1 run dispatched'],
+    [2, 'Picked, Today', '1 run dispatched'],
+    [4, 'Picked', '1 run'],
+    [5, 'Non-current, Today', '1 run dispatched'],
+    [7, 'Non-current, Yesterday', '2 runs dispatched'],
+    [9, 'Non-current, Sun 1 Feb', '1 run dispatched'],
+  ])
+  const ids = sections.value.map(({ id }) => id)
+  expect(new Set(ids).size).toBe(ids.length)
+
+  // A folded heading, and one of which no run matches the search
+  rows.value = [{ kind: 'older', key: 'older' }, { kind: 'note' }]
+  expect(textsOf(sections.value)).toEqual([[0, 'Non-current', undefined]])
+
+  // The days are those of the display time zone
+  setDisplayTimeZone('Etc/GMT-2')
+  rows.value = [
+    { kind: 'older', key: 'older' },
+    runRow('2026-02-03T00:00:00Z'),
+    runRow('2026-02-02T23:00:00Z'),
+  ]
+  expect(textsOf(sections.value)).toEqual([
+    [0, 'Non-current, Today', '2 runs dispatched'],
   ])
 })
 

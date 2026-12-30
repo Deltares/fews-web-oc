@@ -143,20 +143,33 @@ async function mockRuns(page: Page, count: number) {
   )
 }
 
-test('non-current data: a mark for each heading', async ({ mount, page }) => {
+test('non-current data: a mark for each day under a heading', async ({
+  mount,
+  page,
+}) => {
   await mockRuns(page, 30)
   const component = await mount('components/compare/NonCurrentDataPanel/Runs')
-  const marks = marksOf(component, 'Go to a group of runs')
-  await expect(marks).toHaveCount(2)
-  await expect(marks.nth(0)).toHaveAccessibleName('Always shown · 1 run')
-  await expect(marks.nth(1)).toHaveAccessibleName('Non-current · 30 runs')
+  const marks = marksOf(component, 'Go to a group or a day of runs')
+  await expect(marks.nth(0)).toHaveAccessibleName(
+    /^Always shown, .+ · 1 run dispatched$/,
+  )
+  // The runs are of one day or two, by the time of the test
+  const countOlder = async () => {
+    const names = await marks.evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute('aria-label') ?? ''),
+    )
+    return names
+      .map((name) => /^Non-current, .+ · (\d+) runs? dispatched$/.exec(name))
+      .reduce((sum, match) => sum + Number(match?.[1] ?? 0), 0)
+  }
+  await expect.poll(countOlder).toBe(30)
 
   await marks.nth(1).click()
   await expectAtTop(component.locator('[data-index="2"]'))
 
   // The marks follow the search
   await component.getByRole('searchbox').fill('Upper')
-  await expect(marks.nth(1)).toHaveAccessibleName('Non-current · 15 runs')
+  await expect.poll(countOlder).toBe(15)
   await component.getByRole('searchbox').fill('Middle')
   await expect(marks).toHaveCount(0)
   await expect(component.locator('[data-name="ui-virtual-list"]')).toHaveCSS(
