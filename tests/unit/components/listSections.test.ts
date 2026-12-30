@@ -94,7 +94,11 @@ it('marks the days under each heading, and failed tasks', () => {
     [5, 'Import', 'T0 1 Feb, 06:00, 2 failed'],
     [7, 'Non-current, Sun 1 Feb', '1 task dispatched'],
   ])
-  expect(sections.value[3]).toMatchObject({ color: 'error', strong: true })
+  // As wide and as thick as the other marks
+  for (const failed of sections.value.slice(3, 5)) {
+    expect(failed.color).toBe('error')
+    expect(failed.strong || failed.long).toBeFalsy()
+  }
   expect(sections.value[4].place).toEqual({ rows: 2, first: true })
 
   // The days are those of the display time zone

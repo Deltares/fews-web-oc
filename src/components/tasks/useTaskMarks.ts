@@ -29,8 +29,8 @@ interface DayOfTasks {
 const hasFailed = (task: TaskRun) =>
   getTaskStatusCategory(task.status) === TaskStatusCategory.Failed
 
-/** The look of failed tasks, as that of critical messages in the logs */
-const failedLook = { color: 'error', strong: true, long: true } as const
+/** The look of failed tasks: only the colour differs from the other marks */
+const failedLook = { color: 'error' } as const
 
 function daysOf(rows: readonly (TaskRun | TaskSectionHeader)[]) {
   const days: DayOfTasks[] = []
