@@ -277,6 +277,8 @@ test('messages of a task run: the wheel over the marks scrolls one list', async 
   await marks.first().hover()
   await page.mouse.wheel(0, 120)
   await expect.poll(() => topOf(inner)).toBe(120)
+  // The browser scrolls the outer list a few frames later
+  await page.waitForTimeout(500)
   expect(await topOf(outer)).toBe(0)
 
   // At its end the list around it goes on
