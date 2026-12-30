@@ -101,6 +101,8 @@
             class="tw:min-w-0 tw:flex-1 tw:ps-6 tw:md:pe-6"
             :items="groupedByTaskRunId"
             :item-height="50"
+            item-key="key"
+            :place-rank="getPlaceRank"
           >
             <template #default="{ item }">
               <DateSeparator
@@ -110,6 +112,8 @@
               <LogItem
                 v-else-if="item.type === 'logItem'"
                 :logs="item.logs"
+                :expanded="isOpen(item)"
+                @update:expanded="setOpen(item, $event)"
                 :taskRuns="taskRuns"
                 :disseminations="disseminations"
                 :disseminationStatus="disseminationStatus"
@@ -148,7 +152,7 @@ import UiButton from '@/components/ui/button/UiButton.vue'
 import { DateTime } from 'luxon'
 import { UiNavigationDrawer } from '@/components/ui/drawer'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
-import { ref, computed, useTemplateRef, watch } from 'vue'
+import { ref, computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import LogItem from './LogItem.vue'
@@ -185,6 +189,7 @@ import { useLogTaskRuns } from '@/services/useTaskRuns/useLogTaskRuns'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import { useDaySections } from './useDaySections'
 import { useLogActions } from './useLogActions'
+import { useOpenRuns } from './useOpenRuns'
 import { useLogFilters } from '@/services/useLogFilters'
 
 interface Props {
@@ -222,13 +227,7 @@ function updateEndDate(value: unknown) {
   }
 }
 
-const expandedItems = ref<Record<string, boolean>>({})
-watch(
-  () => props.logDisplay,
-  () => {
-    expandedItems.value = {}
-  },
-)
+const { isOpen, setOpen, getPlaceRank } = useOpenRuns(() => props.logDisplay.id)
 
 const { preferredUsername } = useCurrentUser()
 const { workflows } = useAvailableWorkflowsStore()

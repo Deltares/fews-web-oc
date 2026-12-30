@@ -1,13 +1,14 @@
 <template>
   <template v-if="log.type === 'system'">
     <TaskRunItem
+      v-model:expanded="expanded"
       :title="getTitleForLog(log, userName)"
       :entryTime="log.entryTime"
       :taskRun="taskRun"
       :logs="logs"
       class="tw:mt-2"
     >
-      <template #expansion="{ expanded, logs: slotLogs, taskRun: slotTaskRun }">
+      <template #expansion="{ logs: slotLogs, taskRun: slotTaskRun }">
         <LogDetails
           v-if="expanded"
           :logs="slotLogs"
@@ -67,6 +68,8 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+/** Of a task run: shows its messages */
+const expanded = defineModel<boolean>('expanded', { default: false })
 const availableWorkflows = useAvailableWorkflowsStore()
 
 const taskRun = computed(() =>

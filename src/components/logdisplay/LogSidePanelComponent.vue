@@ -49,12 +49,16 @@
       class="tw:w-full tw:ps-6 tw:pe-1 tw:pb-1"
       :items="groupedByTaskRunId"
       :item-height="50"
+      item-key="key"
+      :place-rank="getPlaceRank"
     >
       <template #default="{ item }">
         <DateSeparator v-if="item.type === 'dateSeparator'" :date="item.date" />
         <LogItem
           v-else-if="item.type === 'logItem'"
           :logs="item.logs"
+          :expanded="isOpen(item)"
+          @update:expanded="setOpen(item, $event)"
           :taskRuns="taskRuns"
           :disseminations="disseminations"
           :disseminationStatus="disseminationStatus"
@@ -112,6 +116,7 @@ import { useLogTaskRuns } from '@/services/useTaskRuns/useLogTaskRuns'
 import { RelativePeriod } from '@/lib/period/types.ts'
 import { useDaySections } from '@/components/logdisplay/useDaySections'
 import { useLogActions } from '@/components/logdisplay/useLogActions'
+import { useOpenRuns } from '@/components/logdisplay/useOpenRuns'
 import {
   ForecasterNoteGroup,
   LogDisplayDisseminationAction,
@@ -215,6 +220,7 @@ const { logMessages, isLoading, lastUpdatedTimestamp, groupedByTaskRunId } =
   useLogDisplayLogs(baseUrl, debouncedFilters, customFilter, false)
 
 const virtualScroll = useTemplateRef('virtualScroll')
+const { isOpen, setOpen, getPlaceRank } = useOpenRuns(() => props.logDisplay.id)
 const daySections = useDaySections(groupedByTaskRunId)
 
 const { taskRuns } = useLogTaskRuns(logMessages, isLoading)

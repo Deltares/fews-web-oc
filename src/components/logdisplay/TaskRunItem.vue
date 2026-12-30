@@ -109,7 +109,7 @@ import {
   logLevelToPiLogLevel,
   manualLogLevels,
 } from '@/lib/log'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   toDateAbsDifferenceString,
@@ -137,7 +137,7 @@ interface Props {
 const props = defineProps<Props>()
 const { t } = useI18n()
 
-const expanded = ref(false)
+const expanded = defineModel<boolean>('expanded', { default: false })
 
 const fullEntryTime = computed(() => toHumanReadableDateTime(props.entryTime))
 const fullTimeZero = computed(() =>

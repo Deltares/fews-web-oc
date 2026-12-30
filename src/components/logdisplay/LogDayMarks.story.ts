@@ -11,6 +11,7 @@ import { mockFewsRequests } from '@/components/general/storyRequests'
 declare global {
   interface Window {
     acknowledgeErrors?: () => void
+    addLogs?: () => void
   }
 }
 
@@ -130,6 +131,44 @@ export const RefreshSidePanel = defineComponent({
       )
   },
 })
+
+function newLogsStory(component: Component, style: string) {
+  return defineComponent({
+    props: frameProps,
+    setup(props) {
+      let added = 0
+      window.addLogs = () => (added += 3)
+      mockFewsRequests(() => ({
+        logs: [
+          ...Array.from({ length: added }, (_, i) => ({
+            ...logs[0],
+            id: `new-${i}`,
+            taskRunId: `new-${i}`,
+            text: `New message ${i + 1}`,
+            entryTime: `2026-01-14T12:0${i + 1}:00Z`,
+          })),
+          ...logs,
+        ],
+        taskRuns: [],
+        workflows: [],
+      }))
+      return () =>
+        frame(props as FrameProps, () =>
+          h('div', { style: `display: flex; ${style}` }, [
+            h(component, { logDisplay }),
+          ]),
+        )
+    },
+  })
+}
+
+/** Three more messages each time the test asks, shown after a refresh */
+export const NewLogs = newLogsStory(LogDisplayComponent, 'height: 600px')
+
+export const NewLogsSidePanel = newLogsStory(
+  LogSidePanelComponent,
+  'flex-direction: column; width: 420px; height: 640px',
+)
 
 /** Manual messages, of which the newest errors are acknowledged */
 export const Acknowledged = defineComponent({

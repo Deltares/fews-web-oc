@@ -113,6 +113,11 @@ export interface UseVirtualizerOptions {
   findable?: (index: number) => string
   /** Changes that move rows without changing their count, like a new sort */
   deps?: WatchSource
+  /**
+   * When the rows change, the one in view with the highest rank above 0 stays
+   * at its place. Its key has to be the same after the change.
+   */
+  placeRank?: (index: number, isAtTop: boolean) => number
 }
 
 /**
@@ -232,12 +237,63 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
 
   watch(
     [options.count, options.deps ?? (() => undefined)],
-    () => {
+    async () => {
+      const place = findPlace()
       virtualizer.refresh()
       syncSize()
+      if (!place) return
+      // Once the list has its new height, to be able to scroll that far
+      await nextTick()
+      restorePlace(place)
     },
     { flush: 'post' },
   )
+
+  /** The row that stays at its place, by its key, and its px from the top */
+  function findPlace() {
+    const el = scroller.value
+    const { key, placeRank } = options
+    if (!el || !key || !placeRank) return undefined
+    const { scrollTop, clientHeight } = el
+    // Still those from before the change
+    const inView = new Map(
+      snapshot.value
+        .filter(
+          ({ start, size }) =>
+            start + size > scrollTop && start < scrollTop + clientHeight,
+        )
+        .map((row) => [row.key, row]),
+    )
+    let best = { rank: 0, start: 0, key: '' }
+    for (let index = 0; index < options.count(); index++) {
+      const row = inView.get(key(index))
+      if (!row) continue
+      const rank = placeRank(index, scrollTop <= 0)
+      const isFirst = rank === best.rank && row.start < best.start
+      if (rank > best.rank || (rank > 0 && isFirst)) {
+        best = { rank, start: row.start, key: row.key }
+      }
+    }
+    return best.rank > 0
+      ? { key: best.key, top: best.start - scrollTop }
+      : undefined
+  }
+
+  function restorePlace({ key, top }: { key: string; top: number }) {
+    const el = scroller.value
+    if (!el) return
+    for (let index = 0; index < options.count(); index++) {
+      if (rowKey(index) !== key) continue
+      cancelAnimationFrame(settleFrame)
+      el.scrollTop = offsets.value[index] - top
+      if (focused.value !== null) {
+        focused.value = rowIndex(document.activeElement)
+      }
+      virtualizer.refresh()
+      syncSize()
+      return
+    }
+  }
 
   // Rows are measured once per element and index. Vue unsets a row's ref when
   // the row unmounts, also when the rows render in a child's slot and this
