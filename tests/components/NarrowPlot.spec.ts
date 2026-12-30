@@ -155,18 +155,21 @@ for (const density of ['compact', 'touch']) {
         .poll(() => readTimeLabels(page), { message: `T0 ${hours} h` })
         .toEqual({ faults: [], texts: ['T0'] })
     }
-    for (const hours of [0.5, 3, 6, 9, 12, 15, 18, 24, 30]) {
-      await component.update({ ...props, now: at(hours), t0: at(hours + 5) })
-      // T0 can give way to Now, which always shows
-      await expect
-        .poll(
-          async () => {
-            const { faults, texts } = await readTimeLabels(page)
-            return [...faults, texts.includes('Now') ? '' : 'no Now']
-          },
-          { message: `Now ${hours} h` },
-        )
-        .toEqual([''])
+    for (const hours of [0.5, 3, 5, 7, 9, 12, 18]) {
+      for (const before of [1, 4, 7, 8, 9, 10, 11, 12, 13, 14, 16, 20, 30]) {
+        const t0 = at(hours + before)
+        await component.update({ ...props, now: at(hours), t0 })
+        // T0 can give way to Now, which always shows
+        await expect
+          .poll(
+            async () => {
+              const { faults, texts } = await readTimeLabels(page)
+              return [...faults, texts.includes('Now') ? '' : 'no Now']
+            },
+            { message: `Now ${hours} h, T0 ${before} h before` },
+          )
+          .toEqual([''])
+      }
     }
   })
 }

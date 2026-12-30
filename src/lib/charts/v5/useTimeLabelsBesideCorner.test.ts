@@ -23,4 +23,10 @@ describe('getMoveBefore', () => {
       getMoveBefore(90, { left: 80, right: 95 }, [], [now]),
     ).toBeUndefined()
   })
+
+  it('can go farther, past the line of T0', () => {
+    const now = { left: 73, right: 100 }
+    expect(getMoveBefore(90, now, [70, 45], [])).toBeUndefined()
+    expect(getMoveBefore(90, now, [70, 45], [], 80)).toBe(-58)
+  })
 })

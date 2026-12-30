@@ -5,12 +5,15 @@ const LAYERS = new Set(['current-time', 'time-marker-labels'])
 /** Now goes first: it is always named, and T0 can give way */
 const NOW_LABEL = '[data-current-time-label]'
 const RUN_LABEL = '[data-time-marker-label]'
-const LINES = '[data-current-time-line], [data-time-marker] line'
+const NOW_LINE = '[data-current-time-line]'
+const RUN_LINES = '[data-time-marker] line'
 
 /** Between a label and a button, a line or another label */
 const GAP = 3
 /** So far from its line a label no longer says what the line is */
 const FARTHEST = 48
+/** Now always shows, so it can go past the line of T0 */
+const FARTHEST_NOW = 80
 
 interface Span {
   left: number
@@ -27,6 +30,7 @@ export function getMoveBefore(
   label: Span,
   lines: number[],
   placed: Span[],
+  farthest = FARTHEST,
 ): number | undefined {
   const width = label.right - label.left
   const obstacles = [
@@ -40,7 +44,7 @@ export function getMoveBefore(
     if (!isFree) right = obstacle.left - GAP
   }
   const move = right - label.right
-  return move < -FARTHEST ? undefined : move
+  return move < -farthest ? undefined : move
 }
 
 /**
@@ -63,10 +67,13 @@ export function useTimeLabelsBesideCorner(
     ]
       .map((icon) => icon.getBoundingClientRect())
       .filter(({ width }) => width > 0)
-    const lines = [...plot.querySelectorAll(LINES)].flatMap((line) => {
-      const { left, height } = line.getBoundingClientRect()
-      return height > 0 ? [left] : []
-    })
+    const getLines = (selector: string) =>
+      [...plot.querySelectorAll(selector)].flatMap((line) => {
+        const { left, height } = line.getBoundingClientRect()
+        return height > 0 ? [left] : []
+      })
+    const nowLines = getLines(NOW_LINE)
+    const lines = [...nowLines, ...getLines(RUN_LINES)]
     const placed: (Span & Pick<DOMRect, 'top' | 'bottom'>)[] = []
     const labels = [NOW_LABEL, RUN_LABEL].flatMap((selector) => [
       ...plot.querySelectorAll<SVGGraphicsElement>(selector),
@@ -92,7 +99,11 @@ export function useTimeLabelsBesideCorner(
       let move: number | undefined = 0
       if (covering.length > 0 || isOnPlaced) {
         const edge = Math.min(Infinity, ...covering.map(({ left }) => left))
-        move = getMoveBefore(edge, box, lines, beside)
+        move = label.matches(NOW_LABEL)
+          ? // Better a line of T0 through it than behind a button
+            (getMoveBefore(edge, box, lines, beside, FARTHEST_NOW) ??
+            getMoveBefore(edge, box, nowLines, beside, FARTHEST_NOW))
+          : getMoveBefore(edge, box, lines, beside)
       }
       if (move === undefined && label.matches(RUN_LABEL)) {
         label.style.visibility = 'hidden'
