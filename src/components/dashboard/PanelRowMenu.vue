@@ -160,6 +160,12 @@ const searchItems = computed(() =>
     label: name,
   })),
 )
+// It came out of the menu, so the list is gone and must not open by itself
+watch(searched, (entry) => {
+  if (entry) return
+  isSearchOpen.value = false
+  searchedId.value = undefined
+})
 async function openSearch({ id }: PanelMenuEntry) {
   searchedId.value = id
   await nextTick()

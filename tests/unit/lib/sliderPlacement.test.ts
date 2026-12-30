@@ -92,6 +92,17 @@ describe('maxLegendHeight', () => {
   })
 
   it('has a minimum on a very short map', () => {
-    expect(maxLegendHeight(100, 74, true)).toBe(60)
+    expect(maxLegendHeight(150, 74, true)).toBe(60)
+  })
+
+  it('gives the legend what it needs before the slider', () => {
+    expect(maxLegendHeight(250, 74, true, 0, 90)).toBe(90)
+    expect(maxLegendHeight(500, 74, false, 0, 90)).toBe(418)
+  })
+
+  it('is never higher than the map', () => {
+    expect(maxLegendHeight(100, 74, true)).toBe(25)
+    expect(maxLegendHeight(150, 74, true, 0, 90)).toBe(75)
+    expect(maxLegendHeight(50, 74, true, 0, 90)).toBe(0)
   })
 })

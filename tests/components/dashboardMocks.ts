@@ -61,6 +61,51 @@ const legend = {
   })),
 }
 
+/** Made-up levels, highest first, with the number of locations that cross each */
+const crossedLevels = [
+  { id: 'extreme', name: 'Extreme', severity: 3, count: 2 },
+  { id: 'warning', name: 'Warning', severity: 2, count: 5 },
+  { id: 'watch', name: 'Watch', severity: 1, count: 12 },
+]
+const crossings = crossedLevels.flatMap(({ id, severity, count }) =>
+  Array.from({ length: count }, (_, index) => ({
+    locationId: `${id}-${index}`,
+    warningLevelId: id,
+    parameterId: 'H',
+    severity,
+  })),
+)
+const crossedLocations = {
+  type: 'FeatureCollection',
+  features: crossings.map(({ locationId, severity }, index) => ({
+    type: 'Feature',
+    geometry: {
+      type: 'Point',
+      coordinates: [3 + (index % 5) / 2, 51.5 + Math.floor(index / 5) / 4],
+    },
+    properties: {
+      locationId,
+      locationName: `Gauge ${index + 1}`,
+      thresholdSeverity: severity,
+      thresholdIconName: `level-${severity}.svg`,
+    },
+  })),
+}
+const crossedThresholds = {
+  id: 'coast',
+  filterLocationsCount: crossings.length,
+  levelThresholdWarningLevels: crossedLevels.map(({ id, name, severity }) => ({
+    id,
+    name,
+    severity,
+    icon: `level-${severity}.svg`,
+    parameterWarningLevelCount: [],
+  })),
+  levelThresholdCrossings: crossings,
+}
+const levelIcon =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M8 1l7 14H1z" fill="#c2410c"/></svg>'
+
 const emptyImage = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
@@ -121,6 +166,15 @@ export async function mockDashboardWebService(
     const chartAnswer = getChartAnswer?.(new URL(url))
     if (chartAnswer) {
       return route.fulfill({ json: chartAnswer }).catch(() => undefined)
+    }
+    if (url.includes('/topology/thresholds')) {
+      return route.fulfill({ json: { topologyNodes: [crossedThresholds] } })
+    }
+    if (url.includes('/locations?')) {
+      return route.fulfill({ json: crossedLocations })
+    }
+    if (url.includes('.svg')) {
+      return route.fulfill({ contentType: 'image/svg+xml', body: levelIcon })
     }
     if (url.includes('/resources/static/')) {
       return route.fulfill({ contentType: 'text/css', body: css })

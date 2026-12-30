@@ -21,6 +21,8 @@ const OBSTACLES: [string, SliderObstacle['rank']][] = [
   ['.maplibregl-ctrl-top-left > *', 3],
   ['.mapcomponent__controls-container > *', 3],
   ['.spatial-display__slider', 3],
+  // Explains the icons on the map, so it goes before the rest of the legend
+  ['.threshold-key', 3],
   // The legend with the value at a point, and what the map says at its top
   ['.map-legend__plate', 2],
   ['.map-status-line__stack > *', 2],

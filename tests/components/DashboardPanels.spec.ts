@@ -405,11 +405,14 @@ test.describe('the panels of a dashboard', () => {
         })
         await expect(toolbar).toHaveCount(1)
         // Once the layout has settled after a change of size
-        for (const control of await toolbar.getByRole('button').all()) {
-          // In one column the panel can be below what is in view
-          await control.scrollIntoViewIfNeeded()
-          await expect.poll(() => isHit(control)).toBe(true)
-        }
+        await expect(async () => {
+          for (const control of await toolbar.getByRole('button').all()) {
+            // In one column the panel can be below what is in view. While the
+            // row changes, a button can go away in between
+            await control.scrollIntoViewIfNeeded({ timeout: 1000 })
+            expect(await isHit(control)).toBe(true)
+          }
+        }).toPass()
       }
       await expect(corner).toBeVisible()
       await schematic.locator('schematic-status-display').evaluate((element) =>

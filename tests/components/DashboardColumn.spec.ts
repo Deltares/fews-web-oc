@@ -141,6 +141,8 @@ test.describe('the panels in one column', () => {
     ['300px 300px', [320, 360, 600, 700]],
     // Below each other they fit, until a column makes them wider
     ['300px', [600, 700]],
+    // Wide enough, but the second one is out of reach
+    ['400px 400px', [320, 360, 600, 700]],
   ] as const) {
     test(`with columns of ${columnsOfGrid}: the same after a resize as when it is opened`, async ({
       mount,
@@ -174,6 +176,30 @@ test.describe('the panels in one column', () => {
       }
     })
   }
+
+  test('a grid of wide columns that scrolls itself stays a grid', async ({
+    mount,
+    page,
+  }) => {
+    const css = `.dashboard-container {
+        grid-template-columns: 400px 400px;
+        overflow: auto;
+      }
+      ${areas("'a b' 'c d'")}`
+    await mockDashboardWebService(page, { css })
+    const component = await mount(story, phone)
+    await expect(cards(page)).toHaveCount(4)
+    await expect(cards(page).first()).toBeVisible()
+    expect(await isColumn(page)).toBe(false)
+    // The second column can be reached
+    await cards(page).nth(1).scrollIntoViewIfNeeded()
+    const area = (await container(page).boundingBox())!
+    const [, second] = await getBoxes(page)
+    expect(second.x).toBeLessThan(area.x + area.width)
+    await component.update({ ...phone, width: 700 })
+    await page.waitForTimeout(100)
+    expect(await isColumn(page)).toBe(false)
+  })
 
   test('the phone rules of the organisation go before it', async ({
     mount,

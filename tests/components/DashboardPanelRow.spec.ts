@@ -277,6 +277,35 @@ test.describe('the menu of a panel', () => {
     await expect(panel('chart')).toBeVisible()
   })
 
+  test('a search field that is gone does not open again by itself', async ({
+    mount,
+    page,
+  }) => {
+    const { more, setWidth } = await mountPanels(
+      mount,
+      page,
+      200,
+      { reportLocations: 40 },
+      touch,
+    )
+    const location = page.getByRole('menuitem', { name: /^Location/ })
+    const search = page.getByRole('combobox', { name: 'Filter options' })
+    await more('dynamicReport').click()
+    await location.click()
+    await expect(search).toBeFocused()
+    // With more room the list is in the row
+    await setWidth(560)
+    await expect(search).toHaveCount(0)
+    await setWidth(200)
+    await expect(more('dynamicReport')).toBeVisible()
+    await page.waitForTimeout(300)
+    await expect(search).toHaveCount(0)
+    // It opens when it is asked for
+    await more('dynamicReport').click()
+    await location.click()
+    await expect(search).toBeFocused()
+  })
+
   test('opens the dialog of the download', async ({ mount, page }) => {
     const { more } = await mountPanels(mount, page, 200, {}, touch)
     await more('chart').click()

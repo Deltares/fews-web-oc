@@ -91,7 +91,14 @@ export function useDashboardColumn(options: ColumnOptions) {
     isTooNarrow.value = isGridTooNarrow(
       width.value,
       probePanels.value.map((panel) => panel.getBoundingClientRect().width),
-      isCutOff ? Math.max(grid.scrollWidth, width.value + 1) : undefined,
+      {
+        width: isCutOff
+          ? Math.max(grid.scrollWidth, width.value + 1)
+          : width.value,
+        canScroll: [grid, grid.parentElement!].some((element) =>
+          ['auto', 'scroll'].includes(getComputedStyle(element).overflowX),
+        ),
+      },
     )
     hiddenPanels.value = probePanels.value.map(
       (panel) => getComputedStyle(panel).display === 'none',

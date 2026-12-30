@@ -25,8 +25,19 @@ describe('isGridTooNarrow', () => {
 
 it('is too narrow when panels that nearly fit are cut off', () => {
   // One below the other, and next to each other
-  expect(isGridTooNarrow(360, [300, 300], 360)).toBe(false)
-  expect(isGridTooNarrow(360, [300, 300], 604)).toBe(true)
+  const grid = (width: number, canScroll = false) => ({ width, canScroll })
+  expect(isGridTooNarrow(360, [300, 300], grid(360))).toBe(false)
+  expect(isGridTooNarrow(360, [300, 300], grid(604))).toBe(true)
+  expect(isGridTooNarrow(360, [300, 300], grid(604, true))).toBe(true)
+})
+
+it('is too narrow when wide panels are out of reach', () => {
+  const grid = (width: number, canScroll = false) => ({ width, canScroll })
+  expect(isGridTooNarrow(390, [400, 400], grid(804))).toBe(true)
+  // Not when it scrolls itself, or when only a padding is cut off
+  expect(isGridTooNarrow(390, [400, 400], grid(804, true))).toBe(false)
+  expect(isGridTooNarrow(390, [390], grid(400))).toBe(false)
+  expect(isGridTooNarrow(768, [500, 500], grid(1004))).toBe(false)
 })
 
 describe('getColumnHeights', () => {

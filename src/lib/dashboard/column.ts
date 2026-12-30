@@ -9,6 +9,8 @@ const MIN_PANEL_WIDTH_PX = 320
  * a column, as in the phone rules of an organisation at 320 px
  */
 const FULL_WIDTH_SHARE = 0.8
+/** With so little out of view, such as by a padding, all can still be read */
+const CUT_OFF_PX = 16
 
 /** The gap between the panels of the column */
 const GAP_PX = 4
@@ -37,17 +39,19 @@ export interface ColumnContent {
  * @param width of the dashboard
  * @param panelWidths the widths of the panels in the grid; a panel that the
  * style sheet hides has none
- * @param gridWidth of all of the grid: with columns of a fixed width it can be
+ * @param grid how wide all of it is: with columns of a fixed width it can be
  * wider than the dashboard. Panels next to each other are cut off then, so
- * none of them has nearly the width of the dashboard for itself.
+ * none of them has nearly the width of the dashboard for itself. Without a
+ * scroll bar of its own the rest of them can't be reached at all.
  */
 export function isGridTooNarrow(
   width: number,
   panelWidths: number[],
-  gridWidth = width,
+  grid: { width: number; canScroll: boolean } = { width, canScroll: false },
 ): boolean {
   if (width >= COLUMN_BELOW_PX) return false
-  const fits = gridWidth <= width
+  if (!grid.canScroll && grid.width > width + CUT_OFF_PX) return true
+  const fits = grid.width <= width
   const limit = fits
     ? Math.min(MIN_PANEL_WIDTH_PX, FULL_WIDTH_SHARE * width)
     : MIN_PANEL_WIDTH_PX

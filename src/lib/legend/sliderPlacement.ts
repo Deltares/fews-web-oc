@@ -13,6 +13,8 @@ const SPACE = 4
 const GAP = 24
 const TOP_MARGIN = 8
 const MIN_LEGEND = 60
+/** Of a legend that needs all of a low map */
+const EDGE = 1
 /** The distance of the slider to the right side of the map */
 const RIGHT = 5
 
@@ -137,17 +139,25 @@ export function placeSlider(
   return { right: RIGHT, bottom: Math.round(base), track: LEAST_TRACK }
 }
 
+/** What the elevation slider needs above a legend that reaches under it */
+export const ABOVE_LEGEND = GAP + MIN_TRACK + SLIDER_PADDING
+
 /**
  * The height the legend may have to stay on the map, below what is at the top
  * of it, and to leave room for the elevation slider when it reaches under it.
+ *
+ * @param least what it needs, such as for the levels: that goes before the
+ * other things on the map, but the legend is never higher than the map
  */
 export function maxLegendHeight(
   mapHeight: number,
   legendBottom: number,
   underSlider: boolean,
   topInset = 0,
+  least = 0,
 ): number {
-  const slider = underSlider ? GAP + MIN_TRACK + SLIDER_PADDING : 0
+  const onMap = Math.max(0, mapHeight - legendBottom - EDGE)
+  const slider = underSlider ? ABOVE_LEGEND : 0
   const room = mapHeight - legendBottom - TOP_MARGIN - slider - topInset
-  return Math.max(MIN_LEGEND, room)
+  return Math.min(onMap, Math.max(MIN_LEGEND, least, room))
 }

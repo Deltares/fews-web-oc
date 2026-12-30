@@ -178,6 +178,8 @@ const panelsProps = {
    * the map, whose dashboard action opens a location of the map
    */
   mapLocation: { type: Boolean, default: false },
+  /** The map has locations: the web service says which thresholds they cross */
+  locations: { type: Boolean, default: false },
   /** A schematic in place of the panel without a toolbar */
   schematic: { type: Boolean, default: false },
   /** The system monitor in place of the panel without a toolbar */
@@ -197,6 +199,7 @@ interface PanelsProps extends FrameProps {
   map: boolean
   swap: boolean
   mapLocation: boolean
+  locations: boolean
   twoMaps: boolean
   schematic: boolean
   systemMonitor: boolean
@@ -225,6 +228,7 @@ function usePanelsStory(props: PanelsProps) {
     ...node,
     name: names[node.id] ?? node.name,
     displayId: props.chartsDisplay ? node.displayId : undefined,
+    ...(props.locations && node.id === 'coast' && { filterIds: ['gauges'] }),
   }))
   // Two groups, so that nodes with the same name differ in their parent
   const groups = [
