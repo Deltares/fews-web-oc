@@ -207,15 +207,15 @@ test.describe('the legend', () => {
 
 test.describe('the run line', () => {
   for (const { width, runs, height, least = 43 } of [
-    { width: 358, runs: 'many', height: 57 },
+    { width: 390, runs: 'many', height: 45 },
+    { width: 423, runs: 'many', height: 45 },
     { width: 700, runs: 'many', height: 45 },
     { width: 358, runs: 'nonCurrent', height: 45 },
-    // "+2" is narrow and at the start of the line
-    { width: 358, runs: 'manyCurrent', height: 57 },
     // "+3" is above the link to the newer run, each in a line of 32px
+    { width: 358, runs: 'many', height: 65, least: 31 },
     { width: 381, runs: 'many', height: 65, least: 31 },
-    { width: 390, runs: 'many', height: 65, least: 31 },
-    { width: 423, runs: 'many', height: 65, least: 31 },
+    // "+2" is narrow
+    { width: 358, runs: 'manyCurrent', height: 65, least: 31 },
   ]) {
     test(`does not cut off its areas: ${runs}, ${width}px`, async ({
       mount,

@@ -6,18 +6,20 @@ export const RunLineLevel = {
    * are too
    */
   LinkIcon: 1,
+  /** T0 is without its year, unless that is long ago */
+  NoYear: 2,
   /** The oldest run is index, age and status */
-  Short: 2,
+  Short: 3,
   /** Names are cut off to a few characters */
-  ShortNames: 3,
+  ShortNames: 4,
   /** The oldest run is in the list */
-  List: 4,
+  List: 5,
   /** The status and the warning are their icon */
-  Icons: 5,
+  Icons: 6,
   /** No names */
-  NoNames: 6,
+  NoNames: 7,
   /** No dots between the parts, less room between them, "+2" for "+2 runs" */
-  Compact: 7,
+  Compact: 8,
   /** More than one line: all of the above still does not fit */
-  Wrap: 8,
+  Wrap: 9,
 } as const

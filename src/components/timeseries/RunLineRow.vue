@@ -22,6 +22,7 @@
         :now="now"
         :show-index="showIndex"
         :name="nameRoom"
+        :without-year="level >= Level.NoYear"
         :status-text="level < Level.Icons"
         :compact="level >= Level.Compact"
         :multiline="level >= Level.Wrap"
@@ -39,6 +40,7 @@
         show-index
         :short="level >= Level.Short"
         :name="nameRoom"
+        :without-year="level >= Level.NoYear"
         :probe="probe"
         :test-id="
           level >= Level.Short ? 'run-line-entry-short' : 'run-line-entry'

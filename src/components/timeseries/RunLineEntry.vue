@@ -15,7 +15,7 @@
     :data-testid="id(testId)"
     data-run-entry
     :data-current="run.isCurrent"
-    :title="showName && showT0 ? undefined : `${namePrefix}${t0}`"
+    :title="isInFull ? undefined : `${namePrefix}${t0}`"
   >
     <span
       v-if="hasIndex"
@@ -46,7 +46,7 @@
       >
     </template>
     <span v-if="showT0" class="tw:shrink-0" :data-testid="id('run-line-t0')">
-      {{ t0 }}
+      {{ shownT0 }}
     </span>
     <span
       v-if="(showT0 || hasIndex) && !compact"
@@ -87,7 +87,12 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
-import { formatRunAge, formatRunStatus, formatRunT0 } from '@/lib/runs/format'
+import {
+  formatRunAge,
+  formatRunShortT0,
+  formatRunStatus,
+  formatRunT0,
+} from '@/lib/runs/format'
 
 // A name up to this length is not cut off while names have room
 const FULL_NAME_LENGTH = 16
@@ -112,6 +117,8 @@ const props = withDefaults(
      * characters, or none. The name stays for readers.
      */
     name?: 'full' | 'short' | 'hidden'
+    /** T0 without its year, where its age leaves no doubt about that */
+    withoutYear?: boolean
     /** The text of the status next to its icon */
     statusText?: boolean
     /** Over more lines when even the least does not fit in one */
@@ -128,6 +135,11 @@ const props = withDefaults(
 const { t, locale } = useI18n()
 const id = (name: string) => (props.probe ? undefined : name)
 const t0 = computed(() => formatRunT0(props.run, t, locale.value))
+const shownT0 = computed(() =>
+  props.withoutYear
+    ? formatRunShortT0(props.run, props.now, t, locale.value)
+    : t0.value,
+)
 const age = computed(() => formatRunAge(props.run, props.now, t))
 const status = computed(() => formatRunStatus(props.run, t))
 
@@ -138,6 +150,9 @@ const hasIndex = computed(
 const showT0 = computed(() => !props.short || !hasIndex.value)
 const showName = computed(
   () => !!props.run.name && !props.short && props.name !== 'hidden',
+)
+const isInFull = computed(
+  () => showName.value && showT0.value && shownT0.value === t0.value,
 )
 const namePrefix = computed(() =>
   props.run.name ? `${props.run.name} · ` : '',

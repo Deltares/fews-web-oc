@@ -4,6 +4,7 @@ import type { DisplayRun } from './displayRuns'
 import {
   formatRunAge,
   formatRunDate,
+  formatRunShortT0,
   formatRunStatus,
   formatRunSummary,
   formatRunT0,
@@ -41,6 +42,14 @@ describe('run texts', () => {
     expect(formatRunT0(run(), t, 'en-GB')).toBe('T0 24 Dec 2026, 01:00 CET')
     setDisplayTimeZone('UTC')
     expect(formatRunT0(run(), t, 'en-GB')).toBe('T0 24 Dec 2026, 00:00 UTC')
+  })
+
+  it('leaves the year out of a T0 that is near, also over New Year', () => {
+    const short = (now: string) =>
+      formatRunShortT0(run(), new Date(now), t, 'en-GB')
+    expect(short('2026-12-24T18:20:00Z')).toBe('T0 24 Dec, 01:00 CET')
+    expect(short('2027-01-02T00:00:00Z')).toBe('T0 24 Dec, 01:00 CET')
+    expect(short('2027-12-20T00:00:00Z')).toBe('T0 24 Dec 2026, 01:00 CET')
   })
 
   it('writes the age in one unit', () => {
