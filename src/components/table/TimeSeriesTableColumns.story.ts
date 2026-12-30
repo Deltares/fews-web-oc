@@ -115,7 +115,19 @@ const remarkColumns: StoryColumn[] = ['North', 'South'].map((place) => ({
   values: [1.2, 1.25, 1.3],
 }))
 
+// A header of four lines, two of the name and two notes, beside a short one
+const tallColumns: StoryColumn[] = [
+  {
+    id: 'tall',
+    name: 'Water level measured upstream of the old weir',
+    unit: 'm',
+    values: [null, 1.2, 1.25, 1.3, null, null],
+  },
+  { id: 'short', name: 'Q', unit: 'm3/s', values: [1, 2, 3, 4, 5, 6] },
+]
+
 const kinds = {
+  tall: tallColumns,
   mixed: mixedColumns,
   many: manyColumns,
   empty: emptyColumns,

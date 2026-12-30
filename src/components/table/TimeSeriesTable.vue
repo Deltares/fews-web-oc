@@ -3179,8 +3179,8 @@ function handleTableScroll() {
 
 /*
  * A series that is edited has the names of its fields under its own name. The
- * other columns keep that line free, so all names stay at the height they had.
- * It takes only room that is left: it never makes the header higher.
+ * other columns keep that line free, also when that makes the header higher:
+ * all names stay at one height, and where they were before editing.
  */
 .table-view :deep(thead tr:last-child .ui-table__header-details) {
   margin-block: 0 4px;
@@ -3192,8 +3192,7 @@ function handleTableScroll() {
       tr:last-child:has(.ui-table__header-details)
       .ui-table__header-content:not(:has(.ui-table__header-details))::after
   ) {
-  flex: 1000000 0 0;
-  max-height: calc(1lh + 4px);
+  flex: 0 0 calc(1lh + 4px);
   font-size: 0.75rem;
   content: '';
 }

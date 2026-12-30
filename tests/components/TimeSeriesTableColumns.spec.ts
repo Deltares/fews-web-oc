@@ -276,6 +276,48 @@ test.describe('columns of the time series table', () => {
     })
   }
 
+  for (const { title, story, props, edited } of [
+    {
+      title: 'beside names with more notes',
+      story: forecast,
+      props: {},
+      edited: 'ntu-alpha-hindcast',
+    },
+    {
+      title: 'beside a name of four lines',
+      story: columns,
+      props: { kind: 'tall' },
+      edited: 'short',
+    },
+  ]) {
+    test(`no name moves when editing starts and stops: ${title}`, async ({
+      mount,
+    }) => {
+      const component = await mount(story, { ...props, editable: true })
+      const cell = header(component, edited)
+      const edit = cell.getByRole('button', { name: /^Edit / })
+      await expect(edit).toBeVisible()
+      const before = await headerEdges(component)
+      const expectSameNames = async () => {
+        const { names, lines } = await headerEdges(component)
+        expect(spread(lines)).toBeLessThan(1)
+        expect(names).toHaveLength(before.names.length)
+        for (const name of names) {
+          expect(Math.abs(name - before.names[0])).toBeLessThan(1)
+        }
+      }
+      await expectSameNames()
+
+      await edit.click()
+      await expect(cell.getByRole('button', { name: 'Save' })).toBeVisible()
+      await expectSameNames()
+
+      await cell.getByRole('button', { name: 'Cancel' }).click()
+      await expect(edit).toBeVisible()
+      await expectSameNames()
+    })
+  }
+
   test('the buttons to insert a row stay clear of the first row', async ({
     mount,
   }) => {
