@@ -17,9 +17,8 @@ import {
   type VirtualItem,
 } from '@ui-sdk/core'
 import { useEventListener } from '@vueuse/core'
-import { cssLength } from '../layout/length'
 
-export { cssLength }
+export { cssLength } from '../layout/length'
 export type { VirtualItem }
 
 /**

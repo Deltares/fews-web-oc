@@ -64,6 +64,36 @@ export function divideRoom(
 const canvas = () => document.createElement('canvas').getContext('2d')
 let context: ReturnType<typeof canvas>
 
+/** The title as the plot drew it */
+function read(title: SVGTextElement) {
+  const full = (title.dataset.fullTitle ??= title.textContent)
+  const x = (title.dataset.ownX ??= title.getAttribute('x') ?? '')
+  if (x) title.setAttribute('x', x)
+  else title.removeAttribute('x')
+  context!.font = getComputedStyle(title).font
+  return {
+    title,
+    full,
+    box: title.getBoundingClientRect(),
+    width: context!.measureText(full).width,
+  }
+}
+
+function write(title: SVGTextElement, full: string, room: number) {
+  context!.font = getComputedStyle(title).font
+  const text = fitAxisTitle(
+    full,
+    room,
+    (value) => context!.measureText(value).width,
+  )
+  if (text !== title.textContent) title.textContent = text
+}
+
+function move(title: SVGTextElement, distance: number) {
+  const x = Number(title.dataset.ownX) + distance
+  title.setAttribute('x', `${x}`)
+}
+
 /**
  * Ends the titles of the value axes before the buttons in the corner and at
  * the edge of the chart. Two titles that would meet move to the two edges and
@@ -75,36 +105,6 @@ export function useFittedAxisTitles(
   /** The element with the buttons in the corner */
   getCorner: () => HTMLElement | null | undefined,
 ) {
-  /** The title as the plot drew it */
-  function read(title: SVGTextElement) {
-    const full = (title.dataset.fullTitle ??= title.textContent)
-    const x = (title.dataset.ownX ??= title.getAttribute('x') ?? '')
-    if (x) title.setAttribute('x', x)
-    else title.removeAttribute('x')
-    context!.font = getComputedStyle(title).font
-    return {
-      title,
-      full,
-      box: title.getBoundingClientRect(),
-      width: context!.measureText(full).width,
-    }
-  }
-
-  function write(title: SVGTextElement, full: string, room: number) {
-    context!.font = getComputedStyle(title).font
-    const text = fitAxisTitle(
-      full,
-      room,
-      (value) => context!.measureText(value).width,
-    )
-    if (text !== title.textContent) title.textContent = text
-  }
-
-  function move(title: SVGTextElement, distance: number) {
-    const x = Number(title.dataset.ownX) + distance
-    title.setAttribute('x', `${x}`)
-  }
-
   /** Where the row of a title ends: at the chart, or at a button on it */
   function getRowEnd(box: DOMRect, chart: DOMRect) {
     const starts = [...(getCorner()?.querySelectorAll('button') ?? [])]
