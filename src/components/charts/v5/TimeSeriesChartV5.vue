@@ -23,7 +23,10 @@
     <div
       v-if="!replacesPlot"
       ref="legendContainer"
-      :class="{ 'chart-legend-overlay': isLegendOverlay }"
+      :class="{
+        'chart-legend-overlay': isLegendOverlay,
+        'legend-with-room': expectedLegend,
+      }"
     >
       <ChartLegendV5
         :class="{ 'chart-controls': isLegendOverlay }"
@@ -43,13 +46,26 @@
         :overlay="isLegendOverlay"
         :title-beside="isLow"
         :collapsed="isLegendCollapsed"
-        :corner-width="
-          settings.legend.placement === 'above chart' ? cornerWidth : 0
-        "
+        :corner-width="legendCornerWidth"
         :get-level-report="isTimeAxis ? getLevelReportOfChart : undefined"
         @crowded="isLegendCrowded = $event"
         @toggle="toggleLine"
         @isolate="isolateLine"
+      />
+      <!-- Only its room, so the charts below do not move when it is there -->
+      <ChartLegendV5
+        v-if="expectedLegend"
+        class="tw:invisible"
+        inert
+        aria-hidden="true"
+        data-legend-room
+        :legend="expectedLegend"
+        :value-rooms="expectedRooms"
+        :reserve-values="showLegendValues"
+        :max-rows="getLegendRows(expectedLegend)"
+        :width="width"
+        :title-beside="isLow"
+        :corner-width="legendCornerWidth"
       />
     </div>
     <div
@@ -198,7 +214,12 @@ import { formatCrossSectionEndedAt } from '@/lib/charts/v5/formatEndedAt'
 import { hasTimeInPeriod } from '@/lib/charts/v5/hasTimeInPeriod'
 import { formatNumber } from '@/lib/charts/v5/formatNumber'
 import { findMarkSource, getMarkUnit } from '@/lib/charts/v5/chartMarks'
-import { getOverlayLegendHeight, getSymbolColor } from '@/lib/charts/v5/legend'
+import { getExpectedLegend } from '@/lib/charts/v5/expectedLegend'
+import {
+  getOverlayLegendHeight,
+  getSymbolColor,
+  type ChartLegendModel,
+} from '@/lib/charts/v5/legend'
 import {
   hasThresholdUnitRoom,
   isCrowdedPlot,
@@ -224,7 +245,11 @@ import {
   createTooltipFormatters,
   createTooltipRows,
 } from '@/lib/charts/v5/tooltipText'
-import { hasRightYAxis, toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
+import {
+  getLabel,
+  hasRightYAxis,
+  toPlotConfig,
+} from '@/lib/charts/v5/toPlotConfig'
 import { useChartInWords } from '@/lib/charts/v5/useChartInWords'
 import { LONG_PERIOD } from '@/lib/charts/v5/chartInWords'
 import { createChosenTimeFormat } from '@/lib/charts/v5/chosenTimeLabel'
@@ -543,7 +568,7 @@ const NARROW_PX = 480
  * they could need another row, and the height of the plot goes first.
  */
 const isNarrow = computed(() => {
-  const { title, items } = legend.value
+  const { title, items } = placedLegend.value
   return (
     !!props.imageActions &&
     // There the title and the entries share a row
@@ -551,13 +576,14 @@ const isNarrow = computed(() => {
     width.value > 0 &&
     width.value < NARROW_PX &&
     props.settings.legend.placement === 'above chart' &&
-    legendRows.value > 0 &&
+    getLegendRows(placedLegend.value) > 0 &&
     (title === undefined ? items.length === 1 : items.length > 0)
   )
 })
 const isCornerInRow = computed(
   () =>
-    hasRightAxis.value || (isNarrow.value && legend.value.title === undefined),
+    hasRightAxis.value ||
+    (isNarrow.value && placedLegend.value.title === undefined),
 )
 // Room in the plot for the buttons, set below once the plot is drawn
 const cornerRoom = shallowRef<{ width: number; height: number }>()
@@ -899,6 +925,67 @@ const {
 })
 const isReading = computed(() => readingValues.value !== undefined)
 
+/** Not known without a status */
+const isLoadingSeries = computed(() => {
+  const pending = new Set(props.loadStatus?.pendingKeys)
+  return props.config.series.some(({ dataResources }) =>
+    dataResources.some((key) => pending.has(key)),
+  )
+})
+const configuredLegend = computed(() =>
+  getExpectedLegend(props.config, props.forecastLegend),
+)
+const isLegendComplete = computed(
+  () =>
+    legend.value.items.filter(({ levels }) => !levels).length >=
+    configuredLegend.value.items.length,
+)
+/** In ms: the plot has its legend, and that its rows, just after the series */
+const LEGEND_DELAY = 100
+/** And when an answer has no series for an entry */
+const INCOMPLETE_LEGEND_DELAY = 500
+/** Of these the legend was there: other values do not change its size */
+const seriesWithLegend = ref<string>()
+watch(
+  [
+    () => JSON.stringify(props.config.series.map(getLabel)),
+    isLoadingSeries,
+    isLegendComplete,
+  ],
+  ([series, isLoading, isComplete], _before, onCleanup) => {
+    if (series === seriesWithLegend.value) return
+    seriesWithLegend.value = undefined
+    if (isLoading) return
+    const timer = setTimeout(
+      () => (seriesWithLegend.value = series),
+      isComplete ? LEGEND_DELAY : INCOMPLETE_LEGEND_DELAY,
+    )
+    onCleanup(() => clearTimeout(timer))
+  },
+  { immediate: true },
+)
+/** Until all series are there; the legend of the first ones is smaller */
+const expectedLegend = computed(() => {
+  if (
+    !props.loadStatus ||
+    seriesWithLegend.value !== undefined ||
+    message.value ||
+    isLegendOverlay.value
+  ) {
+    return undefined
+  }
+  const { items, title } = configuredLegend.value
+  // The levels of the thresholds do not wait for the series
+  const levels = legend.value.items.filter((item) => item.levels)
+  return items.length > 0 ? { title, items: [...items, ...levels] } : undefined
+})
+const placedLegend = computed(() => expectedLegend.value ?? legend.value)
+/** About as wide as values are, which are not known yet */
+const expectedRooms = computed(
+  () =>
+    new Map(expectedLegend.value?.items.map(({ id }) => [id, [['000.00']]])),
+)
+
 /** The place of the reading line on an axis without time */
 function formatPosition(position: number) {
   const { yAxis } = props.config
@@ -1121,8 +1208,11 @@ watch(
   (markers) => timeMarkersInteraction.update({ markers }),
   { immediate: true },
 )
-const legendRows = computed(() =>
-  getNumberOfLines(legend.value.items.length, props.settings.legend),
+const getLegendRows = ({ items }: ChartLegendModel) =>
+  getNumberOfLines(items.length, props.settings.legend)
+const legendRows = computed(() => getLegendRows(legend.value))
+const legendCornerWidth = computed(() =>
+  props.settings.legend.placement === 'above chart' ? cornerWidth.value : 0,
 )
 const RESET_ZOOM_ROOM = 40
 const LEGEND_GAP = 8
@@ -1791,6 +1881,17 @@ defineExpose({ getSvgElement, getImage })
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+
+/* Only the room counts, whatever is in the legend until then */
+.legend-with-room {
+  position: relative;
+}
+
+.legend-with-room > :not([data-legend-room]) {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 
 .chart-controls {

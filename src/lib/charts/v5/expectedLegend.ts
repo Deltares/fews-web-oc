@@ -1,0 +1,56 @@
+import type { LegendEntry } from '@deltares/fews-web-oc-charts'
+import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
+import { getChartLegend, type ChartLegendModel } from './legend'
+import { getLabel } from './toPlotConfig'
+import { getYScaleId, getYScales } from './yScales'
+
+/**
+ * The legend that a chart will have once its series are loaded, as far as the
+ * configuration tells: to keep its room until then. Series of one name are one
+ * entry, as in the legend of the plot.
+ */
+export function getExpectedLegend(
+  config: ChartConfig,
+  forecastLegend?: string,
+): ChartLegendModel {
+  const entries = new Map<string, LegendEntry[]>()
+  const units = new Map<string, string>()
+  const yScales = getYScales(config.yAxis)
+  for (const [index, item] of config.series.entries()) {
+    const label = getLabel(item)
+    if (
+      item.visibleInLegend === false ||
+      item.visibleInPlot === false ||
+      item.type === 'dummy' ||
+      item.dataResources.length === 0 ||
+      !label.trim()
+    ) {
+      continue
+    }
+    const id = `${index}:${item.id}`
+    // The unit can come with the values. Until then, series on different axes
+    // are taken to have different units, so they do not share a title.
+    const axis = yScales.length > 1 ? getYScaleId(item, yScales) : ''
+    units.set(id, item.unit || axis)
+    entries.set(label, [...(entries.get(label) ?? []), createEntry(id, label)])
+  }
+  return getChartLegend(
+    [...entries].map(([label, children]) =>
+      children.length === 1
+        ? children[0]
+        : { ...createEntry(children[0].id, label), children },
+    ),
+    (markId) => units.get(markId) ?? '',
+    forecastLegend,
+  )
+}
+
+const createEntry = (id: string, label: string): LegendEntry => ({
+  id,
+  markId: id,
+  label,
+  symbol: { type: 'line', stroke: 'currentColor', strokeWidth: 1 },
+  visibility: 'visible',
+  disabled: false,
+  children: [],
+})

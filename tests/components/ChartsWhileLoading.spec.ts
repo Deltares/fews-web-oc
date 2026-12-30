@@ -1,0 +1,65 @@
+import { test, expect, type Page } from '@playwright/test'
+import { mockCharts, NOW } from './lowWindowMocks'
+
+/** Where each chart and its plot are, in each frame in which that changed */
+function watchCharts(page: Page) {
+  return page.evaluate(() => {
+    const places: string[] = []
+    Object.assign(globalThis, { places })
+    const look = () => {
+      const place = [...document.querySelectorAll('.chart-v5')].map((chart) => {
+        const plot = chart.querySelector('.chart-container')!
+        return [chart, plot].flatMap((element) => {
+          const { top, bottom } = element.getBoundingClientRect()
+          return [Math.round(top), Math.round(bottom)]
+        })
+      })
+      const text = JSON.stringify(place)
+      if (places.at(-1) !== text) places.push(text)
+      // After the frame is laid out
+      requestAnimationFrame(() => setTimeout(look))
+    }
+    look()
+  })
+}
+const getPlaces = (page: Page) =>
+  page.evaluate(() => (globalThis as unknown as { places: string[] }).places)
+
+for (const { width, height, series } of [
+  { width: 1280, height: 800, series: [2, 14, 2, 8, 2, 20] },
+  { width: 1280, height: 800, series: [2, 2, 2] },
+  { width: 390, height: 844, series: [2, 14, 1, 3, 2, 20] },
+]) {
+  test(`${series.length} charts do not move when their series come at ${width}x${height}`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await page.clock.install({ time: NOW })
+    await mockCharts(page, { charts: series.length, series })
+    let answer = () => {}
+    const answered = new Promise<void>((resolve) => (answer = resolve))
+    let count = 0
+    await page.route('**/timeseries?**', async (route) => {
+      const delay = (count++ % 5) * 50
+      await answered
+      await new Promise((resolve) => setTimeout(resolve, delay))
+      await route.fallback()
+    })
+    await mount('layouts/DefaultLayout/Page', {
+      start: '/topology/t/node/inland/real-series',
+    })
+    await expect(page.locator('.chart-v5 .chart-container svg')).toHaveCount(
+      series.length,
+    )
+    const legends = page.locator('.chart-v5 .chart-legend')
+    await expect(legends.and(page.locator(':visible'))).toHaveCount(0)
+    await watchCharts(page)
+
+    answer()
+    await expect(page.locator('[data-legend-room]')).toHaveCount(0)
+    await expect(legends).toHaveCount(series.length)
+    await expect(legends.getByRole('toolbar')).toHaveCount(series.length)
+    expect(await getPlaces(page)).toHaveLength(1)
+  })
+}
