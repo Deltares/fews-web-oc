@@ -65,10 +65,10 @@ const MAX_LABELS = 2
 /** How a word for low or high water starts, as "laagwater", and whole words */
 const LOW = {
   starts: ['drought', 'laag', 'droog', 'niedrig', 'minim', 'lowwater'],
-  words: [
-    ...['low', 'lower', 'lowest', 'dry', 'min', 'lage', 'lagere', 'laagste'],
-    ...['nw', 'mnw', 'nnw', 'lw', 'olr', 'olw', 'trocken', 'trockenheit'],
-  ],
+  words:
+    'low lower lowest dry min lage lagere laagste nw mnw nnw lw olr olw trocken trockenheit'.split(
+      ' ',
+    ),
 }
 const HIGH = {
   starts: ['high', 'flood', 'upper', 'max', 'hoog', 'hoge', 'hoch', 'höchst'],
