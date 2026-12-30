@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { useFingers } from './fingers'
 import { mockCharts, NOW } from './lowWindowMocks'
+import { measureTouchAreas } from './touchAreas'
 
 /** What stays of the names in a narrow legend, and of its rows after a turn */
 
@@ -342,6 +343,44 @@ test('a linked chart keeps its values, beside names cut at their end', async ({
   await expect(valuesOf(1)).toHaveCount(0)
   await expect(tooltip(page)).toHaveCount(1)
 })
+
+for (const [kind, props] of [
+  ['on the plots', { placement: 'upper left', height: '640px' }],
+  ['above the plots', { height: '640px' }],
+] as const) {
+  test(`a finger hits the names of linked charts, ${kind}`, async ({
+    mount,
+    page,
+  }) => {
+    const items = await display(page, [[GAUGE], [RADAR]])
+    await mount(story, {
+      items,
+      width: '320px',
+      density: 'touch',
+      charts: 2,
+      ...props,
+    })
+    const legends = page.locator('.chart-v5 .chart-legend')
+    const expectAreas = async () => {
+      await settle(page)
+      for (const list of await legends.all()) {
+        const { areas, overlaps, covered } = await measureTouchAreas(list)
+        expect({ overlaps, covered }).toEqual({ overlaps: [], covered: [] })
+        expect(areas.length).toBeGreaterThanOrEqual(2)
+        for (const { name, width, height } of areas) {
+          // The edge of a legend on the plot cuts off its last row
+          const isCut = kind === 'on the plots' && name === 'Show all series'
+          expect(height, name).toBeGreaterThanOrEqual(isCut ? 32 : 36)
+          expect(width, name).toBeGreaterThanOrEqual(43)
+        }
+      }
+    }
+    await expect(legends).toHaveCount(2)
+    await expectAreas()
+    await read(page)
+    await expectAreas()
+  })
+}
 
 test('a narrower window keeps the plot as it is under a reading line', async ({
   mount,
