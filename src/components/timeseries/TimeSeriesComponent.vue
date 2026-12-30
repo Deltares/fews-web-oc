@@ -973,6 +973,10 @@ function onConfirmationLeave() {
    that they are too low to read, but none is higher than what one sees. In a
    low window each of them fills the view already. */
 .charts-in-column > :deep(:is(.chart-v5, .chart-with-chips):not(.collapsed)) {
-  min-height: min(var(--column-chart-height), 100%) !important;
+  /* Nor lower than what is in it */
+  min-height: max(
+    min(var(--column-chart-height), 100%),
+    var(--chart-least-height, 0px)
+  ) !important;
 }
 </style>
