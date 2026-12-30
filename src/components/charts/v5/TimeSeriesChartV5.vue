@@ -30,6 +30,7 @@
         :style="isLegendOverlay ? legendOverlayStyle : undefined"
         :legend="legend"
         :values="readingValues ?? legendValues"
+        :now-values="nowValues"
         :value-rooms="readingValues ? readingRooms : valueRooms"
         :reserve-values="showLegendValues || isReading"
         :show-values="isTimeInView || isReading"
@@ -102,6 +103,7 @@
         :class="{ reading: isReading }"
         v-bind="imageAttributes"
       ></div>
+      <HighestLabels :labels="highestLabels" :colors="lineColors" />
       <div
         v-if="message"
         :class="message.overPlot ? 'chart-no-values' : 'chart-message'"
@@ -181,6 +183,7 @@ import {
 import { getFullButtonWidth } from '@/components/charts/fittedButton'
 import { getNumberOfLines } from '@/components/charts/useChartLegend'
 import ChartLegendV5 from './ChartLegendV5.vue'
+import HighestLabels from './HighestLabels.vue'
 import ResetZoomButton from './ResetZoomButton.vue'
 import {
   getChartState,
@@ -194,7 +197,7 @@ import {
 import { formatCrossSectionEndedAt } from '@/lib/charts/v5/formatEndedAt'
 import { hasTimeInPeriod } from '@/lib/charts/v5/hasTimeInPeriod'
 import { findMarkSource, getMarkUnit } from '@/lib/charts/v5/chartMarks'
-import { getOverlayLegendHeight } from '@/lib/charts/v5/legend'
+import { getOverlayLegendHeight, getSymbolColor } from '@/lib/charts/v5/legend'
 import {
   hasThresholdUnitRoom,
   isCrowdedPlot,
@@ -204,6 +207,7 @@ import {
 import { isThresholdEntry } from '@/lib/charts/v5/thresholds'
 import { findLegendLevels, useThresholds } from '@/lib/charts/v5/useThresholds'
 import { getLevelReport } from '@/lib/charts/v5/levelReport'
+import { useHighestLabels } from '@/lib/charts/v5/useHighestLabels'
 import { useLoadedPeriods } from '@/lib/charts/v5/useLoadedPeriods'
 import { useTouchReading } from '@/lib/charts/v5/useTouchReading'
 import { useTouchTooltip } from '@/lib/charts/v5/useTouchTooltip'
@@ -227,12 +231,14 @@ import { useFittedAxisTitles } from '@/lib/charts/v5/useFittedAxisTitles'
 import { useCoveredChosenTime } from '@/lib/charts/v5/useCoveredChosenTime'
 import { useCoveredTimeLabels } from '@/lib/charts/v5/useCoveredTimeLabels'
 import { usePlot } from '@/lib/charts/v5/usePlot'
+import { useNowValues } from '@/lib/charts/v5/useNowValues'
 import { useRunLabels } from '@/lib/charts/v5/useRunLabels'
 import type { EndLabel, UprightLabel } from '@/lib/charts/v5/endLabels'
 import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
 import { systemTimeAuthority } from '@/services/system-time'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import { useUserSettingsStore } from '@/stores/userSettings'
+import { useInputModality } from '@/services/useBreakpoints'
 import { useDensity } from '@/services/useDensity'
 import { useLowLayout } from '@/services/useLowLayout'
 import { useTheme } from '@/services/useTheme'
@@ -819,6 +825,9 @@ const highlightMs = computed(() =>
 )
 const {
   legend,
+  getSource,
+  getBars,
+  visiblePeriod: plotPeriod,
   values: legendValues,
   valueRooms,
   readingValues,
@@ -860,7 +869,11 @@ function formatPosition(position: number) {
 /** What the values in the list of all series are of */
 const legendTime = computed(() => {
   const position = readingPosition.value ?? highlightMs.value
-  if (position === undefined) return undefined
+  if (position === undefined) {
+    return shownNow.value === undefined
+      ? undefined
+      : `${t('charts.now')} · ${d(shownNow.value, 'dateTime')}`
+  }
   return isTimeAxis.value ? d(position, 'dateTime') : formatPosition(position)
 })
 /** For the legend, only when the selected time is in view as well */
@@ -895,6 +908,21 @@ const hiddenSeries = computed(
         .flatMap(({ markIds }) => markIds.map((id) => Number.parseInt(id, 10))),
     ),
 )
+const { name: density, isTouch: isTouchDensity } = useDensity()
+const { coarsePointer } = useInputModality()
+/**
+ * A small plot for a finger, which has no pointer that rests on a value: it
+ * shows a few by itself, until there is a chosen time or a reading line
+ */
+const isGlance = computed(
+  () =>
+    isPlotSmall.value &&
+    (isTouchDensity.value || coarsePointer.value) &&
+    isTimeAxis.value &&
+    !message.value &&
+    highlightMs.value === undefined &&
+    !isReading.value,
+)
 const nowMinute = computed(() =>
   systemTimeStore.hasServerTime
     ? Math.floor(systemTimeStore.systemTime.getTime() / 60_000) * 60_000
@@ -904,6 +932,22 @@ const getLoadState = useLoadedPeriods(
   () => props.loadStatus,
   () => props.loadStatus?.requestedPeriod ?? getLoadedPeriod(),
 )
+/** Without the Now line in view a value of now would be of no place */
+const shownNow = computed(() => {
+  const now = nowMinute.value
+  if (!isGlance.value || now === undefined || !plotPeriod.value)
+    return undefined
+  const [start, end] = plotPeriod.value
+  return now >= start && now <= end ? now : undefined
+})
+const nowValues = useNowValues({
+  legend: () => legend.value,
+  now: () => shownNow.value,
+  getSource,
+  getBars,
+  getDigits,
+  getLoadState,
+})
 /** Lazy, so only worked out for the open list, once for each answer */
 const levelReport = computed(() =>
   getLevelReport({
@@ -971,6 +1015,42 @@ const runLabels = useRunLabels(plot, {
   levels: () => [thresholds.levels.value, thresholds.hiddenIds.value],
   enabled: () => isTimeAxis.value,
 })
+const { labels: highestLabels } = useHighestLabels(plot, {
+  source: () => {
+    const now = nowMinute.value
+    if (!isGlance.value || now === undefined) return undefined
+    return {
+      config: props.config,
+      resources: props.series,
+      levels: thresholds.levels.value,
+      legendItems: legend.value.items,
+      getLoadState,
+      view: domain.value ?? (configuredDomain() as [Date, Date] | undefined),
+      now,
+      runs: props.imageRuns,
+      forecastLegend: props.forecastLegend,
+      getDigits,
+    }
+  },
+  marks: () => (props.runMarks ?? []).map(({ time }) => time.getTime()),
+  covers: () => [
+    cornerActions.value,
+    plotResetZoom.value?.$el as HTMLElement | undefined,
+    isLegendOverlay.value ? legendContainer.value?.firstElementChild : null,
+  ],
+})
+/** By the id of a series in the chart: the color that its line has */
+const lineColors = computed(
+  () =>
+    new Map(
+      legend.value.items.flatMap(({ markIds, symbol }) => {
+        const color = getSymbolColor(symbol)
+        return color
+          ? markIds.map((id) => [id.replace(/:\d+$/, ''), color] as const)
+          : []
+      }),
+    ),
+)
 watch(runLabels.endLabels, (labels) => (endLabels.value = labels))
 watch(runLabels.uprightLabels, (labels) => (uprightLabels.value = labels))
 watch(
@@ -1001,7 +1081,6 @@ const legendOverlayHeight = computed(
     LEGEND_GAP -
     (showResetZoom.value ? RESET_ZOOM_ROOM : 0),
 )
-const { name: density } = useDensity()
 const legendListHeight = computed(() =>
   getOverlayLegendHeight(legend.value, density.value),
 )

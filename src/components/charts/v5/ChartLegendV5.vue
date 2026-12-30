@@ -21,10 +21,10 @@
       <span class="tw:truncate">{{ title.start }}</span
       ><span v-if="title.end" class="tw:shrink-0">{{ ` ${title.end}` }}</span
       ><span
-        v-if="shownReadingText"
+        v-if="titleTime"
         class="tw:shrink-0 tw:ps-2 tw:font-normal tw:tabular-nums tw:text-muted"
         data-legend-time
-        >{{ shownReadingText }}</span
+        >{{ titleTime }}</span
       >
     </div>
     <UiToolbarItems
@@ -44,6 +44,7 @@
         v-bind="{
           ...entryProps(item),
           ...(overlay ? cutOnPlot(item) : shortened.get(item.id)),
+          ...now.shown.value.get(item.id),
         }"
         :overlay="overlay"
         @toggle="emit('toggle', item.id)"
@@ -92,7 +93,7 @@
         </template>
         <ChartLegendList
           :items="legend.items"
-          :values="values"
+          :values="values ?? now.all.value"
           :time-text="timeText"
           :touch="isTouch"
           :get-level-report="hasLevels ? getLevelReport : undefined"
@@ -114,13 +115,34 @@
       >{{ shownReadingText }}</span
     >
     <!-- The entries that are not shown whole, only to know how wide they are -->
-    <div v-if="!overlay" ref="measure" class="measure" aria-hidden="true">
+    <div
+      v-if="!overlay || nowValues"
+      ref="measure"
+      class="measure"
+      aria-hidden="true"
+    >
       <ChartLegendEntry
         v-for="item in measuredItems"
         :key="item.id"
         v-bind="entryProps(item)"
         measured
       />
+      <ChartLegendEntry
+        v-for="{ key, item, entry } in now.sizes.value"
+        :key="key"
+        v-bind="{ ...entryProps(item), ...entry }"
+        measured
+        :data-legend-entry="key"
+      />
+      <span
+        v-if="nowValues && legend.title"
+        class="tw:whitespace-pre tw:font-bold"
+        data-legend-now-size
+        >{{ legend.title
+        }}<span class="tw:ps-2 tw:font-normal">{{
+          t('charts.now')
+        }}</span></span
+      >
       <span
         :class="buttonClasses('outlined', { size: 'sm' })"
         data-legend-more-size
@@ -171,16 +193,20 @@ import {
 } from '@/lib/charts/v5/legend'
 import type { LegendValue, ValueRoom } from '@/lib/charts/v5/legendValues'
 import type { LevelReport } from '@/lib/charts/v5/levelReport'
+import type { NowValue } from '@/lib/charts/v5/useNowValues'
 import { useInputModality } from '@/services/useBreakpoints'
 import { useDensity } from '@/services/useDensity'
 import { getWidth } from '../fittedButton'
 import ChartLegendEntry from './ChartLegendEntry.vue'
 import ChartLegendList from './ChartLegendList.vue'
+import { useLegendNow } from './useLegendNow'
 
 const props = defineProps<{
   legend: ChartLegendModel
   /** At the selected time; undefined without one */
   values?: Map<string, LegendValue>
+  /** Without a chosen time: what each item has now, shown where there is room */
+  nowValues?: Map<string, NowValue>
   /** The room for the widest value of each item */
   valueRooms: Map<string, ValueRoom>
   /** Keeps room for the values in the entries, as the plot has none */
@@ -279,7 +305,11 @@ const shownIds = computed(() =>
 )
 const measuredItems = computed(() =>
   props.legend.items.filter(
-    (item) => !shownItems.value.includes(item) || shortened.value.has(item.id),
+    (item) =>
+      !shownItems.value.includes(item) ||
+      shortened.value.has(item.id) ||
+      props.nowValues?.has(item.id) ||
+      props.overlay,
   ),
 )
 const hiddenCount = computed(
@@ -311,6 +341,17 @@ function entryProps(item: LegendItem) {
     room: hidesValues.value ? undefined : getRoom(item, shortUnit),
   }
 }
+
+const now = useLegendNow({
+  items: () => props.legend.items,
+  values: () => props.nowValues,
+  getUnits: entryProps,
+})
+const titleTime = computed(
+  () =>
+    shownReadingText.value ??
+    (now.isInTitle.value ? t('charts.now') : undefined),
+)
 
 /** An end that another entry has as well does not tell them apart */
 function sharesEnd({ id, shortName }: LegendItem) {
@@ -626,7 +667,19 @@ watch(
   { immediate: true, flush: 'post' },
 )
 
+/** The last one of an entry is whole: it can be shown shortened or with a value */
+const getEntries = () =>
+  new Map(
+    [...root.value!.querySelectorAll<HTMLElement>('[data-legend-entry]')].map(
+      (element) => [element.dataset.legendEntry, element],
+    ),
+  )
+
 function fit() {
+  if (props.overlay && props.nowValues && root.value) {
+    now.fitOnPlot(getEntries(), getWidth(root.value))
+    return
+  }
   const list = root.value?.querySelector<HTMLElement>('[role="toolbar"]')
   const more = measure.value?.querySelector('[data-legend-more-size]')
   if (!list || !more) return
@@ -640,12 +693,7 @@ function fit() {
     listPadding
   // Not laid out, e.g. next to a maximized chart
   if (available <= 0) return
-  // A shortened entry is there twice: the last one is whole
-  const elements = new Map(
-    [...root.value!.querySelectorAll<HTMLElement>('[data-legend-entry]')].map(
-      (element) => [element.dataset.legendEntry, element],
-    ),
-  )
+  const elements = getEntries()
   const measured = props.legend.items.flatMap(
     ({ id }) => elements.get(id) ?? [],
   )
@@ -687,6 +735,28 @@ function fit() {
           : [],
       ),
   )
+  const nowTitle = measure.value?.querySelector('[data-legend-now-size]')
+  now.fit(
+    elements,
+    items.flatMap((item, index) => {
+      const isShown = index < count || index >= items.length - pinned
+      const size = shortened.value.get(item.id)
+      const width = size?.maxWidth ?? widths[index]
+      return isShown ? [{ item, width, canHaveValue: !size }] : []
+    }),
+    {
+      gap,
+      available: beside?.available ?? available,
+      moreWidth:
+        alwaysMore.value || count + pinned < widths.length
+          ? options.moreWidth
+          : undefined,
+      hasRoomInTitle:
+        !props.titleBeside &&
+        !!nowTitle &&
+        getWidth(nowTitle) <= getContentWidth(root.value!),
+    },
+  )
 }
 
 onMounted(() => {
@@ -705,6 +775,8 @@ watch(
       item.unit,
     ]),
     ...[...props.valueRooms.values()].flat(2),
+    // The widest texts of the values now, which do not change with the time
+    ...now.sizes.value.flatMap(({ key, entry }) => [key, ...entry.room.flat()]),
     props.reserveValues,
     props.reading,
     timeBeside.value,

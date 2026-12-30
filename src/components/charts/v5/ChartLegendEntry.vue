@@ -45,6 +45,8 @@ import { useLegendValueText } from '@/lib/charts/v5/useLegendValueText'
 const props = defineProps<{
   item: LegendItem
   value?: LegendValue
+  /** What is shown of the value, when that is not only its text and unit */
+  valueText?: string
   /** The unit after the value, when the title does not have it */
   unit?: string
   /** What there is room for of the unit */
@@ -93,6 +95,7 @@ const label = computed(() => {
 const content = computed(() => ({
   item: props.item,
   value: props.value,
+  valueText: props.valueText,
   unit: props.shortUnit ?? props.unit,
   room: props.room,
   shortened: props.shortened,

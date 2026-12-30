@@ -43,6 +43,14 @@ export function getLegendSymbol(entry: LegendEntry): LegendEntry['symbol'] {
   return child ? getLegendSymbol(child) : entry.symbol
 }
 
+/** The color of a line, as it is drawn: it can differ from the configured one */
+export function getSymbolColor(symbol: LegendEntry['symbol']) {
+  const parts = symbol.type === 'composite' ? symbol.parts : [symbol]
+  return parts.flatMap((part) =>
+    part.type === 'line' && part.stroke ? [part.stroke] : [],
+  )[0]
+}
+
 /** The entries of the marks behind an entry; marks of one name are one entry */
 export function getMarkEntries(entry: LegendEntry): LegendEntry[] {
   return isOneSeries(entry) ? [entry] : entry.children.flatMap(getMarkEntries)
@@ -145,7 +153,10 @@ export interface FitOptions {
   minWidths?: number[]
 }
 
-function countRows(widths: number[], { gap, available }: FitOptions) {
+function countRows(
+  widths: number[],
+  { gap, available }: Pick<FitOptions, 'gap' | 'available'>,
+) {
   let rows = 1
   let used = 0
   for (const width of widths) {
@@ -236,6 +247,33 @@ function fitBeforePinned(
     if (count > best.count) best = { count, pinned, maxWidth }
   }
   return best
+}
+
+/**
+ * Which entries can be as wide as in `wider` without another row: from the first
+ * one on, each that still has room next to the others. All of these are shown,
+ * followed by the button when `moreWidth` is there.
+ */
+export function fitWider(
+  widths: number[],
+  wider: (number | undefined)[],
+  {
+    moreWidth,
+    gap,
+    available,
+  }: Pick<FitOptions, 'gap' | 'available'> & { moreWidth?: number },
+): boolean[] {
+  const more = moreWidth === undefined ? [] : [moreWidth]
+  const sizes = [...widths]
+  const rows = countRows([...sizes, ...more], { gap, available })
+  return wider.map((width, index) => {
+    if (width === undefined || width > available) return false
+    const before = sizes[index]
+    sizes[index] = width
+    if (countRows([...sizes, ...more], { gap, available }) <= rows) return true
+    sizes[index] = before
+    return false
+  })
 }
 
 /** The first words of a name that fit with an ellipsis; undefined without any */

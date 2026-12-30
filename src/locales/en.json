@@ -1276,6 +1276,11 @@
       "back": "Back to {day}",
       "others": "{count} more value from the overview that is not in this chart | {count} more values from the overview that are not in this chart"
     },
+    "highestAhead": {
+      "highest": "{value} · {time}",
+      "about": "about {value} · {time}",
+      "rising": "{value} · still rising"
+    },
     "inWords": {
       "loading": "Loading…",
       "notLoaded": "Not all values of the period in view are loaded.",

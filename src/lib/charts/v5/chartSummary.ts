@@ -167,17 +167,17 @@ const PERIOD_TOLERANCE = 60_000
 const RECENT_STEPS = 3
 const MIN_PACE = 0.25
 /** At most, of a value without a fixed time step to be the one of now */
-const NOW_DISTANCE = 3_600_000
+export const NOW_DISTANCE = 3_600_000
 /** More than the legend has, only to tell a value from a level */
-const MORE_DIGITS = 6
+export const MORE_DIGITS = 6
 /** Not a level: only for the highest value */
-const NO_LEVEL = Infinity
+export const NO_LEVEL = Infinity
 
 const hasNumbers = ({ type }: ChartSeries) =>
   ['line', 'marker', 'bar', 'area'].includes(type)
 
 /** Also of values in radians */
-const isCircular = (
+export const isCircular = (
   { name }: ChartSeries,
   unit: string,
   { header }: Series,
@@ -189,7 +189,10 @@ const isCircular = (
 /** Kept by what they are made of, as a scan is kept by its values */
 const clippedSeries = new WeakMap<Series, { key: string; series: Series }>()
 
-function clip(series: Series, [startTime, endTime]: [Date, Date]): Series {
+export function clip(
+  series: Series,
+  [startTime, endTime]: [Date, Date],
+): Series {
   const key = `${startTime.getTime()} ${endTime.getTime()}`
   const known = clippedSeries.get(series)
   if (known?.key === key) return known.series
@@ -203,7 +206,7 @@ const laterValues = new WeakMap<
   { start: number; data: SeriesData[] }
 >()
 
-function sliceFrom(data: SeriesData[], start: number): SeriesData[] {
+export function sliceFrom(data: SeriesData[], start: number): SeriesData[] {
   const known = laterValues.get(data)
   if (known?.start === start) return known.data
   const index = data.findIndex(({ x }) => x !== null && Number(x) >= start)
@@ -222,7 +225,7 @@ interface Points {
 }
 const pointsOfData = new WeakMap<SeriesData[], Points>()
 
-function getPoints(data: SeriesData[]): Points {
+export function getPoints(data: SeriesData[]): Points {
   let points = pointsOfData.get(data)
   if (!points) {
     const values = data
@@ -262,7 +265,7 @@ function getValueAt(
   return isValue(nearest) ? nearest.y : undefined
 }
 
-const isSameText = (a: number, b: number, digits: number) =>
+export const isSameText = (a: number, b: number, digits: number) =>
   a.toFixed(digits) === b.toFixed(digits)
 
 /** The last tenth of the time, with four values at least */
@@ -368,7 +371,7 @@ export function getTrend(
 }
 
 /** What is known of a series before it is described */
-interface Member {
+export interface Member {
   item: ChartSeries
   /** Only its values in view */
   series: Series
@@ -411,11 +414,11 @@ const getUsualStep = ({ series, step = 0 }: Member) =>
   Math.max(step, getPoints(series.data!).usualStep)
 
 /** Some of the time steps are not in the chart, as for a long period */
-const isThinned = ({ scan, step }: Member) =>
+export const isThinned = ({ scan, step }: Member) =>
   !!step && scan.longestStep > getLongestStep(step)
 
 /** Without a value in between, or without the time steps for a longer time */
-const hasGaps = (member: Member) =>
+export const hasGaps = (member: Member) =>
   member.scan.hasGaps ||
   member.scan.longestStep > getUsualStep(member) * MIN_GAP
 
@@ -494,7 +497,7 @@ function getNow(
 }
 
 /** Since when it is as high, when that is not only its last value */
-function getHighest(
+export function getHighest(
   values: ValueAt[],
   { max, maxTime, endsAtMax }: LevelScan,
   trend: Trend | undefined,
@@ -510,7 +513,10 @@ function getHighest(
  * An amount in each time step, such as rain. FEWS can also have this type for a
  * rate, such as a discharge: as a line that is read as any other value.
  */
-function isAmountPerStep({ item, series }: Member, unit: string): boolean {
+export function isAmountPerStep(
+  { item, series }: Pick<Member, 'item' | 'series'>,
+  unit: string,
+): boolean {
   const isLineOfRate = item.type !== 'bar' && isRate(unit)
   return series.header.valueType === 'accumulative' && !isLineOfRate
 }
@@ -567,10 +573,17 @@ function describeValues(
 }
 
 /** Whether each value is at the same side of the levels in the text as it is */
-function isAtItsSide(
-  { single, equal, now, last, highest, earlier }: ValuesSummary,
+export function isAtItsSide(
+  {
+    single,
+    equal,
+    now,
+    last,
+    highest,
+    earlier,
+  }: Omit<ValuesSummary, 'part' | 'hasGaps'>,
   digits: number,
-  levels: LevelFact[],
+  levels: Pick<LevelFact, 'value'>[],
 ): boolean {
   const values = [single, last, highest, earlier]
     .map((one) => one?.value)
@@ -792,7 +805,7 @@ function getNoValues(
 }
 
 /** The current run first, then by number, then the newest */
-const compareRuns = (a: DisplayRun, b: DisplayRun) =>
+export const compareRuns = (a: DisplayRun, b: DisplayRun) =>
   Number(!!b.isCurrent) - Number(!!a.isCurrent) ||
   (a.index ?? Infinity) - (b.index ?? Infinity) ||
   b.t0.getTime() - a.t0.getTime()

@@ -15,6 +15,11 @@ export type LegendValue =
       fullText?: string
       /** Of the value, when it is of another minute than the one asked for */
       time?: number
+      /**
+       * Without a chosen time the text says of which time it is: now, or its own
+       * `time` in this format
+       */
+      says?: 'now' | 'time' | 'shortDateTime'
     }
   | { state: 'ended'; time: number }
   | { state: 'notStarted'; time: number }
@@ -32,9 +37,14 @@ export interface LegendValueContext {
   /** The bars that are drawn for a mark; undefined for another mark */
   getBars: (markId: string) => BarRows | undefined
   getDigits: (axisIndex: number) => number
+  /** Without decimals as many as the number has; else as in the data */
+  formatNumber?: (value: number, digits?: number) => string
 }
 
 const MISSING: LegendValue = { state: 'missing' }
+
+const formatPlain = (value: number, digits?: number) =>
+  digits === undefined ? `${value}` : value.toFixed(digits)
 
 /** Between the values of the marks of one item */
 const SEPARATOR = ' / '
@@ -162,6 +172,7 @@ function getDataValue(
   source: MarkSource,
   time: number,
   digits: number,
+  formatNumber = formatPlain,
 ): LegendValue | undefined {
   const data = getLoadedData(source)
   if (data.length === 0) return undefined
@@ -180,8 +191,8 @@ function getDataValue(
     [...new Set([low, high].map(format))].join(RANGE)
   return {
     state: 'value',
-    text: toText((value) => value.toFixed(digits)),
-    fullText: toText(String),
+    text: toText((value) => formatNumber(value, digits)),
+    fullText: toText((value) => formatNumber(value)),
     // The tooltip has no time for the values of several series either
     ...(data.length === 1 && getOwnTime(Number(current[0].x), time)),
   }
@@ -220,7 +231,7 @@ function getMarkValue(
   }
   return samples
     ? getSpreadState(source, time)
-    : getDataValue(source, time, digits)
+    : getDataValue(source, time, digits, context.formatNumber)
 }
 
 /** The value of a legend item, which can be for more than one mark */
@@ -257,13 +268,17 @@ export function getLegendValue(
 }
 
 /** Any number in between has as many digits at most */
-function getWidestTexts(data: SeriesData[][], digits: number): string[] {
+function getWidestTexts(
+  data: SeriesData[][],
+  digits: number,
+  formatNumber = formatPlain,
+): string[] {
   const all = data.map(getExtent)
   const lowest = Math.min(...all.map((values) => values.min))
   const highest = Math.max(...all.map((values) => values.max))
   if (!Number.isFinite(lowest)) return []
   const texts = [lowest, highest].map((value) =>
-    value.toFixed(digits).replaceAll(/\d/g, '0'),
+    formatNumber(value, digits).replaceAll(/\d/g, '0'),
   )
   return [...new Set(texts)]
 }
@@ -278,7 +293,11 @@ export type ValueRoom = string[][]
  */
 export function getValueRoom(
   markIds: string[],
-  { getSource, getDigits }: Pick<LegendValueContext, 'getSource' | 'getDigits'>,
+  {
+    getSource,
+    getDigits,
+    formatNumber,
+  }: Pick<LegendValueContext, 'getSource' | 'getDigits' | 'formatNumber'>,
   hasRanges = false,
 ): ValueRoom {
   const parts = new Map<SeriesData[], string[]>()
@@ -290,7 +309,11 @@ export function getValueRoom(
     const data = single ?? loaded[0]
     if (!data) continue
     const digits = getDigits(source.item.options.y.axisIndex)
-    const texts = getWidestTexts(single ? [single] : loaded, digits)
+    const texts = getWidestTexts(
+      single ? [single] : loaded,
+      digits,
+      formatNumber,
+    )
     if (single) {
       parts.set(data, [...new Set(['–', ...texts])])
     } else {

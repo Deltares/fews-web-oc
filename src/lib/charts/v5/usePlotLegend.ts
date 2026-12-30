@@ -238,6 +238,9 @@ export function usePlotLegend(
 
   return {
     legend,
+    getSource,
+    getBars,
+    visiblePeriod,
     values,
     valueRooms,
     readingValues,

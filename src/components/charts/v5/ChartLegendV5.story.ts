@@ -3,13 +3,22 @@ import {
   provideHostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
 import type { TimeSeriesDisplaySubplotItem } from '@deltares/fews-pi-requests'
-import { computed, defineComponent, h, ref, type PropType } from 'vue'
+import {
+  computed,
+  defineComponent,
+  h,
+  ref,
+  watchEffect,
+  type PropType,
+} from 'vue'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
+import { systemTimeAuthority } from '@/services/system-time'
 import { useChartZoom } from '@/services/useFetchDomain'
 import { useTimeSeries } from '@/services/useTimeSeries'
 import { createChartHandlersGroup } from '@/services/useChartHandlers'
+import { useSystemTimeStore } from '@/stores/systemTime'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
 import { useStoryEnvironment } from './TimeSeriesChartV5.story'
 
@@ -41,6 +50,10 @@ export const DisplayLegend = defineComponent({
     locale: { type: String, default: 'en-GB' },
     timeZone: { type: String, default: 'UTC' },
     forecastLegend: { type: String, default: undefined },
+    /** The time of FEWS; without it there is no Now line */
+    now: { type: String, default: '' },
+    /** The time of T0, marked in the charts */
+    t0: { type: String, default: '' },
   },
   setup(props) {
     useStoryEnvironment(props)
@@ -50,6 +63,14 @@ export const DisplayLegend = defineComponent({
     })
     provideHostRefreshContext({ systemTick: ref(undefined) })
     const group = createChartHandlersGroup()
+    const systemTimeStore = useSystemTimeStore()
+    watchEffect(() => {
+      if (!props.now) return
+      const now = new Date(props.now)
+      systemTimeAuthority.setFallbackRunningNow(now)
+      systemTimeStore.systemTime = now
+      systemTimeStore.hasServerTime = true
+    })
 
     const period = computed<[Date, Date]>(() => [
       new Date(props.period[0]),
@@ -63,6 +84,11 @@ export const DisplayLegend = defineComponent({
     }))
     const highlightTime = computed(() =>
       props.selected ? new Date(props.selected) : undefined,
+    )
+    const runMarks = computed(() =>
+      props.t0
+        ? [{ id: 't0', time: new Date(props.t0), label: 'T0' }]
+        : undefined,
     )
     const requests = computed(() =>
       props.items.map((item) => ({
@@ -108,6 +134,7 @@ export const DisplayLegend = defineComponent({
               group,
               highlightTime: highlightTime.value,
               forecastLegend: props.forecastLegend,
+              runMarks: runMarks.value,
               canMaximize: props.canMaximize,
               imageActions: props.imageActions,
               domain: domain.value,
