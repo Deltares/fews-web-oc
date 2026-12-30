@@ -18,7 +18,7 @@ export const segmentedIndicatorClasses = [
 
 export const segmentedItemClasses = [
   'tw:relative tw:inline-flex tw:items-center tw:justify-center tw:gap-(--ui-control-gap)',
-  'tw:m-0 tw:min-h-(--ui-control-height-sm) tw:px-(--ui-control-px-sm) tw:border-0 tw:bg-transparent',
+  'tw:m-0 tw:px-(--ui-control-px-sm) tw:border-0 tw:bg-transparent',
   'tw:rounded-[calc(var(--ui-radius-control)-var(--ui-segmented-inset))]',
   'tw:text-(length:--ui-font-size) tw:leading-none tw:whitespace-nowrap',
   'tw:text-(--ui-muted) tw:cursor-pointer tw:select-none tw:transition-colors',
@@ -28,6 +28,14 @@ export const segmentedItemClasses = [
   focusRingClasses(),
   touchTargetClasses(),
 ].join(' ')
+
+export type UiSegmentedSize = 'sm' | 'bar'
+
+/** With `bar` the control is as high as the buttons of that size, for touch */
+export const segmentedItemSizes: Record<UiSegmentedSize, string> = {
+  sm: 'tw:min-h-(--ui-control-height-sm)',
+  bar: 'tw:min-h-[max(var(--ui-control-height-sm),calc(var(--ui-control-height-bar)-2*var(--ui-segmented-inset)))]',
+}
 
 // Without text there is no bold to mark the checked item, so its icon is coloured
 export const segmentedIconItemClasses =

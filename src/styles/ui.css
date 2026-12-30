@@ -325,7 +325,9 @@
    * and --ui-icon-size-lg; 16/20/24px for a mouse, 20/24/28px for touch.
    *
    * Small controls (#2420) stay below 44px for touch: --ui-target-size gives
-   * them an invisible 44px hit area instead.
+   * them an invisible 44px hit area instead. In a bar that has the height
+   * for it (toolbars, footers) a small control is --ui-control-height-bar
+   * high: as the other small ones for a mouse, and 44px for touch.
    *
    * Toolbars, app bars and footers (#2426) are --ui-toolbar-height high:
    * 40px compact, 48px comfortable, 56px touch.
@@ -346,6 +348,7 @@
     --ui-icon-size: 1.25rem; /* 20px */
     --ui-icon-size-lg: 1.5rem; /* 24px */
     --ui-control-height-sm: 1.5rem; /* 24px */
+    --ui-control-height-bar: 1.5rem;
     --ui-control-px-sm: 0.5rem;
     --ui-chip-height: 1.5rem; /* 24px */
     --ui-target-size: 0px;
@@ -363,6 +366,7 @@
     --ui-icon-size: 1.25rem;
     --ui-icon-size-lg: 1.5rem;
     --ui-control-height-sm: 2rem; /* 32px */
+    --ui-control-height-bar: 2rem;
     --ui-control-px-sm: 0.625rem;
     --ui-chip-height: 1.75rem; /* 28px */
     --ui-target-size: 0px;
@@ -380,6 +384,7 @@
     --ui-icon-size: 1.5rem; /* 24px */
     --ui-icon-size-lg: 1.75rem; /* 28px */
     --ui-control-height-sm: 2rem; /* 32px, with a 44px target */
+    --ui-control-height-bar: 2.75rem; /* 44px */
     --ui-control-px-sm: 0.75rem;
     --ui-chip-height: 2rem; /* 32px, with a 44px target */
     --ui-target-size: 2.75rem; /* 44px */
@@ -399,6 +404,7 @@
       --ui-icon-size: 1.5rem;
       --ui-icon-size-lg: 1.75rem;
       --ui-control-height-sm: 2rem;
+      --ui-control-height-bar: 2.75rem;
       --ui-control-px-sm: 0.75rem;
       --ui-chip-height: 2rem;
       --ui-target-size: 2.75rem;

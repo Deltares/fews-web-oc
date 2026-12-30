@@ -821,7 +821,9 @@ not part of this; that happens per feature (#2411).
   drawn below 44px for touch (`--ui-control-height-sm` 32px,
   `--ui-chip-height` 32px) but get an invisible `::before` hit area of
   `--ui-target-size` (44px for touch, 0 for a mouse), so rows of them stay
-  compact without missed taps.
+  compact without missed taps. In a bar that is 44px high for touch the size
+  `bar` (`--ui-control-height-bar`) is drawn as high as the bar; for a mouse
+  it is the same as `sm`.
 - **Groups.** `UiButtonGroup` (`role="group"`, default `outlined`) and
   `UiToggleGroup` + `UiToggle` (ui-sdk.dev `ToggleGroup`: one tab stop,
   arrow keys) set the variant and size of their buttons and own the outer

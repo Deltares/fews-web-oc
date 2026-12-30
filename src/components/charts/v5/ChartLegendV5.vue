@@ -560,6 +560,28 @@ watch(
   overflow: hidden;
 }
 
+/* The touch areas of the last row go on over the edge of the plot below it */
+.chart-legend:not(.overlay) {
+  z-index: 1;
+}
+
+/*
+ * For touch the areas of two rows meet in the middle between them: each starts
+ * there and has its 44px below the button, where the next row lies over it.
+ */
+.chart-legend :deep(:is([data-legend-entry], [data-legend-more])::before) {
+  --beside: calc(-1 * min(2px, var(--ui-target-size)));
+  inset: var(--beside);
+  width: auto;
+  height: auto;
+  translate: none;
+}
+
+/* The rows of a list have nothing between them */
+.chart-legend.overlay :deep([data-legend-entry]::before) {
+  --beside: 0px;
+}
+
 .overlay {
   max-width: 100%;
   overflow: hidden;

@@ -3,7 +3,7 @@
     <div v-if="showToolBar" class="tw:@container tw:shrink-0">
       <UiToolbar
         ref="toolbar"
-        class="weboc-pane-header tw:@max-lg:flex-wrap"
+        class="weboc-pane-header window-bar tw:@max-lg:flex-wrap"
         :class="{
           'window-bar--low': isLow,
           'window-bar--one-row': isOneRow,
@@ -73,6 +73,13 @@ provide(windowBarKey, { isOpen: isLow, target, room, line })
 </script>
 
 <style scoped>
+/* Buttons that are higher for touch take the room between the rows, and that
+   below the title, so the bar does not get higher */
+.window-bar {
+  --higher: calc(var(--ui-control-height-bar) - var(--ui-control-height-sm));
+  row-gap: max(0px, calc(var(--ui-control-gap) - var(--higher)));
+}
+
 .window-bar--low {
   min-height: min(var(--ui-toolbar-height), 2.75rem);
 }

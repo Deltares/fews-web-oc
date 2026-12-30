@@ -29,7 +29,7 @@
             <MenuTrigger>
               <template #render="{ props: triggerProps }">
                 <UiIconButton
-                  size="sm"
+                  size="bar"
                   v-bind="triggerProps"
                   :loading="actionIsActive"
                   icon="mdi-dots-horizontal"

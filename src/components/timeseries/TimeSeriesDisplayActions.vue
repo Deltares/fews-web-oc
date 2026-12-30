@@ -3,7 +3,7 @@
   <UiIconButton
     v-for="item in displayActionItems"
     :key="item.label"
-    size="sm"
+    size="bar"
     :icon="item.icon"
     :label="item.label"
     :disabled="item.disabled"

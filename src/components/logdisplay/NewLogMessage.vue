@@ -16,7 +16,7 @@
         v-model="logLevel"
         :items="logLevelItems"
         aria-label="Log level"
-        density="compact"
+        :density="isTouch ? undefined : 'compact'"
         class="tw:[--ui-select-width:10rem]"
       />
       <UiTooltip :text="routeButtonTooltip">
@@ -24,7 +24,7 @@
           <UiButton
             v-bind="tooltipProps"
             :aria-label="routeButtonTooltip"
-            size="sm"
+            size="bar"
             :disabled="isPosting"
             @click="toggleCurrentRoute"
           >
@@ -35,7 +35,7 @@
       <UiSpacer />
       <UiIconButton
         icon="mdi-close"
-        size="sm"
+        size="bar"
         :disabled="isPosting"
         @click="discard"
         label="Close"
@@ -68,7 +68,7 @@
         :title="postErrorMessage"
         class="tw:mt-1 tw:mb-1"
       />
-      <div class="tw:flex tw:items-center tw:m-2">
+      <div class="new-log-card__send tw:flex tw:items-center tw:mx-2">
         <span v-if="showExpandedUi" class="tw:text-(--ui-muted) tw:text-xs">
           {{ lineCount }}/{{ maxLines }} lines, {{ charCount }}/{{ maxChars }}
           characters per line
@@ -76,7 +76,7 @@
         <UiSpacer />
         <UiButton
           variant="filled"
-          size="sm"
+          size="bar"
           :disabled="!text.trim() || isError || isPosting"
           :loading="isPosting"
           @click="saveMessage"
@@ -109,6 +109,7 @@ import {
 } from '@/lib/log'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { configManager } from '@/services/application-config'
+import { useDensity } from '@/services/useDensity'
 import {
   ForecasterNoteRequest,
   LogDisplayLogs,
@@ -156,6 +157,7 @@ const text = ref(props.initialText)
 const newLogLevel = ref<ManualLogLevel>(props.initialLogLevel)
 
 const { t } = useI18n()
+const { isTouch } = useDensity()
 const logLevelItems = computed(() =>
   manualLogLevels.map((level) => ({
     value: level,
@@ -341,6 +343,11 @@ async function postNewLogMessage(
 .new-log-card:not(.new-log-card--inline).new-log-card--error:focus-within {
   border-color: var(--ui-error);
   box-shadow: 0 0 0 1px var(--ui-error);
+}
+
+/* A button of 44px takes the place of the margin: the row stays as high */
+.new-log-card__send {
+  margin-block: min(0.5rem, calc((3rem - var(--ui-control-height-bar)) / 2));
 }
 
 .message-textarea {

@@ -97,9 +97,13 @@ export const switchThumbClasses = [
 export type UiSliderOrientation = 'horizontal' | 'vertical'
 
 export function sliderControlClasses(orientation: UiSliderOrientation) {
-  return orientation === 'vertical'
-    ? 'tw:flex tw:w-6 tw:h-40 tw:items-center tw:justify-center tw:cursor-pointer tw:touch-none'
-    : 'tw:flex tw:h-6 tw:w-full tw:items-center tw:cursor-pointer tw:touch-none'
+  return [
+    'tw:relative tw:flex tw:items-center tw:cursor-pointer tw:touch-none',
+    orientation === 'vertical'
+      ? 'tw:w-6 tw:h-40 tw:justify-center'
+      : 'tw:h-6 tw:w-full',
+    touchTargetClasses(),
+  ].join(' ')
 }
 
 export function sliderTrackClasses(orientation: UiSliderOrientation) {

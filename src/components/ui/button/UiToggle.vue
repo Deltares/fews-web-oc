@@ -24,6 +24,7 @@ import { Toggle } from '@ui-sdk/vue/toggle'
 import UiIcon from '../icon/UiIcon.vue'
 import { useButtonGroup } from './group'
 import {
+  buttonIconSize,
   toggleClasses,
   type UiButtonSize,
   type UiToggleVariant,
@@ -53,5 +54,5 @@ const resolvedVariant = computed<UiToggleVariant>(() => {
   return variant === 'text' ? 'text' : 'outlined'
 })
 const resolvedSize = computed(() => props.size ?? group?.size() ?? 'md')
-const iconSizeName = computed(() => (resolvedSize.value === 'sm' ? 'sm' : 'md'))
+const iconSizeName = computed(() => buttonIconSize(resolvedSize.value))
 </script>

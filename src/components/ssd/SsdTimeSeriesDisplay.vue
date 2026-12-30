@@ -3,6 +3,7 @@
     <template v-slot:toolbar>
       <UiSegmentedControl
         class="tw:shrink-0"
+        size="bar"
         :label="t('charts.displayType.label')"
         :items="displayTypeItems"
         :model-value="displayType"

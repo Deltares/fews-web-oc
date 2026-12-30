@@ -2,15 +2,16 @@
   <div
     ref="row"
     tabindex="-1"
-    class="tw:flex tw:items-start tw:overflow-hidden tw:px-2 tw:outline-none"
+    class="tw:flex tw:items-start tw:overflow-hidden tw:pe-2 tw:outline-none"
     :class="gap"
     :data-level="probe ? undefined : level"
   >
     <!-- What the line says. It shows less or wraps beside the switches, which
-         stay where they are -->
+         stay where they are. It cuts off what does not fit, so the room at the
+         start is in it, for the touch area of a button there -->
     <div
-      class="tw:flex tw:min-h-(--ui-item-height) tw:min-w-0 tw:flex-auto tw:items-center tw:overflow-hidden"
-      :class="[gap, level >= Level.Wrap ? 'tw:flex-wrap' : '']"
+      class="tw:relative tw:flex tw:min-h-(--ui-item-height) tw:min-w-0 tw:flex-auto tw:items-center tw:overflow-hidden tw:ps-2"
+      :class="[gap, level >= Level.Wrap ? 'run-line-wrap tw:flex-wrap' : '']"
       data-run-text
     >
       <!-- Says what the line is about to someone who cannot see where it is -->
@@ -123,7 +124,7 @@
          appears or the line says more -->
     <div
       v-if="previousRun || comparison"
-      class="tw:flex tw:min-h-(--ui-item-height) tw:shrink-0 tw:items-center tw:gap-x-1"
+      class="run-line-switches tw:flex tw:min-h-(--ui-item-height) tw:shrink-0 tw:items-center"
     >
       <RunLineSwitch
         v-if="comparison"
@@ -319,3 +320,27 @@ function keepFocus(): void {
   if (!active || active === document.body) row.value?.focus()
 }
 </script>
+
+<style scoped>
+/* The areas of two switches of 32px meet in the middle between them */
+.run-line-switches {
+  column-gap: max(
+    0.25rem,
+    calc(var(--ui-target-size) - var(--ui-control-height-sm))
+  );
+}
+
+/* In more than one line the buttons are in the last one, which is less than
+   44px high, and there can be buttons of the chart below it. So their areas are
+   the lowest 44px of the text, in place of around each button */
+.run-line-wrap > :deep(button) {
+  position: static;
+}
+
+.run-line-wrap > :deep(button)::before {
+  inset: auto auto 0;
+  width: var(--ui-target-size);
+  height: var(--ui-target-size);
+  translate: none;
+}
+</style>
