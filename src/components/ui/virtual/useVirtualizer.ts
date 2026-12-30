@@ -18,12 +18,8 @@ import {
 } from '@ui-sdk/core'
 import { useEventListener } from '@vueuse/core'
 
+export { cssLength } from '../layout/length'
 export type { VirtualItem }
-
-/** A height or width: a number is px */
-export function cssLength(value: number | string | undefined) {
-  return typeof value === 'number' ? `${value}px` : value
-}
 
 /**
  * The style of a rendered row: absolutely positioned at its `start`, for rows

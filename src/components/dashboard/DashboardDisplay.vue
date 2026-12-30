@@ -1,8 +1,32 @@
 <template>
-  <div v-if="hasLoadedCss" class="display-container tw:p-1 tw:gap-1">
+  <div
+    v-if="hasLoadedCss || hasFailedCss"
+    class="display-container tw:p-1 tw:gap-1"
+  >
+    <UiAlert
+      v-if="hasFailedCss"
+      class="tw:flex-none tw:items-center!"
+      type="warning"
+      variant="tonal"
+      :text="t('dashboard.layoutNotLoaded')"
+    >
+      <template #actions>
+        <UiButton
+          variant="outlined"
+          size="sm"
+          :loading="isRetrying"
+          @click="retry"
+          >{{ t('dashboard.tryAgain') }}</UiButton
+        >
+      </template>
+    </UiAlert>
     <!-- An enlarged panel fills this area; the grid may scroll inside it -->
     <div class="dashboard-area">
-      <div class="dashboard-container tw:flex-1 tw:gap-1">
+      <div
+        ref="container"
+        class="dashboard-container tw:flex-1 tw:gap-1"
+        :class="{ 'dashboard-container--stacked': hasFailedCss }"
+      >
         <DashboardGroup
           v-for="(group, index) in groups"
           :key="index"
@@ -29,12 +53,22 @@
       />
     </UiCard>
   </div>
+  <div
+    v-else
+    class="dashboard-loading tw:flex tw:h-full tw:items-center tw:justify-center"
+  >
+    <UiProgressCircular size="lg" :label="t('common.loading')" />
+  </div>
 </template>
 
 <script setup lang="ts">
+import UiAlert from '@/components/ui/alert/UiAlert.vue'
+import UiButton from '@/components/ui/button/UiButton.vue'
 import UiCard from '@/components/ui/card/UiCard.vue'
+import UiProgressCircular from '@/components/ui/progress/UiProgressCircular.vue'
 import { type WebOCDashboard } from '@deltares/fews-pi-requests'
-import { computed, watch } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useEventListener } from '@vueuse/core'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
@@ -45,6 +79,7 @@ import type { ComponentSettings } from '@/lib/topology/componentSettings'
 import { useDynamicCss } from '@/services/useDynamicCss'
 import { provideDashboardPanels } from '@/services/useDashboardPanel'
 import { isEscapeUsedElsewhere } from '@/lib/dashboard/escape'
+import { hasPanelsOnOneAnother } from '@/lib/dashboard/layout'
 import DashboardGroup from './DashboardGroup.vue'
 import type { NavigateRoute } from '@/lib/router'
 import { chosenTime, useDisplayTime } from '@/services/useDisplayTime'
@@ -56,6 +91,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 interface Emits {
   navigate: [to: NavigateRoute]
@@ -94,7 +130,22 @@ const groups = computed(() => props.dashboard.groups)
 const cssUrl = computed(() =>
   getResourcesStaticUrl(props.dashboard.cssTemplate),
 )
-const { hasLoadedCss } = useDynamicCss(cssUrl)
+// The style sheet has the grid; without it the panels are stacked
+const { hasLoadedCss, hasFailedCss, isRetrying, isUnread, reject, retry } =
+  useDynamicCss(cssUrl)
+
+// A style sheet of which the rules can't be read is judged by what it did,
+// once the panels are there
+const container = useTemplateRef('container')
+watch(
+  isUnread,
+  (unread) => {
+    if (unread && container.value && hasPanelsOnOneAnother(container.value)) {
+      reject()
+    }
+  },
+  { flush: 'post' },
+)
 
 // The full display takes over the time of the dashboard
 const { enlargedPanelId, restore } = provideDashboardPanels((panel) =>
@@ -127,6 +178,29 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   width: 100%;
   height: 100%;
   min-height: 0;
+}
+
+/* Without the grid of the style sheet: the panels under each other, in the
+   order of the configuration */
+.dashboard-container--stacked {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.dashboard-container--stacked > :deep(.dashboard-panel) {
+  flex: 0 0 clamp(16rem, 80%, 24rem);
+}
+
+/* Not for a style sheet that is there at once: it would only flash */
+.dashboard-loading {
+  animation: dashboard-loading-appear 0s 200ms backwards;
+}
+
+@keyframes dashboard-loading-appear {
+  from {
+    visibility: hidden;
+  }
 }
 
 .display-container {

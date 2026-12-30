@@ -71,7 +71,9 @@
       </template>
     </SelectCard>
 
-    <div class="tw:flex tw:pt-2 tw:items-center">
+    <div
+      class="tw:flex tw:flex-wrap tw:justify-end tw:gap-y-2 tw:pt-2 tw:items-center"
+    >
       <UiIconButton
         variant="text"
         @click="showDownloadDialog = true"
@@ -309,6 +311,8 @@ function onLocationClick(event: MapLayerMouseEvent | MapLayerTouchEvent): void {
 <style scoped>
 .his-selection-container {
   display: grid;
+  /* As wide as the drawer, also on a phone, so the buttons below can wrap */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr 1fr 2fr;
   height: 100%;
 }

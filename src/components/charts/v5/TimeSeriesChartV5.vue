@@ -208,6 +208,9 @@ import {
 } from '@/lib/charts/v5/tooltipText'
 import { hasRightYAxis, toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
 import { useChartInWords } from '@/lib/charts/v5/useChartInWords'
+import { LONG_PERIOD } from '@/lib/charts/v5/chartInWords'
+import { createChosenTimeFormat } from '@/lib/charts/v5/chosenTimeLabel'
+import { useFittedAxisTitles } from '@/lib/charts/v5/useFittedAxisTitles'
 import { useCoveredTimeLabels } from '@/lib/charts/v5/useCoveredTimeLabels'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useRunLabels } from '@/lib/charts/v5/useRunLabels'
@@ -947,6 +950,10 @@ const legendOverlayStyle = computed<CSSProperties>(() => {
     alignSelf: placement.includes('lower') ? 'end' : 'start',
   }
 })
+useFittedAxisTitles(
+  () => plot.value?.element,
+  () => cornerActions.value,
+)
 useCoveredTimeLabels(
   () => plot.value?.element,
   () =>
@@ -1069,6 +1076,48 @@ watch(() => props.config, initializeSharedScale)
 watch(
   () => props.highlightTime,
   (highlightTime) => crossSectionInteraction.setValue(highlightTime?.getTime()),
+)
+
+/** The period that is in view */
+const isLongPeriod = computed(() => {
+  const [start, end] = domain.value ?? configuredDomain() ?? []
+  return Number(end) - Number(start) > LONG_PERIOD
+})
+const textContext = document.createElement('canvas').getContext('2d')
+
+/** The width in the font that the plot has for the label of the chosen time */
+function getTimeLabelWidth(text: string) {
+  if (!textContext || !chartContainer.value) return 0
+  const style = getComputedStyle(chartContainer.value)
+  const get = (name: string) =>
+    style.getPropertyValue(`--fews-chart-tooltip-${name}`).trim() ||
+    style.getPropertyValue(`--fews-chart-${name}`).trim()
+  textContext.font = `${get('font-size')} ${get('font-family') || style.fontFamily}`
+  return textContext.measureText(text).width
+}
+
+// A new one for another width, as the plot only asks it when it draws
+watch(
+  [() => plotSize.value.width, isLongPeriod, locale, getAxisTimeZone],
+  ([plotWidth, isLong, nextLocale, timeZone]) => {
+    if (!isTimeAxis.value) return
+    // As the plot writes it without a format of its own
+    const full = new Intl.DateTimeFormat(nextLocale, {
+      timeZone,
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    })
+    crossSectionInteraction.update({
+      format: createChosenTimeFormat({
+        plotWidth,
+        isLongPeriod: isLong,
+        formatFull: (time) => full.format(time),
+        formatShort: (time) => d(time, 'shortDateTime'),
+        getTextWidth: getTimeLabelWidth,
+      }),
+    })
+  },
+  { immediate: true },
 )
 
 watch(

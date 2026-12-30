@@ -9,6 +9,15 @@ describe('cssLength', () => {
     expect(cssLength(0)).toBe('0px')
     expect(cssLength('20rem')).toBe('20rem')
   })
+
+  it('reads a string that is only a number as pixels', () => {
+    expect(cssLength('350')).toBe('350px')
+    expect(cssLength('1.5')).toBe('1.5px')
+    for (const value of ['50%', '3em', 'calc(100% - 8px)', 'auto', '']) {
+      expect(cssLength(value)).toBe(value)
+    }
+    expect(cssLength(undefined)).toBeUndefined()
+  })
 })
 
 describe('drawerWidths', () => {

@@ -1,24 +1,31 @@
 <template>
-  <UiToolbar class="column-menu--toolbar" data-testid="column-menu--toolbar">
-    <UiList v-if="currentLevel" class="column-menu--title">
-      <UiListItem @click="onTitleClick">
-        <template #prepend>
-          <UiIcon
-            name="mdi-arrow-left"
-            size="1.5em"
-            class="tw:shrink-0 tw:rtl:-scale-x-100"
-          />
-        </template>
-        <slot
-          name="menu-title"
-          :text="currentParent?.name"
-          :depth="currentLevel"
-        >
-          <span class="tw:truncate">{{ currentParent?.name }}</span>
-        </slot>
-      </UiListItem>
-    </UiList>
-  </UiToolbar>
+  <!-- Only below the top level, which has no title -->
+  <Transition name="column-menu--toolbar">
+    <UiToolbar
+      v-if="currentLevel > 0"
+      class="column-menu--toolbar"
+      data-testid="column-menu--toolbar"
+    >
+      <UiList class="column-menu--title">
+        <UiListItem @click="onTitleClick">
+          <template #prepend>
+            <UiIcon
+              name="mdi-arrow-left"
+              size="1.5em"
+              class="tw:shrink-0 tw:rtl:-scale-x-100"
+            />
+          </template>
+          <slot
+            name="menu-title"
+            :text="currentParent?.name"
+            :depth="currentLevel"
+          >
+            <span class="tw:truncate">{{ currentParent?.name }}</span>
+          </slot>
+        </UiListItem>
+      </UiList>
+    </UiToolbar>
+  </Transition>
   <div class="column-menu--window" data-testid="column-menu--window">
     <Transition :name="transitionName">
       <div
@@ -212,6 +219,26 @@ function onItemClick(event: MouseEvent, item: ColumnItem): void {
   width: 100%;
 }
 
+/* It grows and shrinks while the levels slide, so these do not jump */
+.column-menu--toolbar-enter-active,
+.column-menu--toolbar-leave-active {
+  overflow: hidden;
+  transition:
+    height 0.3s cubic-bezier(0.25, 0.8, 0.5, 1),
+    min-height 0.3s cubic-bezier(0.25, 0.8, 0.5, 1);
+}
+
+.column-menu--toolbar-enter-from,
+.column-menu--toolbar-leave-to {
+  height: 0;
+  min-height: 0;
+}
+
+.column-menu--toolbar-enter-to,
+.column-menu--toolbar-leave-from {
+  height: var(--ui-toolbar-height);
+}
+
 .column-menu--title {
   flex: 1 1 auto;
   min-width: 0;
@@ -261,6 +288,8 @@ function onItemClick(event: MouseEvent, item: ColumnItem): void {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .column-menu--toolbar-enter-active,
+  .column-menu--toolbar-leave-active,
   .column-menu--forward-enter-active,
   .column-menu--forward-leave-active,
   .column-menu--back-enter-active,

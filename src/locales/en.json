@@ -1415,6 +1415,8 @@
     "openFullDisplay": "Open {name} in full display",
     "backTo": "Back to {name}",
     "validTime": "valid {time}",
+    "layoutNotLoaded": "The layout of this dashboard could not be loaded.",
+    "tryAgain": "Try again",
     "panelType": {
       "dashboard": "Dashboard",
       "micro-frontend-display": "Micro frontend",
