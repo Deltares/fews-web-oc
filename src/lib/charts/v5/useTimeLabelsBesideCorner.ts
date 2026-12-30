@@ -1,7 +1,7 @@
 import { useMutationObserver, useResizeObserver } from '@vueuse/core'
 import { computed, watch } from 'vue'
 
-const LAYERS = ['current-time', 'time-marker-labels']
+const LAYERS = new Set(['current-time', 'time-marker-labels'])
 /** Now goes first: it is always named, and T0 can give way */
 const NOW_LABEL = '[data-current-time-label]'
 const RUN_LABEL = '[data-time-marker-label]'
@@ -111,7 +111,7 @@ export function useTimeLabelsBesideCorner(
     (mutations) => {
       const isMoved = mutations.some(({ target }) => {
         const layer = (target as Element).closest<SVGElement>('[data-layer]')
-        return LAYERS.includes(layer?.dataset.layer ?? '')
+        return LAYERS.has(layer?.dataset.layer ?? '')
       })
       if (isMoved) update()
     },
