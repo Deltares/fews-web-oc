@@ -11,7 +11,12 @@ export function useLegendValueText() {
     switch (value.state) {
       case 'value': {
         const text = (isFull && value.fullText) || value.text
-        return unit ? `${text} ${unit}` : text
+        const withUnit = unit ? `${text} ${unit}` : text
+        // The list says of which time its values are, and gives the others theirs
+        if (isFull || !value.says) return withUnit
+        return value.says === 'now'
+          ? t('charts.inWords.now', { value: withUnit })
+          : `${withUnit} · ${d(value.time!, value.says)}`
       }
       case 'ended':
         return t('charts.endedAt', { time: d(value.time, 'shortDateTime') })

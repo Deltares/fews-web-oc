@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { LegendEntry } from '@deltares/fews-web-oc-charts'
 import {
   fitEntries,
+  fitWider,
   getChartLegend,
   shortenAtWord,
   shortenUnit,
@@ -193,6 +194,38 @@ describe('fitEntries with pinned entries', () => {
       pinned: 1,
       maxWidth: 100,
     })
+  })
+})
+
+describe('fitWider', () => {
+  const options = { gap: 4, available: 200, rows: 1 }
+
+  it('has room for all in a row that is wide enough', () => {
+    expect(fitWider([50, 50], [90, 90], options)).toEqual([true, true])
+  })
+
+  it('takes no other row: the first ones go first', () => {
+    expect(fitWider([80, 80], [110, 110], options)).toEqual([true, false])
+    expect(fitWider([80, 80], [150, 110], options)).toEqual([false, true])
+  })
+
+  it('leaves the room of the button', () => {
+    const more = { ...options, moreWidth: 40 }
+    expect(fitWider([50, 50], [100, 100], more)).toEqual([true, false])
+  })
+
+  it('uses the room at the end of each row', () => {
+    const rows = { ...options, rows: 2 }
+    expect(fitWider([150, 150], [200, 200], rows)).toEqual([true, true])
+    expect(fitWider([150, 150], [201, 200], rows)).toEqual([false, true])
+  })
+
+  it('has nothing when they can already take more rows than there are', () => {
+    expect(fitWider([150, 150], [160, 160], options)).toEqual([false, false])
+  })
+
+  it('leaves out what may not get wider', () => {
+    expect(fitWider([50, 50], [undefined, 90], options)).toEqual([false, true])
   })
 })
 

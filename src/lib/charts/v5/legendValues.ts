@@ -5,6 +5,7 @@ import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
 import { findBarRow, type BarRows } from './barRows'
 import { findCurrentEvent } from './currentEvent'
 import type { MarkSource } from './chartMarks'
+import { formatNumber } from './formatNumber'
 
 /** What a series has at the selected time */
 export type LegendValue =
@@ -15,6 +16,11 @@ export type LegendValue =
       fullText?: string
       /** Of the value, when it is of another minute than the one asked for */
       time?: number
+      /**
+       * Without a chosen time the text says of which time it is: now, or its own
+       * `time` in this format
+       */
+      says?: 'now' | 'time' | 'shortDateTime'
     }
   | { state: 'ended'; time: number }
   | { state: 'notStarted'; time: number }
@@ -117,8 +123,8 @@ function getBarValue(
   if (row !== undefined && Number.isFinite(y)) {
     return {
       state: 'value',
-      text: y.toFixed(digits),
-      fullText: `${y}`,
+      text: formatNumber(y, digits),
+      fullText: formatNumber(y),
       ...getOwnTime(bars.x[row], time),
     }
   }
@@ -180,8 +186,8 @@ function getDataValue(
     [...new Set([low, high].map(format))].join(RANGE)
   return {
     state: 'value',
-    text: toText((value) => value.toFixed(digits)),
-    fullText: toText(String),
+    text: toText((value) => formatNumber(value, digits)),
+    fullText: toText((value) => formatNumber(value)),
     // The tooltip has no time for the values of several series either
     ...(data.length === 1 && getOwnTime(Number(current[0].x), time)),
   }
@@ -193,7 +199,8 @@ function toLegendValue({
   y,
   value,
 }: CrossSectionSample): LegendValue {
-  if (state === 'value') return { state, text: value ?? `${y}` }
+  if (state === 'value')
+    return { state, text: value ?? formatNumber(Number(y)) }
   return state === 'gap' || x === undefined
     ? { state: 'missing' }
     : { state, time: x }
@@ -263,7 +270,7 @@ function getWidestTexts(data: SeriesData[][], digits: number): string[] {
   const highest = Math.max(...all.map((values) => values.max))
   if (!Number.isFinite(lowest)) return []
   const texts = [lowest, highest].map((value) =>
-    value.toFixed(digits).replaceAll(/\d/g, '0'),
+    formatNumber(value, digits).replaceAll(/\d/g, '0'),
   )
   return [...new Set(texts)]
 }

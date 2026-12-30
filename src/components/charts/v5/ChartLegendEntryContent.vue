@@ -62,6 +62,8 @@ import SeriesSwatch from './SeriesSwatch.vue'
 const props = defineProps<{
   item: LegendItem
   value?: LegendValue
+  /** Instead of the text of the value and its unit */
+  valueText?: string
   unit?: string
   room?: ValueRoom
   /** The start of the name when there is no room for all of it */
@@ -74,6 +76,7 @@ const name = computed(() => splitName(props.item.shortName))
 const text = computed(() => {
   if (!props.value) return ''
   if (props.value.state !== 'value') return '–'
+  if (props.valueText !== undefined) return props.valueText
   return props.unit ? `${props.value.text} ${props.unit}` : props.value.text
 })
 </script>
