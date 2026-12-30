@@ -26,7 +26,11 @@
       </UiList>
     </UiToolbar>
   </Transition>
-  <div class="column-menu--window" data-testid="column-menu--window">
+  <div
+    ref="levels"
+    class="column-menu--window"
+    data-testid="column-menu--window"
+  >
     <Transition :name="transitionName">
       <div
         v-if="currentParent"
@@ -35,6 +39,7 @@
         data-testid="column-menu--window-item"
       >
         <UiVirtualList
+          ref="list"
           :items="currentParent.children ?? []"
           item-key="id"
           height="100%"
@@ -111,7 +116,7 @@ import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import { UiList, UiListItem } from '@/components/ui/list'
 import { UiVirtualList } from '@/components/ui/virtual'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import type { ColumnItem } from './ColumnItem'
 import ThresholdCount from './ThresholdCount.vue'
 import ColumnItemIcon from '@/components/general/ColumnItemIcon.vue'
@@ -184,6 +189,42 @@ watch(
     open.value = stack.value.map((item: ColumnItem) => item.id)
   },
   { immediate: true },
+)
+
+const levels = useTemplateRef<HTMLElement>('levels')
+const list = useTemplateRef('list')
+
+function contains(item: ColumnItem, id: string): boolean {
+  return (
+    item.id === id ||
+    (item.children?.some((child) => contains(child, id)) ?? false)
+  )
+}
+
+// The row with the focus goes with its level, so the keyboard focus is put on
+// the next one. Not for a mouse, or when the focus is somewhere else.
+watch(
+  () => currentParent.value?.id,
+  (_, previousId) => {
+    const focused = document.activeElement
+    if (!focused?.matches(':focus-visible')) return
+    const bar = focused.closest('.column-menu--toolbar')
+    if (bar) {
+      // The back button stays while there is a level to go back to
+      if (currentLevel.value > 0) return
+      if (bar.parentElement !== levels.value?.parentElement) return
+    } else if (!levels.value?.contains(focused)) {
+      return
+    }
+    const children = currentParent.value?.children ?? []
+    // Back: the item that was come from. Otherwise the active item, or the first
+    let index = children.findIndex((child) => contains(child, previousId ?? ''))
+    if (index < 0) index = children.findIndex((child) => isActive(child))
+    // The level slides in, so the focus may not scroll to it
+    void list.value?.focusRow(Math.max(index, 0), { preventScroll: true })
+  },
+  // After the new level is rendered, while the old one still slides out
+  { flush: 'post' },
 )
 
 function onTitleClick(): void {

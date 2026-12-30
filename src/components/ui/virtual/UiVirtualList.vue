@@ -207,12 +207,12 @@ async function renderedAction(index: number): Promise<HTMLElement | null> {
  * focus: rows that are disabled or have no link or button are skipped. The
  * tab stop moves only once the focus does.
  */
-async function focusRow(index: number, step: 1 | -1) {
+async function focusRow(index: number, step: 1 | -1, options?: FocusOptions) {
   for (let i = index; i >= 0 && i < props.items.length; i += step) {
     const action = await renderedAction(i)
     if (!action || !canFocus(action)) continue
     scrollToIndex(i)
-    action.focus()
+    action.focus(options)
     if (document.activeElement === action) {
       tabStop.value = i
       syncTabStop()
@@ -253,7 +253,8 @@ defineExpose({
   /** Scrolls a row into view */
   scrollToIndex,
   /** Focuses the link or button of a row, or of the first one after it */
-  focusRow: (index: number) => focusRow(index, 1),
+  focusRow: (index: number, options?: FocusOptions) =>
+    focusRow(index, 1, options),
   // For UiScrollMarks
   scroller,
   size,

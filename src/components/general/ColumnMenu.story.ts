@@ -151,3 +151,32 @@ export const Links = defineComponent(() => {
       },
     })
 })
+
+const areas: ColumnItem[] = Array.from({ length: 60 }, (_, i) => ({
+  id: `area-${i + 1}`,
+  name: `Area ${i + 1}`,
+  children: [
+    { id: `area-${i + 1}-a`, name: `Level ${i + 1}`, to: `/level-${i + 1}` },
+    { id: `area-${i + 1}-b`, name: `Discharge ${i + 1}`, to: `/flow-${i + 1}` },
+  ],
+}))
+
+/** A list that only renders the rows in view, and a choice from outside */
+export const Long = defineComponent(() => {
+  const active = ref('')
+  return () =>
+    h('div', [
+      h(
+        'button',
+        { type: 'button', onClick: () => (active.value = 'area-3-b') },
+        'Choose elsewhere',
+      ),
+      inSidebar(ColumnMenu, {
+        items: areas,
+        active: active.value,
+        'onUpdate:active': (v: string) => {
+          active.value = v
+        },
+      }),
+    ])
+})
