@@ -25,7 +25,9 @@ export interface ChartsMock {
   /** The number of series of each chart, instead of a pair for each run */
   series?: number[]
   /** The share of the height of each chart */
-  plotWeights?: number[]
+  plotWeights?: (number | undefined)[]
+  /** The charts without values, which are low */
+  empty?: number[]
   /** The start of the current run */
   t0?: number
 }
@@ -50,6 +52,7 @@ export function createChartAnswers(options: ChartsMock = {}) {
     scales = [],
     series = [],
     plotWeights = [],
+    empty = [],
     t0: T0 = DEFAULT_T0,
   } = options
   const runIds = Array.from({ length: runs }, (_, index) => `run-${index + 1}`)
@@ -107,7 +110,8 @@ export function createChartAnswers(options: ChartsMock = {}) {
     const [chart, kind, run] = url.searchParams.get('timeSeriesIds')!.split('.')
     const t0 = T0 - Number(run) * 12 * HOUR
     const start = kind === 'forecast' ? t0 : t0 - 72 * HOUR
-    const events = Array.from({ length: 73 }, (_, hour) => ({
+    const length = empty.includes(Number(chart)) ? 0 : 73
+    const events = Array.from({ length }, (_, hour) => ({
       ...piDate(start + hour * HOUR),
       value: (
         (scales[Number(chart)] ?? 1) *

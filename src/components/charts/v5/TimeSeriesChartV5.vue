@@ -698,22 +698,36 @@ function resetZoom() {
   root.value?.focus({ preventScroll: true })
 }
 
+/** The least height of the plot with its axes, as `.chart-body` has it */
+const LEAST_BODY_HEIGHT = 160
+
 const chartLayoutStyle = computed<CSSProperties>(() => {
   const flexDirection = props.settings.legend.placement.includes('under')
     ? 'column-reverse'
     : 'column'
-  if (plotWeight.value === undefined || collapsed.value) {
-    return { flexDirection }
-  }
+  if (collapsed.value) return { flexDirection }
 
-  const top = margin.value.top ?? 0
-  const bottom = margin.value.bottom ?? 0
   // The height stays known after a legend in the flow is gone
   const legendHeight =
     legendContainer.value && !isLegendOverlay.value
       ? legendContainerHeight.value
       : 0
-  const basis = top + bottom + brushContainerHeight.value + legendHeight
+  const around = brushContainerHeight.value + legendHeight
+
+  if (plotWeight.value === undefined) {
+    // These have rules of their own
+    if (props.maximized || props.verticalProfile) return { flexDirection }
+    // Not lower than what is in it, so it does not lie under the next one. In
+    // px, as WebKit lets `max-height` win over `min-height: min-content`.
+    const failedHeight = partlyFailed.value ? failedMessageHeight.value : 0
+    const height = `${around + failedHeight + LEAST_BODY_HEIGHT}px`
+    // The variable is for a panel that has a least height of its own
+    return { flexDirection, minHeight: height, '--chart-least-height': height }
+  }
+
+  const top = margin.value.top ?? 0
+  const bottom = margin.value.bottom ?? 0
+  const basis = top + bottom + around
   return {
     flexDirection,
     flexBasis: `${basis}px`,
@@ -1599,7 +1613,9 @@ defineExpose({ getSvgElement, getImage })
   max-height: max(50%, 400px, 100cqw);
 }
 
-.chart-v5:not(.maximized):not(.vertical-profile):is(
+/* A low chart without values has the height it needs. `:where`, so the rule
+   for a low window below still wins. */
+.chart-v5:not(.maximized):not(.vertical-profile):where(:not(.collapsed)):is(
     :nth-child(1):nth-last-child(2),
     :nth-child(2):nth-last-child(1)
   ) {
@@ -1625,27 +1641,6 @@ defineExpose({ getSvgElement, getImage })
 :has(> .chart-v5.collapsed)
   > .chart-v5:not(.collapsed):not(.maximized):not(.vertical-profile) {
   max-height: max(50%, 400px, 100cqw);
-}
-
-/*
- * A chart is not lower than its legend, the least height of its plot and its
- * overview, so it does not lie under the next one.
- */
-.chart-v5:not(.maximized):not(.collapsed):not(.vertical-profile) {
-  min-height: min-content;
-}
-
-/* Not the height of the chart, which in a box of a fixed height would count in
-   `min-content` above, on top of the legend */
-.chart-v5:not(.maximized):not(.collapsed):not(.vertical-profile) .chart-body {
-  flex-basis: 0;
-}
-
-/* The plot follows the height of the chart. As it was drawn it would count in
-   `min-content` above, and keep the chart as high as it once was. */
-.chart-v5:not(.maximized):not(.collapsed):not(.vertical-profile)
-  .chart-container {
-  contain: size;
 }
 
 /*

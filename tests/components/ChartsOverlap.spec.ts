@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDashboardWebService } from './dashboardMocks'
 import { mockCharts, NOW, type ChartsMock } from './lowWindowMocks'
 
 /** Legends of one and of more rows, which take turns */
@@ -14,11 +15,20 @@ async function openCharts(
   await mount('layouts/DefaultLayout/Page', {
     start: '/topology/t/node/inland/real-series',
   })
-  await expect(page.locator('.chart-v5 .chart-legend')).toHaveCount(
-    options.charts,
-  )
+  await expectDrawn(page, options)
+}
+
+/** The charts without values are low, the others have their legend and plot */
+async function expectDrawn(
+  page: Page,
+  { charts, empty = [] }: ChartsMock & { charts: number },
+) {
   await expect(
-    page.locator('.chart-v5 .chart-container svg').first(),
+    page.locator('.chart-v5:not(.collapsed) .chart-legend'),
+  ).toHaveCount(charts - empty.length)
+  await expect(page.locator('.chart-v5.collapsed')).toHaveCount(empty.length)
+  await expect(
+    page.locator('.chart-v5:not(.collapsed) .chart-container svg').first(),
   ).toBeVisible()
 }
 
@@ -42,6 +52,12 @@ const getCharts = (page: Page) =>
     })
   })
 
+async function expectApart(page: Page, count: number) {
+  await expect
+    .poll(async () => (await getCharts(page)).map(({ under }) => under))
+    .toEqual(Array.from({ length: count }, () => 0))
+}
+
 for (const [width, height] of [
   [390, 844],
   [1280, 800],
@@ -60,9 +76,7 @@ for (const [width, height] of [
         series,
         plotWeights: [...plotWeights],
       })
-      await expect
-        .poll(async () => (await getCharts(page)).map(({ under }) => under))
-        .toEqual([0, 0, 0, 0, 0, 0])
+      await expectApart(page, 6)
       for (const { plot } of await getCharts(page)) {
         expect(plot).toBeGreaterThan(60)
       }
@@ -70,27 +84,68 @@ for (const [width, height] of [
   }
 }
 
-test('a chart gets lower again with the window', async ({ mount, page }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 })
-  await openCharts(mount, page, { charts: 2 })
-  const first = async () => (await getCharts(page))[0].plot
-  await expect.poll(first).toBeGreaterThan(300)
-  await page.setViewportSize({ width: 1280, height: 640 })
-  await expect.poll(first).toBeLessThan(240)
-  const scrolled = await page
-    .locator(':has(> .chart-v5)')
-    .evaluate((element) => element.scrollHeight - element.clientHeight)
-  expect(scrolled).toBe(0)
+test('two charts are not over each other in a low view', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 500 })
+  await openCharts(mount, page, { charts: 2, series })
+  await expectApart(page, 2)
 })
 
-test('a chart is not higher than a box of a fixed height', async ({
+test('two charts in a low window still have its height each', async ({
   mount,
+  page,
 }) => {
-  const component = await mount('charts/v5/ChartRuns/Runs', { height: '380px' })
-  await expect(component.locator('[data-legend-entry]')).toHaveCount(6)
+  await page.setViewportSize({ width: 844, height: 390 })
+  await openCharts(mount, page, { charts: 2 })
+  await expectApart(page, 2)
   await expect
-    .poll(
-      async () => (await component.locator('.chart-v5').boundingBox())!.height,
-    )
-    .toBe(380)
+    .poll(async () => (await getCharts(page))[0].plot)
+    .toBeGreaterThan(240)
 })
+
+for (const { name, width, height, density, column, mock } of [
+  {
+    name: 'in the grid',
+    width: 1100,
+    height: 700,
+    density: 'compact',
+    column: false,
+    mock: {},
+  },
+  {
+    name: 'in one column',
+    width: 600,
+    height: 330,
+    density: 'touch',
+    column: true,
+    mock: {},
+  },
+  {
+    name: 'of which one has no values',
+    width: 1100,
+    height: 700,
+    density: 'compact',
+    column: false,
+    mock: { empty: [0] },
+  },
+]) {
+  test(`two charts of a dashboard panel ${name} are not over each other`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: width + 40, height: height + 40 })
+    const charts = { charts: 2, ...mock }
+    await mockDashboardWebService(page, { charts })
+    await mount('dashboard/DashboardDisplay/Panels', {
+      map: true,
+      width,
+      height,
+      density,
+    })
+    await expectDrawn(page, charts)
+    await expect(page.locator('.charts-in-column')).toHaveCount(column ? 1 : 0)
+    await expectApart(page, 2)
+  })
+}

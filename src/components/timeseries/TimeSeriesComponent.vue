@@ -961,6 +961,10 @@ function onConfirmationLeave() {
 /* The charts of a dashboard in one column scroll in their panel rather than
    that they are too low to read, but none is higher than what one sees */
 .charts-in-column > :deep(:is(.chart-v5, .chart-with-chips):not(.collapsed)) {
-  min-height: min(var(--column-chart-height), 100%) !important;
+  /* Nor lower than what is in it */
+  min-height: max(
+    min(var(--column-chart-height), 100%),
+    var(--chart-least-height, 0px)
+  ) !important;
 }
 </style>
