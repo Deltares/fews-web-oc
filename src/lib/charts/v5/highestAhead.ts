@@ -85,11 +85,26 @@ const MOST_LATER = 3_600_000
 
 /** How words for low water start, without accents; " " is the start of a word */
 const LOW_WATER = [
-  ...[' low water', ' lowwater', ' low flow', ' low discharge', ' drought'],
-  ...['laagwater', ' laag water', ' lage waterstand', ' lage afvoer'],
-  ...[' droogte', 'niedrigwasser', ' niedriger wasser', ' niedrigabfluss'],
-  ...['trockenheit', ' durre', ' etiage', ' basses eaux', ' secheresse'],
-  ...[' estiaje', ' sequia'],
+  ' low water',
+  ' lowwater',
+  ' low flow',
+  ' low discharge',
+  ' drought',
+  'laagwater',
+  ' laag water',
+  ' lage waterstand',
+  ' lage afvoer',
+  ' droogte',
+  'niedrigwasser',
+  ' niedriger wasser',
+  ' niedrigabfluss',
+  'trockenheit',
+  ' durre',
+  ' etiage',
+  ' basses eaux',
+  ' secheresse',
+  ' estiaje',
+  ' sequia',
 ]
 /** Only as a whole name: "Low-lying area" and "Lage kade" are places */
 const LOW_NAMES = new Set('low laag niedrig nw mnw nnw lw olr olw'.split(' '))
@@ -166,7 +181,7 @@ function getForecasts(
   const isOfBefore = (item: ChartSeries, values: SeriesData[][]) =>
     values.length > 0 &&
     item.dataResources.every((key) => getLoadState(key) === 'loaded') &&
-    values.every((data) => !(Number(data.at(-1)!.x) > now))
+    values.every((data) => Number(data.at(-1)!.x) <= now)
   return config.series.map((item, place) => {
     const seriesRun = seriesRuns[place]
     const date = getSeries(item)?.header.forecastDate?.getTime()
