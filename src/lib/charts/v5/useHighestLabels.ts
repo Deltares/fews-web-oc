@@ -104,7 +104,9 @@ export function useHighestLabels(
   )
   const highest = computed(() =>
     found.value.isShown
-      ? found.value.highest.map((one) => ({ ...one, text: getText(one) }))
+      ? found.value.highest
+          .filter((one) => one.isShown)
+          .map((one) => ({ ...one, text: getText(one) }))
       : [],
   )
 

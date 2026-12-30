@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import type { DisplayRun } from '@/lib/runs/displayRuns'
 import type { Series } from '@/lib/timeseries/timeSeries'
+import { sliceFrom } from './chartSummary'
 import { getHighestAhead, type HighestAhead } from './highestAhead'
 import type { LegendItem } from './legend'
 import type { LoadState } from './levelReport'
@@ -52,6 +53,10 @@ interface TestChart {
   zoom?: [number, number]
   /** What was found before that */
   known?: HighestAhead[]
+  /** The end of the whole period */
+  end?: number
+  /** Used again, as when nothing is loaded */
+  resources?: Record<string, Series>
 }
 
 function findAll(items: TestSeries[], chart: TestChart = {}) {
@@ -117,7 +122,7 @@ function findAll(items: TestSeries[], chart: TestChart = {}) {
   }))
   const options = {
     config,
-    resources,
+    resources: chart.resources ?? resources,
     levels: getThresholdLevels(config, resources),
     legendItems: config.series.map((series, index) => ({
       id: `item-${index}`,
@@ -127,6 +132,7 @@ function findAll(items: TestSeries[], chart: TestChart = {}) {
     getLoadState: (key: string) =>
       items[Number(key.slice(1))].state ?? 'loaded',
     isWhole: !chart.zoom,
+    end: NOW + (chart.end ?? 48) * HOUR,
     now: NOW + (chart.now ?? 0) * HOUR,
     runs: items.some(({ run }) => run) ? runs : [],
     getDigits: () => chart.digits ?? 1,
@@ -135,14 +141,26 @@ function findAll(items: TestSeries[], chart: TestChart = {}) {
 }
 
 const find = (items: TestSeries[], chart?: TestChart) =>
-  findAll(items, chart).map(({ id, value, time, digits, kind }) => ({
-    series: Number.parseInt(id, 10),
-    value: value.toFixed(digits),
-    hour: (time - NOW) / HOUR,
-    kind,
-  }))
+  findAll(items, chart)
+    .filter(({ isShown }) => isShown)
+    .map(({ id, value, time, digits, kind }) => ({
+      series: Number.parseInt(id, 10),
+      value: value.toFixed(digits),
+      hour: (time - NOW) / HOUR,
+      kind,
+    }))
 
 const HIGHEST = { series: 0, value: '5.0', hour: 20, kind: 'highest' }
+
+describe('sliceFrom', () => {
+  it('gives the same values until the time passes one', () => {
+    const data = [0, 1, 2].map((hour) => ({ x: at(hour), y: hour, flag: '0' }))
+    const later = sliceFrom(data as never, NOW + 60_000)
+    expect(later).toEqual(data.slice(1))
+    expect(sliceFrom(data as never, NOW + 120_000)).toBe(later)
+    expect(sliceFrom(data as never, NOW + HOUR + 1)).toEqual(data.slice(2))
+  })
+})
 
 describe('getHighestAhead', () => {
   it('has the highest value and its time', () => {
@@ -158,37 +176,102 @@ describe('getHighestAhead', () => {
   })
 
   describe('after zooming in', () => {
-    const items = [{}]
+    const items: TestSeries[] = [{ forecastDate: -2 }]
     const known = findAll(items)
+    const inView: [number, number] = [15, 30]
 
     it('still has the highest value of the whole period', () => {
-      expect(find(items, { zoom: [15, 30], known })).toEqual([HIGHEST])
-      // Of the values in view the last one is the highest, and not of all
-      expect(find(items, { zoom: [0, 10], known })).toEqual([HIGHEST])
-      expect(find(items, { zoom: [-20, -10], known })).toEqual([HIGHEST])
+      expect(find(items, { zoom: inView, known })).toEqual([HIGHEST])
+    })
+
+    it('only knows it while the values do not have its time', () => {
+      for (const zoom of [
+        [0, 10],
+        [-20, -10],
+        [-90, -80],
+      ] as [number, number][]) {
+        const chart = { zoom, known }
+        expect(find(items, chart)).toEqual([])
+        const later = { zoom: inView, known: findAll(items, chart) }
+        expect(find(items, later)).toEqual([HIGHEST])
+      }
+      const without = findAll(items, { zoom: inView, known, resources: {} })
+      expect(without.map(({ isShown }) => isShown)).toEqual([false])
     })
 
     it('has nothing when that is not known', () => {
-      expect(find(items, { zoom: [15, 30] })).toEqual([])
+      expect(find(items, { zoom: inView })).toEqual([])
     })
 
     it('has nothing when there are other values now', () => {
       const other = (values: Values) =>
-        find([{ values }], { zoom: [15, 30], known })
+        findAll([{ ...items[0], values }], { zoom: inView, known })
       expect(other(peak(6))).toEqual([])
       expect(other(peak(4))).toEqual([])
+      expect(other((hour) => (hour === 20 ? null : peak(5)(hour)))).toEqual([])
     })
 
     it('has nothing when now has passed it', () => {
-      expect(find(items, { zoom: [15, 30], known, now: 21 })).toEqual([])
+      expect(findAll(items, { zoom: inView, known, now: 21 })).toEqual([])
+    })
+
+    it('forgets it with another forecast, also when that is lower and elsewhere', () => {
+      const newer = [{ forecastDate: 1, values: peak(2) }]
+      const chart: TestChart = { zoom: [0, 10], known }
+      expect(findAll(newer, chart)).toEqual([])
+      // Then the part with the old peak is asked, which fails
+      const failed = { ...chart, known: findAll(newer, chart) }
+      expect(findAll(newer, failed)).toEqual([])
+    })
+
+    it('forgets it with another forecast of the same value there', () => {
+      const higher: Values = (hour) => (hour === 40 ? 9 : peak(5)(hour))
+      const newer = [{ forecastDate: 1, values: higher }]
+      expect(findAll(newer, { zoom: inView, known })).toEqual([])
+      expect(find(newer)).toEqual([{ ...HIGHEST, value: '9.0', hour: 40 }])
+    })
+
+    it('forgets it with another run of the same forecast date', () => {
+      const run = (index: number) => [{ run: index, forecastDate: -2 }]
+      const first = findAll(run(2))
+      const current = [true, true]
+      const chart = { zoom: inView, known: first, current }
+      expect(find(run(2), chart)).toEqual([HIGHEST])
+      expect(findAll(run(1), chart)).toEqual([])
+    })
+
+    it('forgets it with any other values when there is no forecast date', () => {
+      const undated: TestSeries[] = [{}]
+      const before = findAll(undated)
+      const chart = { zoom: inView, known: before }
+      expect(findAll(undated, chart)).toEqual([])
+      const [{ request, origin }] = before
+      const same = { header: { unit: 'm3/s' }, data: origin.values }
+      const resources = { [request]: same as unknown as Series }
+      expect(find(undated, { ...chart, resources })).toEqual([HIGHEST])
+    })
+
+    it('forgets it with a longer period, or one that ends before it', () => {
+      const chart = { zoom: inView, known }
+      expect(find(items, { ...chart, end: 48.5 })).toEqual([HIGHEST])
+      expect(findAll(items, { ...chart, end: 72 })).toEqual([])
+      expect(findAll(items, { ...chart, end: 19 })).toEqual([])
     })
   })
 
-  it('is as before while the same values load again', () => {
-    const items: TestSeries[] = [{ state: 'loading' }]
-    expect(find(items)).toEqual([])
-    expect(find(items, { known: findAll([{}]) })).toEqual([HIGHEST])
-  })
+  it.each<LoadState>(['loading', 'failed'])(
+    'has nothing while the whole period is %s',
+    (state) => {
+      const items: TestSeries[] = [{ forecastDate: -2 }]
+      const waiting = [{ ...items[0], state }]
+      const known = findAll(items)
+      expect(find(waiting, { known })).toEqual([])
+      expect(findAll(waiting, { known, end: 96 })).toEqual([])
+      // Back to the zoom it had
+      const later = findAll(waiting, { known })
+      expect(find(items, { zoom: [15, 30], known: later })).toEqual([HIGHEST])
+    },
+  )
 
   it('says when it still rises at the end', () => {
     expect(find([{ to: 18 }])).toEqual([
@@ -271,11 +354,19 @@ describe('getHighestAhead', () => {
   })
 
   it.each<[string, number[], string[], string | undefined, number]>([
-    ['names for low water', [2, 3], ['Low', 'Very low'], undefined, 0],
+    ['the name "low"', [2, 3], ['Low', 'laag'], undefined, 0],
+    ['names for low water', [2], ['Extreme low-water level'], undefined, 0],
     ['Dutch names', [2, 3], ['Laagwater', 'Zeer lage afvoer'], undefined, 0],
     ['German names', [2], ['Niedrigwasser'], undefined, 0],
     ['a group for low water', [2, 3], ['A', 'B'], 'Drought', 0],
-    ['"min" as a word', [2, 3], ['Q min', 'Minimum'], undefined, 0],
+    ['French names', [2, 3], ['Étiage', 'Sécheresse'], undefined, 0],
+    ['the group "Low"', [2], ['A'], 'Low', 0],
+    ['a low quay', [0.2], ['Lage kade'], undefined, 1],
+    ['a low bank', [0.2], ['Lower bank'], undefined, 1],
+    ['a low area', [0.2], ['Low-lying area'], undefined, 1],
+    ['a group of low areas', [0.2], ['A'], 'Low-lying areas', 1],
+    ['a minimum', [0.2], ['Minimum'], undefined, 1],
+    ['a wind direction', [0.2], ['NW bank'], undefined, 1],
     ['levels for high water', [0.2], ['High water'], undefined, 1],
     ['low and high water', [0.2, 6], ['Low', 'High'], undefined, 1],
     ['levels without such names', [2, 6], ['A', 'B'], undefined, 1],
@@ -352,6 +443,15 @@ describe('getHighestAhead', () => {
       expect(getSeries([design, { ...current, values: falling }])).toEqual([])
       expect(getSeries([design, { forecastDate: -2 }])).toEqual([1])
       expect(getSeries([design])).toEqual([0])
+    })
+
+    it('has no line for reference beside a series without values', () => {
+      const design = { values: peak(9) }
+      const empty = { from: 1, to: 0 }
+      expect(getSeries([design, empty])).toEqual([])
+      expect(getSeries([design, { ...empty, forecastDate: -2 }])).toEqual([])
+      expect(getSeries([design, { ...empty, state: 'loading' }])).toEqual([])
+      expect(getSeries([design, { to: -2 }])).toEqual([0])
     })
 
     it('has the newest forecast when there are only forecast dates', () => {

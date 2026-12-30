@@ -1018,10 +1018,9 @@ const runLabels = useRunLabels(plot, {
   enabled: () => isTimeAxis.value,
 })
 /** After zooming in, only the values in view are asked again */
-function hasWholePeriod(now: number) {
+function hasWholePeriod(now: number, end: number) {
   const period = props.loadStatus?.period
   if (!period) return true
-  const end = Number(configuredDomain()?.[1] ?? period[1])
   const [from, until] = period.map(Number)
   return from <= now && until >= end - 60_000
 }
@@ -1029,13 +1028,15 @@ const { labels: highestLabels } = useHighestLabels(plot, {
   source: () => {
     const now = nowMinute.value
     if (!isGlance.value || now === undefined) return undefined
+    const end = Number(configuredDomain()?.[1] ?? props.loadStatus?.period?.[1])
     return {
       config: props.config,
       resources: props.series,
       levels: thresholds.levels.value,
       legendItems: legend.value.items,
       getLoadState,
-      isWhole: hasWholePeriod(now),
+      isWhole: hasWholePeriod(now, end),
+      end,
       now,
       runs: props.imageRuns,
       forecastLegend: props.forecastLegend,

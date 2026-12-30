@@ -1,7 +1,7 @@
 import { isValue } from '@/lib/charts/dataFromResources'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
 import { getLegendRunIndexes, getRunIndex } from '@/lib/runs/displayRuns'
-import { getSeriesRuns } from '@/lib/runs/seriesRuns'
+import { getSeriesRuns, type SeriesRun } from '@/lib/runs/seriesRuns'
 import {
   createSeriesLookup,
   getSeriesUnit,
@@ -33,6 +33,17 @@ import { isSameValue, getLevelGroups } from './thresholdGroups'
 import type { ThresholdLevel } from './thresholds'
 import { getYScaleId, getYScales } from './yScales'
 
+/** Of which values a highest value is, to know later if it still is */
+interface Origin {
+  /** The key of the run of its series */
+  run?: string
+  /** In the header of the values */
+  forecastDate?: number
+  values: SeriesData[]
+  /** The end of the whole period */
+  end: number
+}
+
 /** The highest value of a forecast from now on, for a label in the plot */
 export interface HighestAhead extends ValueAt {
   /** That of the first mark of the series */
@@ -46,6 +57,12 @@ export interface HighestAhead extends ValueAt {
    * - `rising`: the last value, after which it goes on to rise
    */
   kind: 'highest' | 'about' | 'rising'
+  /**
+   * False for one that is only remembered: the values that are there now do not
+   * have its time, or are not yet those of the whole period
+   */
+  isShown: boolean
+  origin: Origin
 }
 
 export interface HighestAheadOptions extends Omit<
@@ -58,31 +75,50 @@ export interface HighestAheadOptions extends Omit<
    * after zooming in, as then only those in view are asked again.
    */
   isWhole: boolean
+  /** The end of the whole period, in milliseconds */
+  end: number
 }
 
 const MAX_LABELS = 2
+/** A period that moves with the time ends somewhat later all the time */
+const MOST_LATER = 3_600_000
 
-/** How a word for low or high water starts, as "laagwater", and whole words */
-const LOW = {
-  starts: ['drought', 'laag', 'droog', 'niedrig', 'minim', 'lowwater'],
-  words:
-    'low lower lowest dry min lage lagere laagste nw mnw nnw lw olr olw trocken trockenheit'.split(
-      ' ',
-    ),
-}
-const HIGH = {
-  starts: ['high', 'flood', 'upper', 'max', 'hoog', 'hoge', 'hoch', 'höchst'],
-  words: ['hw', 'mhw', 'hhw'],
-}
+/** How words for low water start, without accents; " " is the start of a word */
+const LOW_WATER = [
+  ...[' low water', ' lowwater', ' low flow', ' low discharge', ' drought'],
+  ...['laagwater', ' laag water', ' lage waterstand', ' lage afvoer'],
+  ...[' droogte', 'niedrigwasser', ' niedriger wasser', ' niedrigabfluss'],
+  ...['trockenheit', ' durre', ' etiage', ' basses eaux', ' secheresse'],
+  ...[' estiaje', ' sequia'],
+]
+/** Only as a whole name: "Low-lying area" and "Lage kade" are places */
+const LOW_NAMES = new Set('low laag niedrig nw mnw nnw lw olr olw'.split(' '))
+const HIGH_WORDS = ['high', 'flood', 'upper', 'max', 'hoog', 'hoge', 'hoch']
 
-const hasWord = (text: string, { starts, words }: typeof LOW) =>
+/** Its words in lower case and without accents, each after a space */
+const toWords = (text: string) =>
   text
+    .normalize('NFD')
+    .replaceAll(/\p{M}/gu, '')
     .toLowerCase()
     .split(/[^\p{L}]+/u)
-    .some(
-      (word) =>
-        words.includes(word) || starts.some((start) => word.startsWith(start)),
-    )
+    .filter((word) => word !== '')
+    .map((word) => ` ${word}`)
+    .join('')
+
+/** Whether the name of a level or of its group says that it is for low water */
+function saysLowWater(text: string): boolean {
+  const all = toWords(text)
+  return (
+    LOW_NAMES.has(text.trim().toLowerCase()) ||
+    LOW_WATER.some((words) => all.includes(words))
+  )
+}
+
+function saysHigh(text: string): boolean {
+  const all = toWords(text)
+  return HIGH_WORDS.some((word) => all.includes(` ${word}`))
+}
 
 /**
  * Whether a high value is no danger, as all levels are for low water. FEWS does
@@ -97,9 +133,7 @@ function hasOnlyLowLevels(
     levels.length > 0 &&
     levels.every((level) => {
       const texts = [level.name, ...getGroupNames(level)]
-      const says = (words: typeof LOW) =>
-        texts.some((text) => hasWord(text, words))
-      return says(LOW) && !says(HIGH)
+      return texts.some(saysLowWater) && !texts.some(saysHigh)
     })
   )
 }
@@ -114,46 +148,40 @@ interface Forecast {
   isCurrent?: boolean
 }
 
-/** By series; undefined for one that is not of a forecast, as far as known */
-function getForecasts({
-  config,
-  resources,
-  runs = [],
-  forecastLegend,
-  getLoadState,
-  now,
-}: HighestAheadOptions): (Forecast | undefined)[] {
+/**
+ * By series. Undefined for one that is not of a forecast as far as known, and
+ * unknown for one without values that say so.
+ */
+function getForecasts(
+  { config, resources, forecastLegend, getLoadState, now }: HighestAheadOptions,
+  seriesRuns: (SeriesRun | undefined)[],
+): (Forecast | 'unknown' | undefined)[] {
   const getSeries = createSeriesLookup(resources)
   const legendIndexes = getLegendRunIndexes(forecastLegend)
-  const seriesRuns = getSeriesRuns(
-    config.series,
-    getSeries,
-    runs,
-    forecastLegend,
-  )
+  const getValues = (item: ChartSeries) =>
+    item.dataResources
+      .flatMap((key) => getResources(key, resources))
+      .flatMap(({ data }) => (data?.length ? [data] : []))
   /** The import of measurements is a task run as well */
-  const isOfBefore = (item: ChartSeries) => {
-    const all = item.dataResources.flatMap((key) =>
-      getResources(key, resources),
-    )
-    const isLoaded = item.dataResources.every(
-      (key) => getLoadState(key) === 'loaded',
-    )
-    const hasLater = all.some(({ data }) => Number(data?.at(-1)?.x) > now)
-    return isLoaded && all.length > 0 && !hasLater
-  }
-  return config.series.map((item, place): Forecast | undefined => {
+  const isOfBefore = (item: ChartSeries, values: SeriesData[][]) =>
+    values.length > 0 &&
+    item.dataResources.every((key) => getLoadState(key) === 'loaded') &&
+    values.every((data) => !(Number(data.at(-1)!.x) > now))
+  return config.series.map((item, place) => {
     const seriesRun = seriesRuns[place]
     const date = getSeries(item)?.header.forecastDate?.getTime()
     const index = seriesRun?.run?.index ?? getRunIndex(item, legendIndexes)
-    if (index === undefined && isOfBefore(item)) return undefined
-    if (!seriesRun)
-      return date === undefined
-        ? undefined
-        : { key: `T0 ${date}`, isRun: false, index, t0: date }
-    const { key, run } = seriesRun
-    const t0 = run?.t0.getTime() ?? date
-    return { key, isRun: true, index, t0, isCurrent: run?.isCurrent }
+    const values = getValues(item)
+    if (index === undefined && isOfBefore(item, values)) return undefined
+    if (seriesRun) {
+      const { key, run } = seriesRun
+      const t0 = run?.t0.getTime() ?? date
+      return { key, isRun: true, index, t0, isCurrent: run?.isCurrent }
+    }
+    if (date !== undefined)
+      return { key: `T0 ${date}`, isRun: false, index, t0: date }
+    const hasNone = values.length === 0 && item.dataResources.length > 0
+    return hasNone && item.type !== 'dummy' ? 'unknown' : undefined
   })
 }
 
@@ -230,18 +258,35 @@ function findHighest(
 }
 
 /**
- * Whether a highest value from before zooming in still is one, as far as the
- * values that are there now can tell
+ * Whether the values that are there now are of the same forecast as the ones of
+ * a remembered result. Without a forecast date any other values can be of
+ * another one.
  */
-function isStillHighest({ value, time }: ValueAt, data: SeriesData[]): boolean {
+const isSameForecast = (before: Origin, now: Omit<Origin, 'end'>) =>
+  before.run === now.run &&
+  before.forecastDate === now.forecastDate &&
+  (now.forecastDate !== undefined || before.values === now.values)
+
+/** Whether it is the highest value of a period that ends then as well */
+const isOfPeriod = ({ time, origin }: HighestAhead, end: number) =>
+  time <= end && end - origin.end <= MOST_LATER
+
+/**
+ * What the values that are there now say about a highest value from before
+ * zooming in: that it is there, that it is not, or nothing, as they are of
+ * another time.
+ */
+function checkHighest(
+  { value, time }: ValueAt,
+  data: SeriesData[],
+): 'there' | 'other' | 'unknown' {
   const scan = scanLevel(data, NO_LEVEL)
-  if (!scan) return true
-  if (scan.max > value && !isSameValue(scan.max, value)) return false
-  if (time < scan.first || time > scan.last) return true
-  return data.some(
-    (event) =>
-      Number(event.x) === time && isValue(event) && isSameValue(event.y, value),
-  )
+  if (scan && scan.max > value && !isSameValue(scan.max, value)) return 'other'
+  const event = data.find(({ x }) => Number(x) === time)
+  if (event)
+    return isValue(event) && isSameValue(event.y, value) ? 'there' : 'other'
+  const isAround = scan !== undefined && time >= scan.first && time <= scan.last
+  return isAround ? 'other' : 'unknown'
 }
 
 /** "4.0" would be on a level of 4 that is not reached */
@@ -289,7 +334,8 @@ function getMember(
  * expected now. Two at most: the highest ones of each axis.
  *
  * @param known - The result before this one: after zooming in, the values that
- *   are there do not say what the highest one of the whole period is.
+ *   are there do not say what the highest one of the whole period is. It is
+ *   dropped when they are of another run or forecast date.
  */
 export function getHighestAhead(
   options: HighestAheadOptions,
@@ -301,29 +347,64 @@ export function getHighestAhead(
   const groups = getLevelGroups(levels, resources)
   const getGroupNames = ({ id }: ThresholdLevel) =>
     (groups.get(id) ?? []).map(({ name }) => name)
-  const forecasts = getForecasts(options)
-  const hasForecasts = forecasts.some((forecast) => forecast !== undefined)
-  const currentKeys = getCurrentKeys(
-    forecasts.filter((forecast) => forecast !== undefined),
+  const seriesRuns = getSeriesRuns(
+    config.series,
+    createSeriesLookup(resources),
+    options.runs ?? [],
+    options.forecastLegend,
   )
-  const isCurrent = (index: number) =>
-    !hasForecasts || currentKeys.has(forecasts[index]?.key ?? '')
+  const forecasts = getForecasts(options, seriesRuns)
+  const knownForecasts = forecasts.filter(
+    (forecast) => forecast !== undefined && forecast !== 'unknown',
+  )
+  const currentKeys = getCurrentKeys(knownForecasts)
+  // The one without values can be the forecast, and the others for reference
+  const isUnclear = options.isWhole && forecasts.includes('unknown')
+  function isCurrent(index: number) {
+    if (knownForecasts.length === 0) return !isUnclear
+    const forecast = forecasts[index]
+    return typeof forecast === 'object' && currentKeys.has(forecast.key)
+  }
   const seen = new Set<string>()
 
-  function getOwn(item: ChartSeries, id: string, digits: number) {
-    const [request] = item.dataResources
-    if (options.isWhole && options.getLoadState(request) === 'loaded') {
-      const found = getMember(item, options)
-      return (
-        found && findHighest(found.member, found.data, found.all, now, digits)
-      )
-    }
-    const before = known.find(
-      (one) => one.id === id && one.request === request && one.time >= now,
-    )
+  type Own = Pick<
+    HighestAhead,
+    'value' | 'time' | 'kind' | 'isShown' | 'origin'
+  >
+
+  function getRemembered(id: string, request: string, run?: string) {
+    const before = known.find((one) => one.id === id && one.request === request)
+    if (!before || before.time < now || !isOfPeriod(before, options.end))
+      return undefined
     const [series] = getResources(request, resources)
-    const data = sliceFrom(series?.data ?? [], now)
-    return before && isStillHighest(before, data) ? before : undefined
+    if (!series) return { ...before, isShown: false }
+    const values = series.data ?? []
+    const forecastDate = series.header.forecastDate?.getTime()
+    if (!isSameForecast(before.origin, { run, forecastDate, values }))
+      return undefined
+    const found = checkHighest(before, sliceFrom(values, now))
+    if (found === 'other') return undefined
+    // Those of a shorter period say nothing about the rest of the whole one
+    return { ...before, isShown: found === 'there' && !options.isWhole }
+  }
+
+  function getOwn(
+    item: ChartSeries,
+    index: number,
+    id: string,
+    digits: number,
+  ): Own | undefined {
+    const [request] = item.dataResources
+    const run = seriesRuns[index]?.key
+    if (!options.isWhole || options.getLoadState(request) !== 'loaded')
+      return getRemembered(id, request, run)
+    const found = getMember(item, options)
+    if (!found) return undefined
+    const { member, data, all } = found
+    const highest = findHighest(member, data, all, now, digits)
+    const forecastDate = member.series.header.forecastDate?.getTime()
+    const origin = { run, forecastDate, values: all, end: options.end }
+    return highest && { ...highest, isShown: true, origin }
   }
 
   const found = config.series.flatMap((item, index): HighestAhead[] => {
@@ -340,11 +421,10 @@ export function getHighestAhead(
 
     const id = `${index}:${item.id}`
     const baseDigits = options.getDigits(item.options.y.axisIndex)
-    const highest = getOwn(item, id, baseDigits)
+    const highest = getOwn(item, index, id, baseDigits)
     if (!highest) return []
     const digits = getDigitsBeside(highest, baseDigits, ownLevels)
-    const { value, time } = highest
-    return [{ id, request, yScale, value, time, digits, kind: highest.kind }]
+    return [{ ...highest, id, request, yScale, digits }]
   })
 
   /** The number of others of its axis that get higher */

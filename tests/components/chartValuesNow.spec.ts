@@ -36,6 +36,10 @@ interface TestSeries {
   parameter?: string
   thresholds?: { value: number; label: string; color: string }[]
   lineStyle?: string
+  /** The hour of its forecast date */
+  forecastDate?: number
+  /** What a request gets in place of the values */
+  answer?: 'none' | 'error'
 }
 
 /** One peak on 1 January at 22:00 */
@@ -59,15 +63,14 @@ const MEASURED: TestSeries = {
   value: () => 0.7,
 }
 
-async function display(page: Page, series: TestSeries[]) {
-  // Now does not move
-  await page.clock.setFixedTime(NOW)
+/** The answers of the webservice from now on */
+async function answerWith(page: Page, series: TestSeries[]) {
   const at = (hour: number) => {
     const time = new Date(START + hour * HOUR).toISOString()
     return { date: time.slice(0, 10), time: time.slice(11, 19) }
   }
   await page.unroute('**/story-fews/**')
-  await page.route('**/story-fews/**', (route) => {
+  await page.route('**/story-fews/**', async (route) => {
     const query = new URL(route.request().url()).searchParams
     const key = query.get('locationIds')!
     const isAsked = (time: number) =>
@@ -75,6 +78,8 @@ async function display(page: Page, series: TestSeries[]) {
       time <= Date.parse(query.get('endTime')!)
     const item = series[Number(key.slice(1))]
     const { from = 0, to = HOURS, step = 1, members } = item
+    if (item.answer === 'none') return
+    if (item.answer === 'error') return route.fulfill({ status: 500 })
     return route.fulfill({
       json: {
         timeSeries: Array.from({ length: members ?? 1 }, (_, member) => ({
@@ -91,6 +96,9 @@ async function display(page: Page, series: TestSeries[]) {
             missVal: '-999',
             startDate: at(from),
             endDate: at(to),
+            ...(item.forecastDate !== undefined && {
+              forecastDate: at(item.forecastDate),
+            }),
             ...(members && {
               ensembleId: 'made-up',
               ensembleMemberIndex: `${member}`,
@@ -114,6 +122,13 @@ async function display(page: Page, series: TestSeries[]) {
       },
     })
   })
+}
+
+/** A display configuration, and the answers of the webservice for it */
+async function display(page: Page, series: TestSeries[]) {
+  // Now does not move
+  await page.clock.setFixedTime(NOW)
+  await answerWith(page, series)
   return series.map(({ name, lineStyle, thresholds }, index) => ({
     request: `s${index}`,
     legend: name,
@@ -464,50 +479,175 @@ test('has a label in a flood, above all levels', async ({ mount, page }) => {
   await expect(label(page)).toHaveText(PEAK_TEXT)
 })
 
+/** At 60% of the period */
+const EARLY_TEXT = '5.30 · 1 Jan, 00:00'
+const EARLY: TestSeries = {
+  ...FORECAST,
+  value: shifted(-22),
+  forecastDate: 60,
+}
+const resetZoom = (page: Page) => page.locator('.chart-reset-zoom')
+
+/** Three times as large, around a part of the width */
+async function zoomAt(page: Page, middle: number) {
+  const fingers = await useFingers(page)
+  await fingers.drag(
+    [await place(page, middle - 0.03), await place(page, middle + 0.03)],
+    [await place(page, middle - 0.09), await place(page, middle + 0.09)],
+  )
+  await expect(resetZoom(page)).toBeVisible()
+}
+
+/** The number of requests until now */
+function countRequests(page: Page) {
+  let count = 0
+  page.on('request', (request) => {
+    if (request.url().includes('/story-fews/')) count++
+  })
+  return () => count
+}
+
 for (const loadsZoom of [false, true]) {
   test(`is the highest of the whole period, also zoomed in${loadsZoom ? ' with other values' : ''}`, async ({
     mount,
     page,
   }) => {
     await page.setViewportSize(WIDE_VIEWPORT)
-    // At 60% of the period
-    const text = '5.30 · 1 Jan, 00:00'
-    const items = await display(page, [
-      { ...FORECAST, value: shifted(-22) },
-      MEASURED,
-    ])
-    const asked: string[] = []
-    page.on('request', (request) => {
-      if (request.url().includes('/story-fews/')) asked.push(request.url())
-    })
+    const items = await display(page, [EARLY, MEASURED])
+    const getCount = countRequests(page)
     // The request after a zoom waits for a clock that goes on
     if (loadsZoom) await page.clock.install({ time: NOW })
     await mount(story, { ...wide, items, loadsZoom })
-    await expect(label(page)).toHaveText(text)
-    const fingers = await useFingers(page)
-    const reset = page.locator('.chart-reset-zoom')
-    const pinch = async (middle: number) => {
-      const count = asked.length
-      await fingers.drag(
-        [await place(page, middle - 0.03), await place(page, middle + 0.03)],
-        [await place(page, middle - 0.09), await place(page, middle + 0.09)],
-      )
-      await expect(reset).toBeVisible()
-      if (loadsZoom)
-        await expect.poll(() => asked.length).toBeGreaterThan(count)
+    await expect(label(page)).toHaveText(EARLY_TEXT)
+    const zoom = async (middle: number) => {
+      const count = getCount()
+      await zoomAt(page, middle)
+      if (loadsZoom) await expect.poll(getCount).toBeGreaterThan(count)
       await page.waitForTimeout(500)
       await settle(page)
     }
     // It is out of view: the last value in view still rises, but is no highest
-    await pinch(0.3)
+    await zoom(0.3)
     await expect(label(page)).toHaveCount(0)
-    await reset.tap()
-    await expect(label(page)).toHaveText(text)
+    await resetZoom(page).tap()
+    await expect(label(page)).toHaveText(EARLY_TEXT)
     // It is in view, beside the button to reset the zoom
-    await pinch(0.8)
-    await expect(label(page)).toHaveText(text)
+    await zoom(0.8)
+    await expect(label(page)).toHaveText(EARLY_TEXT)
   })
 }
+
+test.describe('new values while zoomed in', () => {
+  /** Zoomed in, with the values of that part */
+  async function setUp(
+    page: Page,
+    mount: (
+      story: string,
+      props: object,
+    ) => Promise<{
+      update: (props: object) => Promise<void>
+    }>,
+    forecast: TestSeries,
+    middle: number,
+  ) {
+    await page.setViewportSize(WIDE_VIEWPORT)
+    const items = await display(page, [forecast])
+    const getCount = countRequests(page)
+    await page.clock.install({ time: NOW })
+    const props = { ...wide, items, loadsZoom: true }
+    const component = await mount(story, props)
+    await expect(label(page)).toHaveText(EARLY_TEXT)
+    await zoomAt(page, middle)
+    await expect.poll(getCount).toBe(2)
+    await page.waitForTimeout(500)
+    await settle(page)
+
+    const refresh = async (newer: TestSeries) => {
+      await answerWith(page, [newer])
+      const count = getCount()
+      await component.update({ ...props, refreshedAt: NOW })
+      await expect.poll(getCount).toBeGreaterThan(count)
+      await page.waitForTimeout(500)
+      await settle(page)
+    }
+    return { refresh, getCount }
+  }
+
+  for (const answer of ['none', 'error'] as const) {
+    test(`the old peak has no label when its part is asked again: ${answer}`, async ({
+      mount,
+      page,
+    }) => {
+      const { refresh, getCount } = await setUp(page, mount, EARLY, 0.3)
+      const newer = { ...EARLY, value: wave(2), forecastDate: 61 }
+      await refresh(newer)
+      await answerWith(page, [{ ...newer, answer }])
+      const count = getCount()
+      const box = (await plot(page).boundingBox())!
+      const y = box.y + box.height + 12
+      const fingers = await useFingers(page)
+      await fingers.drag(
+        [{ x: box.x + 0.95 * box.width, y }],
+        [{ x: box.x + 0.05 * box.width, y }],
+      )
+      await expect.poll(getCount).toBeGreaterThan(count)
+      await page.waitForTimeout(500)
+      await expect(label(page)).toHaveCount(0)
+    })
+  }
+
+  test('a higher value out of view takes the label away', async ({
+    mount,
+    page,
+  }) => {
+    const { refresh } = await setUp(page, mount, EARLY, 0.8)
+    await expect(label(page)).toHaveText(EARLY_TEXT)
+    const value = (hour: number) => (hour === 115 ? 9 : EARLY.value(hour))
+    await refresh({ ...EARLY, value, forecastDate: 61 })
+    await expect(label(page)).toHaveCount(0)
+  })
+
+  test('the same forecast again keeps its label', async ({ mount, page }) => {
+    const { refresh } = await setUp(page, mount, EARLY, 0.8)
+    await refresh(EARLY)
+    await expect(label(page)).toHaveText(EARLY_TEXT)
+  })
+
+  test('without a forecast date any new values take it away', async ({
+    mount,
+    page,
+  }) => {
+    const undated = { ...EARLY, forecastDate: undefined }
+    await setUp(page, mount, undated, 0.8)
+    await expect(label(page)).toHaveCount(0)
+    await resetZoom(page).tap()
+    await expect(label(page)).toHaveText(EARLY_TEXT)
+  })
+})
+
+test('has none while a longer period loads, or when that fails', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize(WIDE_VIEWPORT)
+  const items = await display(page, [EARLY])
+  const component = await mount(story, { ...wide, items })
+  await expect(label(page)).toHaveText(EARLY_TEXT)
+  for (const [day, answer] of [
+    [4, 'none'],
+    [5, 'error'],
+    [6, undefined],
+  ] as const) {
+    await answerWith(page, [{ ...EARLY, to: 200, answer }])
+    const period = [PERIOD[0], `2027-01-0${day}T00:00:00Z`]
+    const asked = page.waitForRequest('**/story-fews/**')
+    await component.update({ ...wide, items, period })
+    await asked
+    await page.waitForTimeout(300)
+    if (answer) await expect(label(page)).toHaveCount(0)
+    else await expect(label(page)).toHaveText(EARLY_TEXT)
+  }
+})
 
 test('no label moves along with a gesture, also not in the other charts', async ({
   mount,

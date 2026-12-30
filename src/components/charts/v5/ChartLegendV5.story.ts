@@ -3,14 +3,7 @@ import {
   provideHostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
 import type { TimeSeriesDisplaySubplotItem } from '@deltares/fews-pi-requests'
-import {
-  computed,
-  defineComponent,
-  h,
-  ref,
-  watchEffect,
-  type PropType,
-} from 'vue'
+import { computed, defineComponent, h, watchEffect, type PropType } from 'vue'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
@@ -54,6 +47,8 @@ export const DisplayLegend = defineComponent({
     now: { type: String, default: '' },
     /** Asks the values again of the part that is zoomed to, as a display */
     loadsZoom: { type: Boolean, default: false },
+    /** Another time asks all values again, as the display does by itself */
+    refreshedAt: { type: String, default: '' },
     /** The time of T0, marked in the charts */
     t0: { type: String, default: '' },
   },
@@ -63,7 +58,11 @@ export const DisplayLegend = defineComponent({
       getBaseUrl: () => `${location.origin}/story-fews`,
       getAuthorizationHeaders: () => Promise.resolve(new Headers()),
     })
-    provideHostRefreshContext({ systemTick: ref(undefined) })
+    provideHostRefreshContext({
+      systemTick: computed(() =>
+        props.refreshedAt ? new Date(props.refreshedAt) : undefined,
+      ),
+    })
     const group = createChartHandlersGroup()
     const systemTimeStore = useSystemTimeStore()
     watchEffect(() => {

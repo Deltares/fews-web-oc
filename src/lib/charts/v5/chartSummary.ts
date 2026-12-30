@@ -200,17 +200,18 @@ function clip(series: Series, [startTime, endTime]: [Date, Date]): Series {
 
 const laterValues = new WeakMap<
   SeriesData[],
-  { start: number; data: SeriesData[] }
+  { index: number; data: SeriesData[] }
 >()
 
+/** The same array as before until the start passes a value, as time does */
 export function sliceFrom(data: SeriesData[], start: number): SeriesData[] {
   const known = laterValues.get(data)
-  if (known?.start === start) return known.data
   const index = data.findIndex(({ x }) => x !== null && Number(x) >= start)
+  if (known?.index === index) return known.data
   let later: SeriesData[] = []
   if (index === 0) later = data
   else if (index > 0) later = data.slice(index)
-  laterValues.set(data, { start, data: later })
+  laterValues.set(data, { index, data: later })
   return later
 }
 
