@@ -142,14 +142,15 @@ async function onSave() {
     }
   } catch (error) {
     console.error('Error saving product:', error)
-    if (props.type === 'new') {
-      alertsStore.addAlert({
-        type: 'error',
-        message: t('products.createFailed'),
-      })
-      // The form stays, to try again
-      return
-    }
+    alertsStore.addAlert({
+      type: 'error',
+      message:
+        props.type === 'new'
+          ? t('products.createFailed')
+          : t('products.uploadFailed'),
+    })
+    // The form stays, to try again
+    return
   } finally {
     isSaving.value = false
   }
@@ -168,20 +169,9 @@ async function uploadProduct(
   sourceId: string | undefined,
   file: File | undefined,
 ) {
-  if (!file) {
-    console.error('No file selected for upload')
-    return
-  }
-
-  if (!areaId) {
-    console.error('No areaId provided for upload')
-    return
-  }
-
-  if (!sourceId) {
-    console.error('No sourceId provided for upload')
-    return
-  }
+  if (!file) throw new Error('No file selected for upload')
+  if (!areaId) throw new Error('No areaId provided for upload')
+  if (!sourceId) throw new Error('No sourceId provided for upload')
 
   const formInput = {
     name,

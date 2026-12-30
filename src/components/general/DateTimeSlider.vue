@@ -978,15 +978,15 @@ function schedulePlay(): void {
 }
 
 // A step stops playing, also with the keyboard and on touch screens. Without a
-// step to go to nothing changes: it also goes on following now
+// step to go to and without playing nothing changes: it goes on following now
 function onStepBackward(): void {
-  if (dateIndex.value <= 0) return
+  if (!isPlaying.value && dateIndex.value <= 0) return
   stepBackward()
   stopPlay()
 }
 
 function onStepForward(): void {
-  if (dateIndex.value >= maxIndex.value) return
+  if (!isPlaying.value && dateIndex.value >= maxIndex.value) return
   stepForward()
   stopPlay()
 }

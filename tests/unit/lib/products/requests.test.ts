@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 import { compareVersions } from '@/lib/products'
 import {
   fetchLatestArchiveProduct,
+  fetchProduct,
   postFileProduct,
   postProduct,
 } from '@/lib/products/requests'
@@ -78,4 +79,34 @@ test('takes version 10 as the latest product, not 9', async () => {
   vi.mocked(getArchiveProducts).mockResolvedValue(versions as never)
   const latest = await fetchLatestArchiveProduct('', {} as never, {})
   expect(latest?.version).toBe('10')
+})
+
+/** As `fetch` gives it, after following a redirect to `url` */
+function redirected(body: string, url: string) {
+  return Object.defineProperties(new Response(body), {
+    redirected: { value: true },
+    url: { value: url },
+  })
+}
+
+const template = { relativePathProducts: ['templates/a.html'] } as never
+const content = '/rest/fewspiservice/v1/archive/products/id?relativePath=a'
+
+test('does not take a login page for the product', async () => {
+  vi.stubGlobal('fetch', async () =>
+    redirected('<form></form>', 'https://login.test/signin?next=products'),
+  )
+  await expect(fetchProduct('https://fews.test', template)).rejects.toThrow()
+})
+
+test.each([
+  [
+    'was redirected to the same request elsewhere',
+    redirected('<p>Hi</p>', `https://other.test/fews${content}`),
+    '<p>Hi</p>',
+  ],
+  ['is empty', new Response(''), ''],
+])('takes a product that %s', async (_, response, text) => {
+  vi.stubGlobal('fetch', async () => response)
+  await expect(fetchProduct('https://fews.test', template)).resolves.toBe(text)
 })

@@ -277,8 +277,12 @@ export function usePreviousRun(options: PreviousRunOptions) {
   /** Stops, takes the pick away, closes an answer, or else searches */
   function toggle() {
     if (search.value) stop()
-    else if (pickedId.value) unpick(pickedId.value)
-    else if (failure.value && failure.value !== 'failed') stop()
+    else if (pickedId.value) {
+      // The series stays for the next press: without the pick another one can
+      // be chosen by default
+      chosen.value = choice.value!.value
+      unpick(pickedId.value)
+    } else if (failure.value && failure.value !== 'failed') stop()
     else void find()
   }
 

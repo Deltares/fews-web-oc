@@ -219,6 +219,14 @@ export async function fetchProductBlob(
   baseUrl: string,
   metaData: ProductMetaDataType,
 ): Promise<Blob> {
+  const response = await requestProduct(baseUrl, metaData)
+  return await response.blob()
+}
+
+async function requestProduct(
+  baseUrl: string,
+  metaData: ProductMetaDataType,
+): Promise<Response> {
   const url = getProductURL(baseUrl, metaData)
   const transformRequest = createTransformRequestFn()
   const request = await transformRequest(new Request(url, {}))
@@ -229,16 +237,26 @@ export async function fetchProductBlob(
     throw new Error(msg || 'Failed to send request.')
   }
 
-  return await response.blob()
+  return response
 }
 
-/** Fetches a product as text, see `fetchProductBlob` */
+/**
+ * Fetches a product as text, to save it again, as from a template. Unlike
+ * `fetchProductBlob` it throws when the request ended on another page, such as
+ * one to sign in, which would be saved as the product.
+ */
 export async function fetchProduct(
   baseUrl: string,
   metaData: ProductMetaDataType,
 ): Promise<string> {
-  const blob = await fetchProductBlob(baseUrl, metaData)
-  return await blob.text()
+  const response = await requestProduct(baseUrl, metaData)
+  const isElsewhere =
+    response.redirected &&
+    !new URL(response.url).pathname.endsWith('/archive/products/id')
+  if (isElsewhere) {
+    throw new Error('The request for the product was sent to another page.')
+  }
+  return await response.text()
 }
 
 function isNewer(a: ProductMetaDataType, b: ProductMetaDataType): boolean {

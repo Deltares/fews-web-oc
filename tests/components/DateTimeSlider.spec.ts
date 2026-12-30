@@ -1371,5 +1371,26 @@ test.describe('what is a chosen time', () => {
       await expect(held).toHaveText('false')
       await expect(byHand).toHaveText('0')
     })
+
+    test(`${key} with no step to go to stops playing`, async ({
+      mount,
+      page,
+    }) => {
+      // Waiting for the picture it is playing, and stays at this step
+      const component = await mount(story, { now, isLoading: true })
+      const { play, pause, selected, busy } = controls(component)
+      const stops = [
+        () => page.keyboard.press(key),
+        () => component.getByRole('button', { name: button }).click(),
+      ]
+      for (const stop of stops) {
+        await play.click()
+        await expect(pause).toBeVisible()
+        await stop()
+        await expect(play).toBeVisible()
+        await expect(busy).toHaveText('false')
+        await expect(selected).toHaveText(at(hour))
+      }
+    })
   }
 })

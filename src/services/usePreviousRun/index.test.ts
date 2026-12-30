@@ -137,6 +137,11 @@ describe('usePreviousRun', () => {
     await second.press()
     expect(picks()).toEqual([])
     expect(mocks.find).toHaveBeenCalledTimes(1)
+
+    // On again: for the same series, not for the one chosen by default
+    await second.press()
+    expect(mocks.find.mock.calls[1][1]).toBe('now-level')
+    expect(picks()).toEqual(['before-level'])
   })
 
   it('has no second copy of a run that is picked already', async () => {

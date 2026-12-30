@@ -75,7 +75,26 @@ function isSameProductMetaData(
   return true
 }
 
+/**
+ * Keeps a saved product in this browser, to show it while the server does not
+ * list it yet. It is saved already, so a failure here, such as a full storage,
+ * is none of the save.
+ */
 export function storeLocalProductsMetaData(
+  product: PostResponse,
+  options?: {
+    content?: string
+    file?: File
+  },
+) {
+  try {
+    addLocalProductsMetaData(product, options)
+  } catch (error) {
+    console.warn('The saved product is not kept in this browser', error)
+  }
+}
+
+function addLocalProductsMetaData(
   product: PostResponse,
   options?: {
     content?: string
