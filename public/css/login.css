@@ -8,8 +8,9 @@
   display: flex;
 }
 
+/* Where the small one, of 2560px wide, would have too few pixels */
 @media only screen and (min-width: 2561px),
-  only screen and (min-width: 1281px) and (min-device-pixel-ratio: 2) {
+  only screen and (min-width: 1281px) and (min-resolution: 2dppx) {
   .weboc-login__main {
     background-image: url('../images/D111-103_getijdenland.jpg');
   }

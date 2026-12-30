@@ -295,6 +295,25 @@ test.describe('login view', () => {
   })
 })
 
+for (const { width, deviceScaleFactor, image } of [
+  { width: 1440, deviceScaleFactor: 1, image: 'getijdenland_small' },
+  { width: 1280, deviceScaleFactor: 2, image: 'getijdenland_small' },
+  { width: 1440, deviceScaleFactor: 2, image: 'getijdenland' },
+  { width: 2570, deviceScaleFactor: 1, image: 'getijdenland' },
+]) {
+  test.describe(`login view of ${width}px at ${deviceScaleFactor}x`, () => {
+    test.use({ viewport: { width, height: 800 }, deviceScaleFactor })
+
+    test('has a background with enough pixels', async ({ mount }) => {
+      const component = await mount('branding/Branding/Login')
+      await expect(component.getByTestId('login-main')).toHaveCSS(
+        'background-image',
+        new RegExp(String.raw`_${image}\.jpg`),
+      )
+    })
+  })
+}
+
 // Screenshots of the app bar and login view, default and branded, in both
 // themes. Linux baselines, like ui/Style.spec.ts; update them with
 // `npm run test:component:screenshots`.
