@@ -315,19 +315,41 @@ test.describe('a page with charts', () => {
       expect((await navigation.boundingBox())!.x).toBe(0)
     }).toPass()
     const { areas } = await measureTouchAreas(navigation)
-    // The rows of the tree are 40px: over the full width, next to each other
-    const isRow = ({ name }: { name: string }) => /Inland|Coastal/.test(name)
-    const rows = areas.filter(isRow)
-    expect(rows.length).toBeGreaterThanOrEqual(2)
-    for (const { width, height } of rows) {
-      expect(height).toBeGreaterThanOrEqual(40)
-      expect(width).toBeGreaterThanOrEqual(200)
-    }
-    const others = areas.filter((area) => !isRow(area))
+    // The names of the nodes are a stand-in for the menus below
+    const others = areas.filter(({ name }) => !/Inland|Coastal/.test(name))
     expect(others.length).toBeGreaterThanOrEqual(3)
     for (const { height } of others) expect(height).toBeGreaterThanOrEqual(43)
   })
 })
+
+for (const story of ['ColumnMenu/Links', 'TreeMenu/Tree']) {
+  test(`the rows of a menu are 44px high: ${story}`, async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount(`general/${story}`, touch)
+    const expectRows = async (names: RegExp[]) => {
+      await expect(component.getByText(names.at(-1)!)).toBeVisible()
+      await expect(async () => {
+        const report = await expectNoFaults(component)
+        for (const name of names) {
+          const { width, height } = areaOf(report, name)
+          expect(height, String(name)).toBeGreaterThanOrEqual(43)
+          expect(width, String(name)).toBeGreaterThanOrEqual(200)
+        }
+      }).toPass()
+    }
+    const closed = [/^Meteorology/, /^Manual/]
+    if (story.startsWith('Column')) await expectRows([/^Rivers/, ...closed])
+    else
+      await expectRows([/^Rivers/, /^Water levels/, /^Discharges/, ...closed])
+    if (!story.startsWith('Column')) return
+
+    // One level down, with the way back above it
+    await component.getByText('Rivers').tap()
+    await expectRows([/^Rivers/, /^Water levels/, /^Discharges/])
+  })
+}
 
 test('the side panel has a header and a footer of 44px', async ({
   mount,
@@ -380,22 +402,35 @@ test('the message board: filters, message and search', async ({
   expect((await filter.boundingBox())!.y - y).toBe(52)
 })
 
-test('the card for a message is not higher in a narrow panel', async ({
+test('the card for a message is on one line in a narrow panel', async ({
   mount,
   page,
 }) => {
   const writing = page.locator('.new-log-card')
-  for (const [width, height] of [
-    [240, 174],
-    [280, 174],
-    [300, 154],
-  ]) {
+  for (const width of [240, 260, 280, 294, 300, 358]) {
     await mount('logdisplay/LogLevelFilter/SidePanel', { ...touch, width })
     await page.getByPlaceholder('Enter log message...').tap()
     await page.getByPlaceholder('Enter log message...').fill('Text')
-    await expect.poll(() => heightOf(writing), `${width}px`).toBe(height)
-    const { covered } = await measureTouchAreas(writing)
-    expect(covered).toEqual([])
+    await expect.poll(() => heightOf(writing), `${width}px`).toBe(154)
+    const report = await expectNoFaults(writing)
+
+    // The card cuts off what is outside it
+    const card = (await writing.boundingBox())!
+    for (const name of ['Log level', 'Insert current route', 'Close']) {
+      const { box, height } = areaOf(report, name)
+      expect(height, name).toBeGreaterThanOrEqual(43)
+      expect(box.top, name).toBeGreaterThanOrEqual(card.y)
+      expect(box.right, name).toBeLessThanOrEqual(card.x + card.width)
+    }
+    // The longest name fits, but for the narrowest panel
+    if (width === 240) continue
+    const value = page.locator(
+      '.new-log-card__level [data-slot="select-value"]',
+    )
+    expect(
+      await value.evaluate((text) => text.scrollWidth - text.clientWidth),
+      `${width}px`,
+    ).toBeLessThanOrEqual(0)
   }
 })
 

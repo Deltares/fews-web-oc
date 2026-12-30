@@ -1,6 +1,7 @@
 import { defineComponent, h, ref, type Component } from 'vue'
 import ColumnMenu from './ColumnMenu.vue'
 import type { ColumnItem } from './ColumnItem'
+import { items as nodes } from './TreeMenu.story'
 
 const items: ColumnItem[] = [
   {
@@ -134,6 +135,19 @@ export const WithDeepActiveLeaf = defineComponent(() => {
       open: open.value,
       'onUpdate:open': (v: string[]) => {
         open.value = v
+      },
+    })
+})
+
+/** With links, as the nodes of a topology have */
+export const Links = defineComponent(() => {
+  const active = ref('')
+  return () =>
+    inSidebar(ColumnMenu, {
+      items: nodes,
+      active: active.value,
+      'onUpdate:active': (v: string) => {
+        active.value = v
       },
     })
 })

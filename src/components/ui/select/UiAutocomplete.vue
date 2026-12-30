@@ -268,8 +268,8 @@ function onHighlight(_value: unknown, details: { index: number }) {
   if (props.virtualized) virtualList.value?.highlight(details.index)
 }
 
-// A press on the box beside the input does nothing
-const FULL_HEIGHT = 'tw:self-stretch tw:-my-(--ui-border-width)'
+// A press on the box beside the input does nothing: a finger needs all of it
+const FULL_HEIGHT = 'tw:min-h-(--ui-target-size) tw:-my-(--ui-border-width)'
 const boxClasses = `${fieldControlBoxClasses} tw:min-w-48`
 
 const {

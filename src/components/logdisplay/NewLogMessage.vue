@@ -10,7 +10,11 @@
     @mouseup="handleClick"
     @focusin="handleFocusIn"
   >
-    <UiCardActions v-if="showExpandedUi" class="tw:pt-0">
+    <UiCardActions
+      v-if="showExpandedUi"
+      class="tw:pt-0"
+      :class="{ 'new-log-card__actions': isTouch }"
+    >
       <UiSelect
         v-if="props.noteGroup || props.mode === 'edit'"
         v-model="logLevel"
@@ -34,7 +38,7 @@
           </UiButton>
         </template>
       </UiTooltip>
-      <UiSpacer />
+      <UiSpacer class="new-log-card__space" />
       <UiIconButton
         icon="mdi-close"
         size="bar"
@@ -327,6 +331,7 @@ async function postNewLogMessage(
 
 <style scoped>
 .new-log-card {
+  container-type: inline-size;
   transition:
     border-color 0.15s ease,
     box-shadow 0.15s ease;
@@ -348,21 +353,37 @@ async function postNewLogMessage(
   box-shadow: 0 0 0 1px var(--ui-error);
 }
 
-/* Controls of 44px take no more room than small ones, so that they stay on one
-   line, and two lines are not higher */
+/* Controls of 44px take no more room than small ones */
 .new-log-card__button {
   margin: calc(
     (var(--ui-control-height-sm) - var(--ui-control-height-bar)) / 2
   );
 }
 
-/* On two lines it is over the areas of the buttons below it */
 .new-log-card__level {
-  position: relative;
-  z-index: 1;
+  min-width: 0;
   margin-block: calc(
     (var(--ui-control-height-sm) - var(--ui-control-height-bar)) / 2
   );
+}
+
+/* One line, also in a narrow card, which cuts off what is above its first
+   line: the level gets narrower */
+.new-log-card__actions {
+  flex-wrap: nowrap;
+}
+
+@container (width < 18rem) {
+  .new-log-card__level :deep([data-slot='select-trigger']) {
+    --ui-control-px: 0.5rem;
+    --ui-control-gap: 0.25rem;
+    --ui-font-size: 0.875rem;
+  }
+
+  /* The areas of the buttons beside it then just meet */
+  .new-log-card__actions .new-log-card__space {
+    margin-inline-start: calc(var(--ui-control-gap) / -2);
+  }
 }
 
 /* A button of 44px takes the place of the margin: the row stays as high */
