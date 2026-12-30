@@ -195,7 +195,10 @@ import { UiMenu, UiMenuContent, UiMenuItem } from '@/components/ui/menu'
 import { UiToolbarButtonBase, UiToolbarItems } from '@/components/ui/toolbar'
 import SidePanelMoreTrigger from '@/components/sidepanel/SidePanelMoreTrigger.vue'
 import SidePanelStatusMarks from '@/components/sidepanel/SidePanelStatusMarks.vue'
-import { useSidePanelStatus } from '@/services/useSidePanelStatus'
+import {
+  combineStatuses,
+  useSidePanelStatus,
+} from '@/services/useSidePanelStatus'
 import SidePanelContent from '@/components/sidepanel/SidePanelContent.vue'
 
 interface Props {
@@ -273,25 +276,13 @@ const statusOf = useSidePanelStatus(() =>
   menuSidePanels.value.map((sidePanel) => sidePanel.type),
 )
 // Without a rail only one panel has a button, the menu has the others
-const hiddenStatus = computed(() => {
-  const statuses = menuSidePanels.value
-    .filter((sidePanel) => sidePanel.type !== menuSidePanel.value?.type)
-    .flatMap((sidePanel) => statusOf(sidePanel.type) ?? [])
-  if (!statuses.length) return
-  // Failures go before picked runs, which are not added to them
-  const counted = statuses.filter((status) => status.count > 0)
-  const failures = counted.filter((status) => !status.color)
-  const shown = failures.length > 0 ? failures : counted
-  return {
-    count: shown.reduce((total, status) => total + status.count, 0),
-    color: shown[0]?.color,
-    quiet: shown.every((status) => status.quiet),
-    unavailable: statuses.some((status) => status.unavailable),
-    description:
-      statuses.flatMap((status) => status.description ?? []).join('. ') ||
-      undefined,
-  }
-})
+const hiddenStatus = computed(() =>
+  combineStatuses(
+    menuSidePanels.value
+      .filter((sidePanel) => sidePanel.type !== menuSidePanel.value?.type)
+      .flatMap((sidePanel) => statusOf(sidePanel.type) ?? []),
+  ),
+)
 
 const logDisplayId = computed(
   () => configStore.general.sidePanel?.logDisplay?.logDisplayId,
