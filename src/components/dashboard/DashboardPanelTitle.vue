@@ -22,6 +22,7 @@
           class="dashboard-panel-title"
           :class="{ 'dashboard-panel-title--collapsible': collapsible }"
           :style="minimumStyle"
+          :data-row-keep="KEEP_NAME_PX"
           :tabindex="isTruncated ? 0 : undefined"
           data-testid="dashboard-panel-name"
         >
@@ -29,15 +30,22 @@
         </h2>
       </template>
     </UiTooltip>
-    <span
+    <PanelRowPart
       v-if="time"
-      class="dashboard-panel-time"
-      :title="isTimeShort ? time.full : undefined"
-      data-testid="dashboard-panel-time"
+      part="time"
+      :entries="[{ id: 'time', name: time.full, icon: 'mdi-clock-outline' }]"
     >
-      <span class="tw:sr-only">{{ time.full }}</span>
-      <span aria-hidden="true">{{ isTimeShort ? time.short : time.full }}</span>
-    </span>
+      <span
+        class="dashboard-panel-time"
+        :title="isTimeShort ? time.full : undefined"
+        data-testid="dashboard-panel-time"
+      >
+        <span class="tw:sr-only">{{ time.full }}</span>
+        <span aria-hidden="true">{{
+          isTimeShort ? time.short : time.full
+        }}</span>
+      </span>
+    </PanelRowPart>
   </template>
 </template>
 
@@ -53,6 +61,8 @@ import { useElementSize } from '@vueuse/core'
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
 import { formatDisplayDateParts } from '@/lib/date/formatDisplayDate'
 import { isSameName, useDashboardPanel } from '@/services/useDashboardPanel'
+import { KEEP_NAME_PX } from '@/services/usePanelRow'
+import PanelRowPart from './PanelRowPart.vue'
 
 interface Props {
   /**

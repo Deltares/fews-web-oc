@@ -40,7 +40,7 @@ const sizes: Record<UiButtonSize, string> = {
 const iconSizes: Record<UiButtonSize, string> = {
   md: 'tw:size-(--ui-control-height) tw:p-0',
   sm: 'tw:size-(--ui-control-height-sm) tw:p-0',
-  bar: 'tw:size-(--ui-control-height-bar) tw:max-w-(--ui-control-height-bar) tw:p-0 tw:basis-[var(--ui-bar-button-basis,auto)] tw:grow-[var(--ui-bar-button-grow,0)]',
+  bar: 'tw:h-(--ui-control-height-bar) tw:w-[var(--ui-bar-button-width,var(--ui-control-height-bar))] tw:min-w-(--ui-control-height-sm) tw:max-w-(--ui-control-height-bar) tw:p-0 tw:basis-[var(--ui-bar-button-basis,auto)] tw:grow-[var(--ui-bar-button-grow,0)]',
 }
 
 /**

@@ -93,14 +93,16 @@ function moveTo(part: HTMLElement, place: HTMLElement): void {
   focused?.focus({ preventScroll: true })
 }
 
+/** An icon button of size `bar` */
+export const BAR_BUTTON = '[data-name="ui-icon-button"][data-size="bar"]'
+
 /** The least width of the title in the row, see `WindowComponent` */
 const TITLE_REM = 8
 
 /** A button with an icon is wider for touch, but only where there is room */
 function getLeastWidth(item: HTMLElement): number {
-  if (!item.matches('[data-name="ui-icon-button"]')) return item.offsetWidth
-  const least = Number.parseFloat(getComputedStyle(item).minWidth)
-  return least || item.offsetWidth
+  if (!item.matches(BAR_BUTTON)) return item.offsetWidth
+  return Number.parseFloat(getComputedStyle(item).minWidth) || item.offsetWidth
 }
 
 /**

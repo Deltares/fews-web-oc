@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
   maxLegendHeight,
+  nearestReach,
   placeSlider,
   type SliderObstacle,
 } from '@/lib/legend/sliderPlacement'
@@ -82,6 +83,25 @@ describe('placeSlider', () => {
   })
 })
 
+describe('nearestReach', () => {
+  it('is that of the corner when it is free', () => {
+    expect(nearestReach(map, [], 70)).toBe(75)
+  })
+
+  it('is that of a short slider near the side, not of a longer one', () => {
+    // Between the buttons and the scale bar there is room for a short one
+    const low = { width: 400, height: 190 }
+    const others = [box(350, 0, 400, 56), box(290, 160, 400, 190, 1)]
+    expect(nearestReach(low, others, 70)).toBe(75)
+    expect(placeSlider(low, others, 70, 40).right).toBeGreaterThan(5)
+  })
+
+  it('is past the buttons without room below them', () => {
+    const low = { width: 400, height: 90 }
+    expect(nearestReach(low, [box(350, 0, 400, 56)], 70)).toBe(124)
+  })
+})
+
 describe('maxLegendHeight', () => {
   it('keeps the legend on the map', () => {
     expect(maxLegendHeight(500, 74, false)).toBe(418)
@@ -92,6 +112,17 @@ describe('maxLegendHeight', () => {
   })
 
   it('has a minimum on a very short map', () => {
-    expect(maxLegendHeight(100, 74, true)).toBe(60)
+    expect(maxLegendHeight(150, 74, true)).toBe(60)
+  })
+
+  it('gives the legend what it needs before the slider', () => {
+    expect(maxLegendHeight(250, 74, true, 0, 90)).toBe(90)
+    expect(maxLegendHeight(500, 74, false, 0, 90)).toBe(418)
+  })
+
+  it('is never higher than the map', () => {
+    expect(maxLegendHeight(100, 74, true)).toBe(25)
+    expect(maxLegendHeight(150, 74, true, 0, 90)).toBe(75)
+    expect(maxLegendHeight(50, 74, true, 0, 90)).toBe(0)
   })
 })

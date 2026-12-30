@@ -5,7 +5,12 @@
     <slot name="taskRuns" />
     <slot name="locations" :filterHost="null" />
   </template>
-  <div v-else class="map-controls-bar" :data-phone-controls="phone">
+  <div
+    v-else
+    class="map-controls-bar"
+    :class="{ 'map-controls-bar--in-toolbar': inToolbar }"
+    :data-phone-controls="phone"
+  >
     <div ref="row" class="map-controls-bar__row">
       <div class="map-controls-bar__layer" data-map-bar-layer>
         <slot name="layer" />
@@ -59,7 +64,11 @@ import { ref, useTemplateRef } from 'vue'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import type { PhoneControls } from '@/services/usePhoneControls'
 
-defineProps<{ phone?: PhoneControls }>()
+defineProps<{
+  phone?: PhoneControls
+  /** Each control is a part of a toolbar above the map, see `usePanelRow` */
+  inToolbar?: boolean
+}>()
 
 defineSlots<{
   layer(): unknown
@@ -212,6 +221,18 @@ function reveal(control: HTMLElement) {
 
 [data-phone-controls='button'] .map-controls-bar__layer {
   min-width: 0;
+}
+
+.map-controls-bar--in-toolbar,
+.map-controls-bar--in-toolbar
+  :is(
+    .map-controls-bar__row,
+    .map-controls-bar__layer,
+    .map-controls-bar__others,
+    .map-controls-bar__track,
+    .map-controls-bar__items
+  ) {
+  display: contents;
 }
 
 /* As narrow as the name of the layer can become, then the others slide */

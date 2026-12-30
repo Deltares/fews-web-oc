@@ -15,6 +15,7 @@
     :aria-label="label"
     :title="tooltip ? label : undefined"
     data-name="ui-icon-button"
+    :data-size="resolvedSize"
   >
     <UiIcon :name="icon" :size="iconSizeName" />
     <!-- Such as a count in the corner of the button -->

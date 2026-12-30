@@ -1,14 +1,27 @@
 <template>
   <!-- At most two, so they need no menu -->
-  <UiIconButton
+  <PanelRowPart
     v-for="item in displayActionItems"
-    :key="item.label"
-    size="bar"
-    :icon="item.icon"
-    :label="item.label"
-    :disabled="item.disabled"
-    @click="item.action"
-  />
+    :key="item.part"
+    :part="item.part"
+    :entries="[
+      {
+        id: item.part,
+        name: item.label,
+        icon: item.icon,
+        disabled: item.disabled,
+        action: item.action,
+      },
+    ]"
+  >
+    <UiIconButton
+      size="bar"
+      :icon="item.icon"
+      :label="item.label"
+      :disabled="item.disabled"
+      @click="item.action"
+    />
+  </PanelRowPart>
   <TimeSeriesFileDownloadComponent
     v-model="showDownloadDialog"
     :config="displayConfig"
@@ -19,6 +32,7 @@
 
 <script setup lang="ts">
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
+import PanelRowPart from '@/components/dashboard/PanelRowPart.vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type {
@@ -71,6 +85,7 @@ const displayActionItems = computed(() => {
   const dataDownloadEnabled = props.settings.actions.downloadData
   return [
     {
+      part: 'download' as const,
       icon: 'mdi-download',
       label: t('download.downloadTimeSeries'),
       action: () => {
@@ -80,6 +95,7 @@ const displayActionItems = computed(() => {
       hidden: !dataDownloadEnabled,
     },
     {
+      part: 'export' as const,
       icon: 'mdi-file-export',
       label: t('dynamicReport.exportReport') + '...',
       action: () => emit('export-report'),

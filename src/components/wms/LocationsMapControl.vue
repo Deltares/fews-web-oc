@@ -18,7 +18,10 @@
         :tooltipDelay="tooltipOpenDelay"
       />
       <UiDivider v-if="areKindsInBar" vertical />
-      <MapControlPanel :label="t('mapFilters.kindsMenu')">
+      <MapControlPanel
+        v-model:open="isMenuOpen"
+        :label="t('mapFilters.kindsMenu')"
+      >
         <template #activator="{ props: activatorProps, open }">
           <UiButton
             v-bind="activatorProps"
@@ -142,6 +145,9 @@ import { useMapIsDark } from '@/services/useMapIsDark'
 const { t } = useI18n()
 const isDark = useMapIsDark()
 const warningLevels = useWarningLevelsStore()
+
+const isMenuOpen = ref(false)
+defineExpose({ open: () => (isMenuOpen.value = true) })
 
 interface Props {
   locations?: Location[]

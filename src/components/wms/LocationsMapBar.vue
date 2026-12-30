@@ -1,23 +1,36 @@
 <template>
-  <LocationsMapControl
+  <PanelRowPart
     v-if="controls && hasLocations"
-    v-model:showLocations="showLocations"
-    v-model:hiddenKinds="hiddenKinds"
-    :kinds="namedKinds"
-    :kindsAs="phone === 'button' ? 'button' : layout.kinds"
-    :named="named"
-    :thresholdKey="thresholdKey"
-    :selectionWidth="layout.selection"
-    :locations="locations"
-    :selectedLocationIds="selectedLocationIds"
-    :geojson="geojson"
-    :drawnIds="drawnIds"
-    :canOpen="settings.singleClickAction"
-    @changeLocationIds="emit('changeLocationIds', $event)"
-    @point="askByKeyboard"
-    @show="emit('ask', { locationId: $event, by: 'list' })"
-    @open="emit('open', $event)"
-  />
+    part="secondSelection"
+    :entries="[
+      {
+        id: 'locations',
+        name: t('mapFilters.locations'),
+        icon: showLocations ? 'mdi-map-marker' : 'mdi-map-marker-off',
+        action: () => control?.open(),
+      },
+    ]"
+  >
+    <LocationsMapControl
+      ref="control"
+      v-model:showLocations="showLocations"
+      v-model:hiddenKinds="hiddenKinds"
+      :kinds="namedKinds"
+      :kindsAs="phone === 'button' ? 'button' : layout.kinds"
+      :named="named"
+      :thresholdKey="thresholdKey"
+      :selectionWidth="layout.selection"
+      :locations="locations"
+      :selectedLocationIds="selectedLocationIds"
+      :geojson="geojson"
+      :drawnIds="drawnIds"
+      :canOpen="settings.singleClickAction"
+      @changeLocationIds="emit('changeLocationIds', $event)"
+      @point="askByKeyboard"
+      @show="emit('ask', { locationId: $event, by: 'list' })"
+      @open="emit('open', $event)"
+    />
+  </PanelRowPart>
   <Teleport :to="filterHost" :disabled="!filterHost">
     <MapFilterLabel
       v-if="hasLocations && isFiltered"
@@ -68,6 +81,7 @@ import {
   watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
+import PanelRowPart from '@/components/dashboard/PanelRowPart.vue'
 import LocationsMapControl from '@/components/wms/LocationsMapControl.vue'
 import MapFilterLabel from '@/components/wms/MapFilterLabel.vue'
 import {
@@ -132,6 +146,7 @@ const { t } = useI18n()
 const { map, zoom } = useMap()
 const warningLevels = useWarningLevelsStore()
 
+const control = useTemplateRef('control')
 const hasLocations = computed(() => props.locations.length > 0)
 
 const kindNames = computed(() =>

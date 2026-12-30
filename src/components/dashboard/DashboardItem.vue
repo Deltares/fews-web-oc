@@ -141,11 +141,17 @@ const description = computed<PanelDescription>(() => {
   }
 })
 
+/** Their height follows from what they say */
+const reportTypes = new Set<string>(['report', 'dynamic-report-display'])
+
 const panel = provideDashboardPanel({
   panelId: () => props.panelId,
   description,
   headingId,
   width: panelWidth,
+  content: () => ({
+    kind: reportTypes.has(props.item.component) ? 'text' : 'half',
+  }),
   fullDisplay: () => fullDisplayPanel.value,
 })
 const panelName = panel.name

@@ -169,6 +169,7 @@ function findFocus(): HTMLElement | null {
 }
 
 defineExpose({
+  open: () => (isOpen.value = true),
   /** Opens the panel, with the focus on what the selector finds in its slot */
   openAt: (selector: string) => {
     focusSelector.value = selector

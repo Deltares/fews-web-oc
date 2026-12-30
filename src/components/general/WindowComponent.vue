@@ -43,11 +43,14 @@
  * In a low window the content can put a line in the toolbar, see
  * `useWindowBar`, when both fit: the title gives way first. Else the line stays
  * in the content, on a row of its own.
+ *
+ * In a dashboard panel all is on one row, see `usePanelRow`.
  */
 import { computed, provide, ref, useTemplateRef } from 'vue'
 import { wrappingBarClasses } from '@/components/ui/button/variants'
 import UiToolbar from '@/components/ui/toolbar/UiToolbar.vue'
 import { useLowLayout } from '@/services/useLowLayout'
+import { providePanelRow } from '@/services/usePanelRow'
 import { useWindowBarRoom, windowBarKey, type BarLine } from './windowBar'
 
 interface Props {
@@ -67,10 +70,13 @@ const showToolBar = computed(() => {
 
 const fullscreen = ref(false)
 
+const toolbar = useTemplateRef('toolbar')
+providePanelRow(toolbar)
+
 const isLow = useLowLayout()
 const lineSlot = useTemplateRef('lineSlot')
 const line = ref<BarLine>()
-const room = useWindowBarRoom(useTemplateRef('toolbar'), line)
+const room = useWindowBarRoom(toolbar, line)
 const isOneRow = computed(() => isLow.value && room.value !== undefined)
 const target = computed(() => (isOneRow.value ? lineSlot.value : null))
 provide(windowBarKey, { isOpen: isLow, target, room, line })
@@ -86,7 +92,6 @@ provide(windowBarKey, { isOpen: isLow, target, room, line })
 }
 
 .window-bar > :deep([data-name='ui-icon-button']) {
-  min-width: var(--ui-control-height-sm);
   margin-block: min(0px, calc((var(--ui-control-gap) - var(--higher)) / 2));
 }
 
@@ -132,6 +137,22 @@ provide(windowBarKey, { isOpen: isLow, target, room, line })
 .window-bar--low > :deep(.window-bar__title button) {
   flex-shrink: 1;
   min-width: 0;
+}
+
+/* In a dashboard panel, where the row of the toolbar has a menu */
+[data-panel-row] > :deep(.window-bar__title) {
+  order: 0;
+  flex: 0 1 auto;
+  padding-bottom: 0;
+}
+
+[data-panel-row] > :deep(.window-bar__title button) {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+[data-panel-row]:not(.window-bar--one-row) > .window-bar__space {
+  display: block;
 }
 
 /* The title gives way before the line does, to the first letters */
