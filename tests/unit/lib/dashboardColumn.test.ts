@@ -5,6 +5,7 @@ import {
   getColumnPlace,
   getColumnTops,
   getScrollTop,
+  isGridTooLow,
   isGridTooNarrow,
   type ColumnContent,
 } from '@/lib/dashboard/column'
@@ -38,6 +39,57 @@ it('is too narrow when wide panels are out of reach', () => {
   expect(isGridTooNarrow(390, [400, 400], grid(804, true))).toBe(false)
   expect(isGridTooNarrow(390, [390], grid(400))).toBe(false)
   expect(isGridTooNarrow(768, [500, 500], grid(1004))).toBe(false)
+})
+
+describe('isGridTooLow', () => {
+  const picture = (height: number) => ({ height, hasPicture: true })
+  const other = (height: number) => ({ height, hasPicture: false })
+
+  it.each([
+    ['two rows', 254, [picture(125), picture(125)], true],
+    ['two rows without a chart or a map', 254, [other(125), other(125)], true],
+    ['a single row', 254, [picture(254), other(254)], false],
+    ['a single row on the lowest phone', 170, [picture(170)], false],
+    ['a title above a row', 254, [other(44), picture(206)], false],
+    [
+      'a title above a row of a low phone',
+      224,
+      [other(40), picture(180)],
+      false,
+    ],
+    ['a title above two rows', 254, [other(44), picture(101)], true],
+    ['a low chart above a map', 254, [picture(60), picture(190)], true],
+    ['low reports next to a map', 300, [other(148), picture(300)], true],
+    ['rows that are all low', 254, [other(48), other(48), other(48)], true],
+    [
+      'a panel that the style sheet hides',
+      254,
+      [picture(0), other(254)],
+      false,
+    ],
+    // Only its borders: its height comes from what is in it
+    ['an empty panel above a row', 254, [picture(2), picture(248)], false],
+    ['no panels', 254, [], false],
+  ])('%s', (_, height, panels, expected) => {
+    expect(isGridTooLow(height, panels)).toBe(expected)
+  })
+
+  it('leaves a grid that scrolls itself, when its panels are high enough', () => {
+    const grid = (canScroll: boolean) => ({ height: 604, canScroll })
+    expect(isGridTooLow(254, [picture(300)], grid(true))).toBe(false)
+    expect(isGridTooLow(254, [picture(190)], grid(true))).toBe(true)
+    // The second row is out of reach
+    expect(isGridTooLow(254, [picture(300)], grid(false))).toBe(true)
+  })
+})
+
+it('keeps a grid longer after a small change of the height', () => {
+  const panels = (height: number) => [{ height, hasPicture: true }]
+  const isTooLow = (height: number, isKept: boolean) =>
+    isGridTooLow(340, panels(height), undefined, isKept)
+  expect(isTooLow(170, false)).toBe(true)
+  expect(isTooLow(170, true)).toBe(false)
+  expect(isTooLow(156, true)).toBe(true)
 })
 
 describe('getColumnHeights', () => {
@@ -76,8 +128,46 @@ describe('getColumnHeights', () => {
     expect(least[0] + 4 + least[1]).toBeGreaterThan(500 + 4)
   })
 
-  it('keeps the least height in a low window', () => {
-    expect(heights([half, half, half], 200)).toEqual([240, 240, 240])
+  it('is a bit lower in a low area, for a piece of the next panel', () => {
+    expect(heights([half, half, half], 254)).toEqual([206, 206, 206])
+    expect(heights([half, half, half], 200)).toEqual([200, 200, 200])
+    expect(heights([half, half, half], 288)[0]).toBe(240)
+  })
+
+  it('shows a whole chart below the toolbar in a low area', () => {
+    const charts = (count: number): ColumnContent => ({
+      kind: 'charts',
+      height: 92 + count * 272,
+      rest: 92,
+    })
+    for (const count of [1, 3]) {
+      // The chart and a piece of the next panel are the area
+      expect(heights([charts(count), half], 254)[0]).toBe(92 + 254 - 48)
+      // Not lower than a chart is drawn
+      expect(heights([charts(count), half], 200)[0]).toBe(92 + 196)
+    }
+  })
+
+  it('shows a whole chart, its toolbar and the next panel where these fit', () => {
+    const chart = (aroundPlot?: number): ColumnContent => ({
+      kind: 'charts',
+      height: 92 + 272,
+      rest: 92,
+      aroundPlot,
+    })
+    const height = (area: number, aroundPlot?: number) =>
+      heights([chart(aroundPlot), half], area)[0]
+    // 92 and 196, a gap and 16 px of the next panel
+    expect(height(308)).toBe(288)
+    expect(height(307)).toBe(92 + 307 - 48)
+    // The whole piece, once there is room
+    expect(height(354)).toBe(354 - 48)
+    // With a legend of more rows a whole chart is higher
+    expect(height(354, 96)).toBe(92 + 272)
+    expect(height(368, 96)).toBe(92 + 256)
+    expect(height(700, 96)).toBe(92 + 272)
+    // It is not higher than it needs, however long the legend is
+    expect(height(254, 400)).toBe(92 + 272)
   })
 })
 

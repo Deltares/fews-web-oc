@@ -13,12 +13,14 @@ type MaybeElement = MaybeRefOrGetter<HTMLElement | null | undefined>
  * @param getHeight the height that the scroller needs in px, or undefined when
  * it is not known
  * @param content elements whose size changes that height
+ * @param getAroundPlot what a chart has around its plot, see `ColumnContent`
  */
 export function usePanelContent(
   kind: ColumnContentKind,
   scroller: MaybeElement,
   getHeight: () => number | undefined,
   content?: MaybeElement,
+  getAroundPlot?: () => number | undefined,
 ): void {
   const panel = useDashboardPanel()
   if (!panel) return
@@ -42,7 +44,12 @@ export function usePanelContent(
       if (revision.value === 0) return undefined
       const height = getHeight()
       if (rest.value === undefined || height === undefined) return undefined
-      return { kind, height: rest.value + height }
+      return {
+        kind,
+        height: rest.value + height,
+        rest: rest.value,
+        aroundPlot: getAroundPlot?.(),
+      }
     }),
   )
 }

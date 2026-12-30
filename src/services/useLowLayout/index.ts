@@ -4,10 +4,13 @@ import { useDashboardPanel } from '@/services/useDashboardPanel'
 
 /**
  * Whether a display has the layout for a low window, see `isLow` of
- * `useBreakpoints`. Not in a dashboard, which keeps its grid and its panels.
+ * `useBreakpoints`. In a dashboard only in one column, where a panel has the
+ * width for it, also while it is enlarged: a grid keeps its panels as they are.
  */
 export function useLowLayout(): ComputedRef<boolean> {
   const { isLow } = useBreakpoints()
   const panel = useDashboardPanel()
-  return computed(() => isLow.value && !panel)
+  return computed(
+    () => isLow.value && (!panel || panel.isDashboardColumn.value),
+  )
 }

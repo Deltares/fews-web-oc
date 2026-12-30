@@ -39,26 +39,34 @@
         />
       </div>
       <!-- The grid of the style sheet with empty panels, only to measure. It
-           looks the same to its rules: the area, the grid and the panels -->
+           looks the same to its rules: the area, the grid and the panels. Of
+           their content only the least height, for rows by their content -->
       <div
         v-if="isMeasured"
         class="dashboard-area dashboard-probe"
+        :class="{ 'dashboard-probe--without-slider': !hasSlider }"
         aria-hidden="true"
         inert
       >
         <div ref="probe" class="dashboard-container tw:flex-1 tw:gap-1">
           <UiCard
-            v-for="{ id, gridArea } in places"
+            v-for="{ id, gridArea, contentHeight } in places"
             :key="id"
             :style="{ gridArea }"
             class="dashboard-panel tw:flex tw:flex-col"
             variant="outlined"
-          />
+          >
+            <div
+              v-if="isHeightMeasured && contentHeight"
+              class="tw:shrink-0"
+              :style="{ height: contentHeight }"
+            />
+          </UiCard>
         </div>
       </div>
     </div>
     <UiCard
-      v-if="sliderEnabled && combinedDates.length > 0"
+      v-if="hasSlider"
       class="tw:flex-none tw:overflow-visible! tw:rounded-none!"
       variant="flat"
     >
@@ -102,7 +110,7 @@ import {
   getPanelId,
   provideDashboardPanels,
 } from '@/services/useDashboardPanel'
-import { columnStyle } from '@/lib/dashboard/column'
+import { columnStyle, REPORT_IN_GRID_PX } from '@/lib/dashboard/column'
 import { isEscapeUsedElsewhere } from '@/lib/dashboard/escape'
 import { hasPanelsOnOneAnother } from '@/lib/dashboard/layout'
 import DashboardGroup from './DashboardGroup.vue'
@@ -135,13 +143,16 @@ const {
 } = useDisplayTime(true)
 const { combinedDates } = setupDates()
 const sliderEnabled = true
+const hasSlider = computed(
+  () => sliderEnabled && combinedDates.value.length > 0,
+)
 
 // Provide date data only when the date slider is enabled
 function setupDates() {
   // TODO: Enable the slider based on the dashboard backend
   if (!sliderEnabled) {
     return {
-      combinedDates: [],
+      combinedDates: ref<Date[]>([]),
     }
   }
 
@@ -180,22 +191,45 @@ const { enlargedPanelId, contents, restore } = provideDashboardPanels(
   isColumn,
 )
 
-// On a phone the grid of an organisation can make its panels too narrow
+// On a phone the grid of an organisation can make its panels too narrow, or
+// too low when it is on its side
+const pictureTypes = new Set<string>([
+  'charts',
+  'map',
+  'schematic-status-display',
+  'embed-url',
+])
+/** The least height of what a panel shows, as far as it is known */
+const contentHeights = new Map<string | undefined, string>([
+  ['charts', 'var(--ui-toolbar-height)'],
+  ['map', 'var(--ui-toolbar-height)'],
+  ['report', `calc(var(--ui-toolbar-height) + ${REPORT_IN_GRID_PX}px)`],
+  [
+    'dynamic-report-display',
+    `calc(var(--ui-toolbar-height) + ${REPORT_IN_GRID_PX}px)`,
+  ],
+])
 const places = computed(() =>
   (groups.value ?? []).flatMap((group, groupIndex) =>
     (group.elements ?? []).map((element, index) => ({
       id: getPanelId(groupIndex, index),
       gridArea: element.gridTemplateArea,
+      hasPicture: (element.items ?? []).some(({ component }) =>
+        pictureTypes.has(component),
+      ),
+      contentHeight: contentHeights.get(element.items?.[0]?.component),
     })),
   ),
 )
 const {
   isColumn: hasColumn,
   isMeasured,
+  isHeightMeasured,
   heights,
 } = useDashboardColumn({
   dashboardId: () => props.dashboard.id,
   panels: places,
+  pictures: () => places.value.map(({ hasPicture }) => hasPicture),
   area: useTemplateRef<HTMLElement>('area'),
   container,
   probe: useTemplateRef<HTMLElement>('probe'),
@@ -246,6 +280,15 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   z-index: -1;
   visibility: hidden;
   contain: strict;
+}
+
+/* The dates of the time slider come later than the grid, or not at all. The
+   layout must not change by that, so the grid always counts with the slider:
+   the height of DateTimeSlider and the gap above it */
+.dashboard-probe--without-slider {
+  inset-block-end: calc(
+    var(--ui-control-height) + 34px + max(6px, env(safe-area-inset-bottom, 0px))
+  );
 }
 
 /* Not for a style sheet that is there at once: it would only flash */

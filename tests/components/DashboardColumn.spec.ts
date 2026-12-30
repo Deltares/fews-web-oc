@@ -44,7 +44,7 @@ async function getTop(page: Page, index: number) {
 }
 
 /** Under each other, all as wide as the dashboard, in this order */
-async function expectColumn(page: Page) {
+async function expectColumn(page: Page, least = 240) {
   await expect.poll(() => isColumn(page)).toBe(true)
   const area = (await container(page).boundingBox())!
   const boxes = await getBoxes(page)
@@ -54,7 +54,7 @@ async function expectColumn(page: Page) {
       await container(page).evaluate((element) => element.clientWidth),
     )
     expect(Math.round(box.x)).toBe(Math.round(area.x))
-    expect(box.height).toBeGreaterThanOrEqual(240)
+    expect(box.height).toBeGreaterThanOrEqual(least)
     if (index > 0) {
       const former = boxes[index - 1]
       expect(Math.round(box.y - former.y - former.height)).toBe(4)
@@ -513,7 +513,10 @@ test.describe('the place in the column', () => {
 
     // A smaller phone on its side is still too narrow for it
     await component.update({ ...phone, width: 600, height: 330 })
-    await expectColumn(page)
+    await expect
+      .poll(async () => Math.round((await getBoxes(page))[3].height))
+      .toBe(200)
+    await expectColumn(page, 200)
     const area = (await dashboard(page).boundingBox())!
     expect(await getTop(page, 1)).toBeLessThanOrEqual(0)
     expect(await getTop(page, 2)).toBeGreaterThan(0)

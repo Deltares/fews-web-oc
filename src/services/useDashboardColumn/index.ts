@@ -14,10 +14,12 @@ import {
   getColumnHeights,
   getColumnPlace,
   getScrollTop,
+  isGridTooLow,
   isGridTooNarrow,
   type ColumnContent,
   type ColumnPlace,
 } from '@/lib/dashboard/column'
+import { isTyping, useBreakpoints } from '@/services/useBreakpoints'
 
 type ElementRef = Readonly<Ref<HTMLElement | null>>
 
@@ -31,9 +33,12 @@ interface ColumnOptions {
   container: ElementRef
   /**
    * A grid with the same places and without content, that is there while
-   * `isMeasured`
+   * `isMeasured`. What is around it has the height that the area has with the
+   * time slider, also before that is there.
    */
   probe: ElementRef
+  /** For each panel whether it can show a picture, see `GridPanel` */
+  pictures: MaybeRefOrGetter<boolean[]>
   /** The style sheet with the grid is there */
   hasGrid: MaybeRefOrGetter<boolean>
   /** The style sheet did not come: a column at any width */
@@ -42,11 +47,16 @@ interface ColumnOptions {
   contents: MaybeRefOrGetter<ColumnContent[]>
 }
 
+/** The bars of the browser on a phone come and go: they are 50 to 85 px high */
+const BROWSER_BARS_PX = 100
+
 /** Where the last dashboard was left, for the way back to it */
 let leftAt: { dashboardId?: string; place: ColumnPlace } | undefined
 
 /**
- * A dashboard as one column, when its own grid would make a panel too narrow.
+ * A dashboard as one column, when its own grid would make a panel too narrow,
+ * or too low in a low window that is used with a finger: a phone on its side.
+ * With a mouse a low window keeps the grid.
  *
  * The grid is measured in an empty copy of it. So it can be asked at any time,
  * also while the panels are in the column, and the layout can't go back and
@@ -67,46 +77,117 @@ export function useDashboardColumn(options: ColumnOptions) {
   watch(area, measureArea, { flush: 'post' })
   useResizeObserver(area, measureArea)
 
+  const { height: windowHeight, isLow, coarsePointer } = useBreakpoints()
+  const isLowForFinger = computed(() => isLow.value && coarsePointer.value)
   const isMeasured = computed(
     () =>
       toValue(options.hasGrid) &&
       width.value > 0 &&
-      width.value < COLUMN_BELOW_PX,
+      (width.value < COLUMN_BELOW_PX || isLowForFinger.value),
   )
   const isTooNarrow = ref(false)
+  const isTooLow = ref(false)
+  /** For which window `isTooLow` was decided, or else confirmed */
+  let decidedFor: { height: number; about: unknown[] } | undefined
+  /**
+   * Whether the layout is kept, as only the bars of the browser or the keyboard
+   * have changed the height: it would go back and forth, also around the height
+   * from which a window is not low.
+   */
+  function isHeightKept(): boolean {
+    const about = [
+      width.value,
+      toValue(options.panels),
+      toValue(options.hasGrid),
+      coarsePointer.value,
+    ]
+    const former = decidedFor
+    if (
+      former &&
+      about.every((value, index) => value === former.about[index])
+    ) {
+      const change = Math.abs(windowHeight.value - former.height)
+      if (change > 0 && (change <= BROWSER_BARS_PX || isTyping())) return true
+    }
+    decidedFor = { height: windowHeight.value, about }
+    return false
+  }
+  /** @param isLowAt whether the grid is too low, see `isGridTooLow` */
+  function decideHeight(isLowAt: (isKept: boolean) => boolean) {
+    if (!isHeightKept()) {
+      isTooLow.value = isLowAt(false)
+    } else if (!isTooLow.value && !isTyping() && isLowAt(true)) {
+      // It stays a column when the bars go away again
+      isTooLow.value = true
+      decidedFor!.height = windowHeight.value
+    }
+  }
   /** Which panels the style sheet does not show, one for each of them */
   const hiddenPanels = ref<boolean[]>([])
   const probePanels = shallowRef<HTMLElement[]>([])
   function measureGrid() {
+    // A turned phone: the new width is not told yet
+    measureArea()
     if (!isMeasured.value) {
       isTooNarrow.value = false
-      hiddenPanels.value = []
+      decideHeight(() => false)
+      if (!isTooLow.value) hiddenPanels.value = []
       return
     }
     const grid = probe.value
     if (!grid?.clientWidth) return
+    const boxes = probePanels.value.map((panel) =>
+      panel.getBoundingClientRect(),
+    )
+    const canScroll = (axis: 'overflowX' | 'overflowY') =>
+      [grid, grid.parentElement!].some((element) =>
+        ['auto', 'scroll'].includes(getComputedStyle(element)[axis]),
+      )
     // A scroll width is rounded
     const isCutOff =
       grid.scrollWidth > Math.min(grid.clientWidth, width.value) + 1
     isTooNarrow.value = isGridTooNarrow(
       width.value,
-      probePanels.value.map((panel) => panel.getBoundingClientRect().width),
+      boxes.map((box) => box.width),
       {
         width: isCutOff
           ? Math.max(grid.scrollWidth, width.value + 1)
           : width.value,
-        canScroll: [grid, grid.parentElement!].some((element) =>
-          ['auto', 'scroll'].includes(getComputedStyle(element).overflowX),
-        ),
+        canScroll: canScroll('overflowX'),
       },
+    )
+    const pictures = toValue(options.pictures)
+    decideHeight(
+      (isKept) =>
+        isLowForFinger.value &&
+        isGridTooLow(
+          grid.parentElement!.clientHeight,
+          boxes.map((box, index) => ({
+            height: box.height,
+            hasPicture: pictures[index] ?? false,
+          })),
+          {
+            height: Math.max(grid.scrollHeight, grid.clientHeight),
+            canScroll: canScroll('overflowY'),
+          },
+          isKept,
+        ),
     )
     hiddenPanels.value = probePanels.value.map(
       (panel) => getComputedStyle(panel).display === 'none',
     )
   }
-  // The width too: panels of a fixed width do not change with it
+  // The size too: panels of a fixed size do not change with it
   watch(
-    [probe, isMeasured, width, () => toValue(options.panels)],
+    [
+      probe,
+      isMeasured,
+      width,
+      height,
+      windowHeight,
+      coarsePointer,
+      () => toValue(options.panels),
+    ],
     () => {
       probePanels.value = [...(probe.value?.children ?? [])] as HTMLElement[]
       measureGrid()
@@ -117,7 +198,7 @@ export function useDashboardColumn(options: ColumnOptions) {
   useResizeObserver(probePanels, measureGrid)
 
   const isColumn = computed(
-    () => toValue(options.hasFailed) || isTooNarrow.value,
+    () => toValue(options.hasFailed) || isTooNarrow.value || isTooLow.value,
   )
   const heights = computed(() =>
     getColumnHeights(
@@ -177,5 +258,5 @@ export function useDashboardColumn(options: ColumnOptions) {
     leftAt = { dashboardId: toValue(options.dashboardId), place }
   })
 
-  return { isColumn, isMeasured, heights }
+  return { isColumn, isMeasured, isHeightMeasured: isLowForFinger, heights }
 }

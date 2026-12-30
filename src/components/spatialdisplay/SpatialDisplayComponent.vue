@@ -761,8 +761,10 @@ const mapHeader = computed(() =>
   framed.value || isInPanelBar.value ? header.value : undefined,
 )
 const hasLowLayout = useLowLayout()
-/** Not in a picture, which has a size of its own */
-const isLow = computed(() => hasLowLayout.value && !props.independentContext)
+/** Not in a picture, which has a size of its own, nor in a dashboard panel */
+const isLow = computed(
+  () => hasLowLayout.value && !props.independentContext && !panel,
+)
 
 const debouncedSetLayerOptions = debounce(setLayerOptions, 240, {
   leading: true,

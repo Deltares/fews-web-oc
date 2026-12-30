@@ -38,8 +38,9 @@
         :value="DisplayType.TimeSeriesChart"
         class="tw:@container tw:flex tw:flex-col tw:h-full tw:overflow-y-auto"
         :class="{
-          'chart-stops': isLow && hasStops,
-          'charts-in-column': panel?.inColumn.value && shownSubplots.length > 1,
+          'chart-stops': isLow && !panel && hasStops,
+          'charts-in-column':
+            !isLow && panel?.inColumn.value && shownSubplots.length > 1,
         }"
         :style="{ '--column-chart-height': `${COLUMN_CHART_PX}px` }"
         @touchstart.passive="hasStops = true"
@@ -75,6 +76,7 @@
             :state-title="getStateTitle(subplot)"
             :can-show-table="canShowTable(subplot)"
             @toggle-maximize="toggleMaximizeSubplot('chart', subplot.id)"
+            @height-around-plot="heightsAroundPlot.set(subplot.id, $event)"
             @show-table="tab = DisplayType.TimeSeriesTable"
             image-actions
             :image-title="getChartImageTitle(subplot, subplots, config.title)"
@@ -244,6 +246,7 @@ import {
   computed,
   onUnmounted,
   ref,
+  shallowReactive,
   useTemplateRef,
   watch,
   type ComponentPublicInstance,
@@ -284,6 +287,7 @@ import { usePlaceOfPart, useWindowBar } from '@/components/general/windowBar'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import { useDashboardPanel } from '@/services/useDashboardPanel'
 import { usePanelContent } from '@/services/usePanelContent'
+import { COLUMN_CHART_PX } from '@/lib/dashboard/column'
 import { useLowLayout } from '@/services/useLowLayout'
 import { onBeforeRouteUpdate, onBeforeRouteLeave } from 'vue-router'
 import { until, useEventListener } from '@vueuse/core'
@@ -679,10 +683,9 @@ const {
 })
 
 // In a dashboard of one column the panel gets the height that its charts need
-/** A plot of 200 px with its axes and its legend */
-const COLUMN_CHART_PX = 272
 const panel = useDashboardPanel()
 const chartsWindow = useTemplateRef<ComponentPublicInstance>('chartsWindow')
+const heightsAroundPlot = shallowReactive(new Map<string, number>())
 usePanelContent(
   'charts',
   () => chartsWindow.value?.$el as HTMLElement | undefined,
@@ -690,6 +693,14 @@ usePanelContent(
     tab.value === DisplayType.TimeSeriesChart && shownSubplots.value.length > 0
       ? shownSubplots.value.length * COLUMN_CHART_PX
       : undefined,
+  undefined,
+  () => {
+    const heights = shownSubplots.value.map(({ id }) =>
+      heightsAroundPlot.get(id),
+    )
+    const known = heights.filter((height) => height !== undefined)
+    return known.length > 0 ? Math.ceil(Math.max(...known)) : undefined
+  },
 )
 
 const { charts: runCharts } = useRunStyles({
@@ -959,7 +970,8 @@ function onConfirmationLeave() {
 }
 
 /* The charts of a dashboard in one column scroll in their panel rather than
-   that they are too low to read, but none is higher than what one sees */
+   that they are too low to read, but none is higher than what one sees. In a
+   low window each of them fills the view already. */
 .charts-in-column > :deep(:is(.chart-v5, .chart-with-chips):not(.collapsed)) {
   min-height: min(var(--column-chart-height), 100%) !important;
 }
