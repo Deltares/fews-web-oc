@@ -1,5 +1,4 @@
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import { getMarkUnit } from './chartMarks'
 import type { ChartLegendModel } from './legend'
@@ -10,6 +9,7 @@ import {
   type LegendValueContext,
 } from './legendValues'
 import { getNowValue } from './nowValues'
+import { useNumberFormat } from './useNumberFormat'
 
 export interface NowValuesOptions extends Pick<
   LegendValueContext,
@@ -25,19 +25,6 @@ export interface NowValuesOptions extends Pick<
 export interface NowValue {
   value: Extract<LegendValue, { state: 'value' }>
   widest: string[]
-}
-
-/** The most decimals that a number of FEWS can have */
-const ALL_DIGITS = 15
-
-/** A number as the axes of a chart write it */
-export function useNumberFormat() {
-  const { n } = useI18n()
-  return (value: number, digits?: number) =>
-    n(value, {
-      minimumFractionDigits: digits ?? 0,
-      maximumFractionDigits: digits ?? ALL_DIGITS,
-    })
 }
 
 /** By legend item, what it has now; undefined while that is not shown */

@@ -153,7 +153,8 @@ export interface FitOptions {
   minWidths?: number[]
 }
 
-function countRows(
+/** The rows that entries of these widths take, one after the other */
+export function countRows(
   widths: number[],
   { gap, available }: Pick<FitOptions, 'gap' | 'available'>,
 ) {
@@ -168,6 +169,12 @@ function countRows(
     }
   }
   return rows
+}
+
+export interface WiderOptions extends Pick<FitOptions, 'gap' | 'available'> {
+  /** What the entries take without being wider */
+  rows: number
+  moreWidth?: number
 }
 
 export interface FittingEntries {
@@ -250,22 +257,17 @@ function fitBeforePinned(
 }
 
 /**
- * Which entries can be as wide as in `wider` without another row: from the first
- * one on, each that still has room next to the others. All of these are shown,
- * followed by the button when `moreWidth` is there.
+ * Which entries can be as wide as in `wider` without more than `rows`: from the
+ * first one on, each that still has room next to the others. All of these are
+ * shown, followed by the button when `moreWidth` is there.
  */
 export function fitWider(
   widths: number[],
   wider: (number | undefined)[],
-  {
-    moreWidth,
-    gap,
-    available,
-  }: Pick<FitOptions, 'gap' | 'available'> & { moreWidth?: number },
+  { rows, moreWidth, gap, available }: WiderOptions,
 ): boolean[] {
   const more = moreWidth === undefined ? [] : [moreWidth]
   const sizes = [...widths]
-  const rows = countRows([...sizes, ...more], { gap, available })
   return wider.map((width, index) => {
     if (width === undefined || width > available) return false
     const before = sizes[index]

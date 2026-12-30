@@ -52,6 +52,8 @@ export const DisplayLegend = defineComponent({
     forecastLegend: { type: String, default: undefined },
     /** The time of FEWS; without it there is no Now line */
     now: { type: String, default: '' },
+    /** Asks the values again of the part that is zoomed to, as a display */
+    loadsZoom: { type: Boolean, default: false },
     /** The time of T0, marked in the charts */
     t0: { type: String, default: '' },
   },
@@ -77,7 +79,10 @@ export const DisplayLegend = defineComponent({
       new Date(props.period[1]),
     ])
     // The zoom as in a display, which does not go further than a limit
-    const { visibleDomain: domain } = useChartZoom({ period, periodKey: '' })
+    const { visibleDomain: domain, fetchDomain } = useChartZoom({
+      period,
+      periodKey: '',
+    })
     const config = computed(() => ({
       ...timeSeriesDisplayToChartConfig({ items: props.items }),
       xAxis: [{ kind: 'time' as const, domain: period.value }],
@@ -99,6 +104,7 @@ export const DisplayLegend = defineComponent({
     const { series, loadStatus } = useTimeSeries(requests, () => ({
       startTime: period.value[0],
       endTime: period.value[1],
+      ...(props.loadsZoom ? fetchDomain.value : {}),
     }))
     const settings = computed(() => {
       const defaults = getDefaultSettings().charts.timeSeriesChart

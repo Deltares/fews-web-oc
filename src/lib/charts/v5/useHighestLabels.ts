@@ -1,8 +1,10 @@
 import type { Plot } from '@deltares/fews-web-oc-charts'
 import { useMutationObserver } from '@vueuse/core'
+import { bisector } from 'd3'
 import {
   computed,
   onScopeDispose,
+  ref,
   shallowRef,
   watch,
   type ShallowRef,
@@ -24,12 +26,13 @@ import {
 import {
   placeHighest,
   ROOM_ABOVE,
+  toSegments,
   type HighestPlace,
   type HighestPoint,
   type Segment,
 } from './highestLabels'
 import { createLegendLookup } from './levelReport'
-import { useNumberFormat } from './useNowValues'
+import { useNumberFormat } from './useNumberFormat'
 import { getYScaleId, getYScales } from './yScales'
 
 export interface HighestLabelsOptions {
@@ -87,19 +90,43 @@ export function useHighestLabels(
     })
   }
 
-  const highest = computed(() => {
-    const source = options.source()
-    return source
-      ? getHighestAhead(source).map((one) => ({ ...one, text: getText(one) }))
-      : []
-  })
+  /** While a finger or a wheel moves the plot nothing jumps along with it */
+  const isMoving = ref(false)
+  /** The last ones stay known without labels, as they are asked once */
+  const found = computed<{ isShown: boolean; highest: HighestAhead[] }>(
+    (before) => {
+      const highest = before?.highest ?? []
+      if (isMoving.value) return { isShown: false, highest }
+      const source = options.source()
+      return source
+        ? { isShown: true, highest: getHighestAhead(source, highest) }
+        : { isShown: false, highest }
+    },
+  )
+  const highest = computed(() =>
+    found.value.isShown
+      ? found.value.highest.map((one) => ({ ...one, text: getText(one) }))
+      : [],
+  )
 
-  /** All that is drawn from the values of the series */
+  /** Where a text can be: only what is drawn there can be in its way */
+  function getReach(current: Plot, points: { x: number; width: number }[]) {
+    const { plot: area } = current.regions.get()
+    const [start, end] = current.scales.x.scale.domain.get().map(Number)
+    const toTime = (x: number) =>
+      start + ((x - area.x) / area.width) * (end - start)
+    return [
+      toTime(Math.min(...points.map(({ x, width }) => x - getReachOf(width)))),
+      toTime(Math.max(...points.map(({ x, width }) => x + getReachOf(width)))),
+    ]
+  }
+
+  /** All that is drawn from the values of the series, from a time to a time */
   function getDrawn(
     current: Plot,
     { config, resources, legendItems }: HighestAheadOptions,
-  ) {
-    const { plot: area } = current.regions.get()
+    [from, until]: number[],
+  ): Drawn {
     const yScales = getYScales(config.yAxis)
     const findLegendItem = createLegendLookup(legendItems, config)
     const lines = new Map<string, Segment[]>()
@@ -122,11 +149,41 @@ export function useHighestLabels(
       lines.set(
         `${index}:${item.id}`,
         getAllData(item, resources).flatMap((data) =>
-          getSegments(data, ({ x, y }) => project(Number(x), y), area),
+          toSegments(
+            sliceAround(data, from, until).map((event) =>
+              isValue(event) ? project(Number(event.x), event.y) : undefined,
+            ),
+          ),
         ),
       )
     }
     return { lines, bars }
+  }
+
+  let known: { key: unknown[]; drawn: Drawn } | undefined
+
+  /** The same as before while the values and the axes are */
+  function getKnownDrawn(
+    current: Plot,
+    source: HighestAheadOptions,
+    reach: number[],
+  ): Drawn {
+    const key = [
+      current,
+      source.config,
+      source.resources,
+      JSON.stringify([
+        current.regions.get().plot,
+        Object.values(current.scales).map(({ scale }) =>
+          scale.domain.get().map(Number),
+        ),
+        source.legendItems.map(({ id, hidden }) => [id, hidden]),
+        reach,
+      ]),
+    ]
+    if (!known?.key.every((part, index) => part === key[index]))
+      known = { key, drawn: getDrawn(current, source, reach) }
+    return known.drawn
   }
 
   function getPlaces(current: Plot, source: HighestAheadOptions) {
@@ -134,13 +191,21 @@ export function useHighestLabels(
     if (area.height < LEAST_HEIGHT || area.width === 0) return []
     const { family } = current.theme.get().fonts.timeLabel
     if (canvas) canvas.font = `${FONT_WEIGHT} ${END_LABEL_SIZE}px ${family}`
-    const { lines, bars } = getDrawn(current, source)
-    const points = highest.value.map((one): HighestPoint => ({
-      id: one.id,
-      x: current.scales.x.project(one.time),
-      y: current.scales[one.yScale].project(one.value),
-      width: Math.ceil(canvas?.measureText(one.text).width ?? Infinity),
-      line: lines.get(one.id) ?? [],
+    const inView = highest.value
+      .map((one) => ({
+        id: one.id,
+        x: current.scales.x.project(one.time),
+        y: current.scales[one.yScale].project(one.value),
+        width: Math.ceil(canvas?.measureText(one.text).width ?? Infinity),
+      }))
+      // It is that of the whole period: elsewhere there is no other one to name
+      .filter((point) => isInArea(point, area))
+    if (inView.length === 0) return []
+    const reach = getReach(current, inView)
+    const { lines, bars } = getKnownDrawn(current, source, reach)
+    const points = inView.map((point): HighestPoint => ({
+      ...point,
+      line: lines.get(point.id) ?? [],
     }))
     const ownIds = new Set(points.map(({ id }) => id))
 
@@ -183,26 +248,28 @@ export function useHighestLabels(
     })
   }
 
-  let isMoving = false
   let timer: ReturnType<typeof setTimeout> | undefined
 
   function update() {
     const current = plot.value
     const source = options.source()
     const isShown =
-      current && !current.destroyed && source && highest.value.length > 0
-    const next = isShown && !isMoving ? getPlaces(current, source) : []
+      current &&
+      !current.destroyed &&
+      !isMoving.value &&
+      source &&
+      highest.value.length > 0
+    const next = isShown ? getPlaces(current, source) : []
     if (JSON.stringify(next) !== JSON.stringify(labels.value)) {
       labels.value = next
     }
   }
 
-  /** While a finger or a wheel moves the plot nothing jumps along with it */
   function pause() {
-    isMoving = true
+    isMoving.value = true
     clearTimeout(timer)
     timer = setTimeout(() => {
-      isMoving = false
+      isMoving.value = false
       update()
     }, PAUSE)
   }
@@ -251,20 +318,27 @@ const getAllData = (item: ChartSeries, resources: Record<string, Series>) =>
     getResources(key, resources).flatMap(({ data }) => (data ? [data] : [])),
   )
 
-/** The lines of a series, also from and to a value just out of view */
-function getSegments(
-  data: SeriesData[],
-  project: (event: SeriesData & { y: number }) => { x: number; y: number },
-  { x: left, width }: Box,
-): Segment[] {
-  return data.flatMap((event, index): Segment[] => {
-    const previous = data[index - 1]
-    if (!previous || !isValue(event) || !isValue(previous)) return []
-    const segment: Segment = [project(previous), project(event)]
-    const isInView = segment[1].x >= left && segment[0].x <= left + width
-    return isInView ? [segment] : []
-  })
+interface Drawn {
+  /** By series */
+  lines: Map<string, Segment[]>
+  bars: Box[]
 }
+
+/** From a value to the far end of its text, with some room */
+const getReachOf = (width: number) => width + 3 * END_LABEL_SIZE
+
+/** Half a pixel, as a value at the edge can be just out of it */
+const isInArea = ({ x, y }: { x: number; y: number }, area: Box) =>
+  x >= area.x - 0.5 &&
+  x <= area.x + area.width + 0.5 &&
+  y >= area.y - 0.5 &&
+  y <= area.y + area.height + 0.5
+
+const { left, right } = bisector<SeriesData, number>(({ x }) => Number(x))
+
+/** Also the values just before and after, to which its lines go */
+const sliceAround = (data: SeriesData[], from: number, until: number) =>
+  data.slice(Math.max(0, left(data, from) - 1), right(data, until) + 1)
 
 /** From zero to the value, in the time step that ends at its time */
 function getBarBoxes(

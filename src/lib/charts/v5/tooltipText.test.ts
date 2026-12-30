@@ -14,6 +14,7 @@ const d = (value: number, key: string) => `${key}(${value})`
 const { formatHeader, formatEntry, formatMissing } = createTooltipFormatters(
   t,
   d,
+  String,
 )
 
 const header = (context: object) =>
@@ -74,7 +75,7 @@ describe('series without a value in the tooltip', () => {
   async function draw(values: number, contexts: object[]) {
     let current: TooltipMissingFormatter
     let draws = 0
-    const formatters = createTooltipFormatters(t, d, (formatter) => {
+    const formatters = createTooltipFormatters(t, d, String, (formatter) => {
       current = formatter
       drawOnce()
     })

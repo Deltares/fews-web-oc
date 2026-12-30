@@ -36,15 +36,18 @@ function getSource({ values, type = 'line', valueType }: TestSeries) {
   } satisfies MarkSource
 }
 
-function getValue(...series: TestSeries[]) {
+const getValue = (...series: TestSeries[]) => getValueAt(NOW, ...series)
+
+function getValueAt(now: number, ...series: TestSeries[]) {
   const sources = series.map(getSource)
   return getNowValue(
     series.map((_, index) => `${index}`),
     {
-      now: NOW,
+      now,
       getSource: (id) => sources[Number(id)],
       getBars: () => undefined,
       getDigits: () => 1,
+      formatNumber: (value, digits) => value.toFixed(digits),
       getUnit: (id) => series[Number(id)].unit ?? 'm',
       isLoaded: (source) => !series[sources.indexOf(source as never)].isLoading,
       isSameDay: (a, b) => Math.floor(a / DAY) === Math.floor(b / DAY),
@@ -90,14 +93,45 @@ describe('getNowValue', () => {
     })
   })
 
-  it('has its own time too when the values are far apart', () => {
-    const values: TestSeries['values'] = [
-      [-30, 1],
-      [-6, 2],
-      [18, 3],
-    ]
-    const value = getValue({ values })
-    expect(value).not.toMatchObject({ says: 'now' })
+  describe('says "now" for half a time step', () => {
+    const MINUTE = 60_000
+    const values = (step: number): TestSeries => ({
+      values: [-2, -1, 0, 1, 2].map((index) => [index * step, index + 3]),
+    })
+    const at = (series: TestSeries, minutes: number) => {
+      const value = getValueAt(toTime(0) + minutes * MINUTE, series)
+      return value?.state === 'value' && [value.text, value.says]
+    }
+
+    it.each([
+      [0, '3.0', 'now'],
+      [30, '3.0', 'now'],
+      [31, '3.0', 'time'],
+      [54, '3.0', 'time'],
+      // The next value is only minutes ahead
+      [55, '4.0', 'now'],
+    ])('of an hourly series, %i minutes later', (minutes, text, says) => {
+      expect(at(values(1), minutes)).toEqual([text, says])
+    })
+
+    it('never of a value that is far ahead, or long before', () => {
+      // 40 minutes before the next one
+      expect(at(values(3), 140)).toEqual(['3.0', 'time'])
+      expect(at(values(3), 60)).toEqual(['3.0', 'now'])
+      expect(at(values(3), 61)).toEqual(['3.0', 'time'])
+      expect(at(values(24), 61)).toEqual(['3.0', 'time'])
+    })
+
+    it('has the last value before one that is missing', () => {
+      const missing: TestSeries = {
+        values: [
+          [-1, 1],
+          [0, null],
+          [1, 3],
+        ],
+      }
+      expect(at(missing, 20)).toEqual(['1.0', 'time'])
+    })
   })
 
   it('is not the last value while later ones can still load', () => {
@@ -120,18 +154,12 @@ describe('getNowValue', () => {
         ],
       },
     ],
-    [
-      'a missing value',
-      {
-        values: [
-          [-1, 1],
-          [0, null],
-          [1, 3],
-        ],
-      },
-    ],
   ])('has nothing for %s', (_name, series) => {
     expect(getValue(series)).toBeUndefined()
+  })
+
+  it('has the forecast of a name that is of measurements too', () => {
+    expect(getValue(ended, goesOn)).toMatchObject({ text: '2.0', says: 'now' })
   })
 
   it('has the values of all marks of an entry, but only of one time', () => {

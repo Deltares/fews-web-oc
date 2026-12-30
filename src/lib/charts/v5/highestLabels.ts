@@ -90,8 +90,53 @@ function getReach(box: Box, { x, y }: Point): Box {
   }
 }
 
+/**
+ * The parts of a line, in pixels: undefined for a missing value. Of more values
+ * in one pixel only the first, the lowest, the highest and the last one count.
+ */
+export function toSegments(points: Iterable<Point | undefined>): Segment[] {
+  const segments: Segment[] = []
+  let previous: Point | undefined
+  let column: Point[] = []
+  const add = (point: Point) => {
+    if (previous) segments.push([previous, point])
+    previous = point
+  }
+  const close = () => {
+    if (column.length === 0) return
+    const [first, lowest, highest, last] = column
+    add(first)
+    if (lowest !== first) add(lowest)
+    if (highest !== first && highest !== lowest) add(highest)
+    if (last !== previous) add(last)
+    column = []
+  }
+  for (const point of points) {
+    if (!point) {
+      close()
+      previous = undefined
+    } else if (Math.floor(column[0]?.x) === Math.floor(point.x)) {
+      if (point.y > column[1].y) column[1] = point
+      if (point.y < column[2].y) column[2] = point
+      column[3] = point
+    } else {
+      close()
+      column = [point, point, point, point]
+    }
+  }
+  close()
+  return segments
+}
+
 /** Whether a part of a line is in a box */
 export function crosses([from, to]: Segment, box: Box): boolean {
+  // Most are far away
+  if (from.x < box.x && to.x < box.x) return false
+  if (from.y < box.y && to.y < box.y) return false
+  const [right, bottom] = [box.x + box.width, box.y + box.height]
+  if (from.x > right && to.x > right) return false
+  if (from.y > bottom && to.y > bottom) return false
+
   let [start, end] = [0, 1]
   const sides = [
     [to.x - from.x, box.x - from.x, box.x + box.width - from.x],

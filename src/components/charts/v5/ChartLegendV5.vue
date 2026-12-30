@@ -115,12 +115,7 @@
       >{{ shownReadingText }}</span
     >
     <!-- The entries that are not shown whole, only to know how wide they are -->
-    <div
-      v-if="!overlay || nowValues"
-      ref="measure"
-      class="measure"
-      aria-hidden="true"
-    >
+    <div v-if="!overlay" ref="measure" class="measure" aria-hidden="true">
       <ChartLegendEntry
         v-for="item in measuredItems"
         :key="item.id"
@@ -148,6 +143,11 @@
         data-legend-more-size
         >+{{ legend.items.length }}</span
       >
+      <span
+        v-if="nowValues"
+        :class="buttonClasses('outlined', { size: 'sm', icon: true })"
+        data-legend-list-size
+      />
       <span
         v-if="titleBeside && legend.title"
         class="tw:whitespace-pre tw:font-bold"
@@ -308,8 +308,7 @@ const measuredItems = computed(() =>
     (item) =>
       !shownItems.value.includes(item) ||
       shortened.value.has(item.id) ||
-      props.nowValues?.has(item.id) ||
-      props.overlay,
+      props.nowValues?.has(item.id),
   ),
 )
 const hiddenCount = computed(
@@ -676,10 +675,6 @@ const getEntries = () =>
   )
 
 function fit() {
-  if (props.overlay && props.nowValues && root.value) {
-    now.fitOnPlot(getEntries(), getWidth(root.value))
-    return
-  }
   const list = root.value?.querySelector<HTMLElement>('[role="toolbar"]')
   const more = measure.value?.querySelector('[data-legend-more-size]')
   if (!list || !more) return
@@ -736,21 +731,27 @@ function fit() {
       ),
   )
   const nowTitle = measure.value?.querySelector('[data-legend-now-size]')
+  // The button is narrower when it is only an icon, as no entry is left out
+  const listButton = measure.value?.querySelector('[data-legend-list-size]')
+  const listWidth = listButton ? getWidth(listButton) : options.moreWidth
+  const isAll = count + pinned >= widths.length
+  const moreWidths = {
+    least: Math.min(listWidth, options.moreWidth),
+    most: isAll ? listWidth : options.moreWidth,
+  }
   now.fit(
     elements,
     items.flatMap((item, index) => {
       const isShown = index < count || index >= items.length - pinned
       const size = shortened.value.get(item.id)
       const width = size?.maxWidth ?? widths[index]
-      return isShown ? [{ item, width, canHaveValue: !size }] : []
+      const leastWidth = size && options.minWidths[index]
+      return isShown ? [{ item, width, leastWidth }] : []
     }),
     {
       gap,
       available: beside?.available ?? available,
-      moreWidth:
-        alwaysMore.value || count + pinned < widths.length
-          ? options.moreWidth
-          : undefined,
+      moreWidths: alwaysMore.value || !isAll ? moreWidths : undefined,
       hasRoomInTitle:
         !props.titleBeside &&
         !!nowTitle &&

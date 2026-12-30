@@ -189,10 +189,7 @@ export const isCircular = (
 /** Kept by what they are made of, as a scan is kept by its values */
 const clippedSeries = new WeakMap<Series, { key: string; series: Series }>()
 
-export function clip(
-  series: Series,
-  [startTime, endTime]: [Date, Date],
-): Series {
+function clip(series: Series, [startTime, endTime]: [Date, Date]): Series {
   const key = `${startTime.getTime()} ${endTime.getTime()}`
   const known = clippedSeries.get(series)
   if (known?.key === key) return known.series
@@ -410,7 +407,7 @@ function getPart(
   }
 }
 
-const getUsualStep = ({ series, step = 0 }: Member) =>
+export const getUsualStep = ({ series, step = 0 }: Member) =>
   Math.max(step, getPoints(series.data!).usualStep)
 
 /** Some of the time steps are not in the chart, as for a long period */
@@ -805,7 +802,7 @@ function getNoValues(
 }
 
 /** The current run first, then by number, then the newest */
-export const compareRuns = (a: DisplayRun, b: DisplayRun) =>
+const compareRuns = (a: DisplayRun, b: DisplayRun) =>
   Number(!!b.isCurrent) - Number(!!a.isCurrent) ||
   (a.index ?? Infinity) - (b.index ?? Infinity) ||
   b.t0.getTime() - a.t0.getTime()

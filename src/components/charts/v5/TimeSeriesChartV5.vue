@@ -232,6 +232,7 @@ import { useCoveredChosenTime } from '@/lib/charts/v5/useCoveredChosenTime'
 import { useCoveredTimeLabels } from '@/lib/charts/v5/useCoveredTimeLabels'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useNowValues } from '@/lib/charts/v5/useNowValues'
+import { useNumberFormat } from '@/lib/charts/v5/useNumberFormat'
 import { useRunLabels } from '@/lib/charts/v5/useRunLabels'
 import type { EndLabel, UprightLabel } from '@/lib/charts/v5/endLabels'
 import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
@@ -307,6 +308,7 @@ useResizeObserver(
 const userSettings = useUserSettingsStore()
 const systemTimeStore = useSystemTimeStore()
 const { t, locale } = useI18n()
+const formatNumber = useNumberFormat()
 const { d } = useDisplayDateFormat()
 const margin = ref<ChartMargin>({})
 const plotSize = ref({ width: 0, height: 0 })
@@ -395,6 +397,17 @@ function createFormatEndedAt() {
     )
 }
 
+/** A number as the plot would write it, with the same decimals */
+const formatLike = (value: number, plain: string) =>
+  plain.includes('e')
+    ? formatNumber(value)
+    : formatNumber(value, plain.split('.')[1]?.length ?? 0)
+/** Another function each time, so the plot writes its values again */
+function createFormatValue() {
+  return (value: number, { defaultText }: { defaultText: string }) =>
+    formatLike(value, defaultText)
+}
+
 const currentTimeInteraction = currentTime({
   x: 'x',
   clock: chartGroup.v5?.clock,
@@ -418,6 +431,7 @@ const crossSectionInteraction = crossSectionSelect(
     missing: 'ended',
     labelColor: 'neutral',
     formatEndedAt: createFormatEndedAt(),
+    formatValue: createFormatValue(),
   },
 )
 const getUnit = (markId: string) =>
@@ -430,6 +444,7 @@ function getTooltipOptions() {
         ...createTooltipFormatters(
           t,
           d,
+          formatNumber,
           (formatMissing) => tooltipInteraction.update({ formatMissing }),
           getUnit,
         ),
@@ -438,7 +453,7 @@ function getTooltipOptions() {
         layout: 'inline' as const,
         formatHeader: undefined,
         formatEntry: (_entry: unknown, context: TooltipEntryContext) =>
-          formatBarEntry(context, getUnit),
+          formatBarEntry(context, getUnit, formatNumber),
       }
 }
 
@@ -452,10 +467,12 @@ const tooltipInteraction = tooltip({
   crosshair: crosshairInteraction,
   // Set below: only when the legend does not have the values at the line
   pinned: false,
-  formatValue: (value, context) =>
-    isTimeAxis.value && context.axis === 'x' && typeof value === 'number'
+  formatValue: (value, { axis, defaultText }) => {
+    if (typeof value !== 'number') return defaultText
+    return isTimeAxis.value && axis === 'x'
       ? d(value, 'dateTimeSeconds')
-      : context.defaultText,
+      : formatLike(value, defaultText)
+  },
   formatUnit: ({ axis, mark }) => {
     const valueAxis = props.verticalProfile ? 'x' : 'y'
     return axis === valueAxis && mark.id ? getUnit(mark.id) : ''
@@ -862,7 +879,8 @@ function formatPosition(position: number) {
         ['left', 'right'].includes(position),
       )
     : getXAxis()
-  const text = position.toFixed(getValueDigits(readingView.value ?? [0, 1]))
+  const digits = getValueDigits(readingView.value ?? [0, 1])
+  const text = formatNumber(position, digits)
   return axis?.unit ? `${text} ${axis.unit}` : text
 }
 
@@ -1015,6 +1033,14 @@ const runLabels = useRunLabels(plot, {
   levels: () => [thresholds.levels.value, thresholds.hiddenIds.value],
   enabled: () => isTimeAxis.value,
 })
+/** After zooming in, only the values in view are asked again */
+function hasWholePeriod(now: number) {
+  const period = props.loadStatus?.period
+  if (!period) return true
+  const end = Number(configuredDomain()?.[1] ?? period[1])
+  const [from, until] = period.map(Number)
+  return from <= now && until >= end - 60_000
+}
 const { labels: highestLabels } = useHighestLabels(plot, {
   source: () => {
     const now = nowMinute.value
@@ -1025,7 +1051,7 @@ const { labels: highestLabels } = useHighestLabels(plot, {
       levels: thresholds.levels.value,
       legendItems: legend.value.items,
       getLoadState,
-      view: domain.value ?? (configuredDomain() as [Date, Date] | undefined),
+      isWhole: hasWholePeriod(now),
       now,
       runs: props.imageRuns,
       forecastLegend: props.forecastLegend,
@@ -1192,7 +1218,10 @@ watch(
   ([nextLocale, timeZone]) => {
     chartGroup.v5?.timeScale.update({ locale: nextLocale, timeZone })
     chartGroup.v5?.elevationScale.update({ locale: nextLocale, timeZone })
-    crossSectionInteraction.update({ formatEndedAt: createFormatEndedAt() })
+    crossSectionInteraction.update({
+      formatEndedAt: createFormatEndedAt(),
+      formatValue: createFormatValue(),
+    })
   },
   { immediate: true },
 )

@@ -198,7 +198,7 @@ describe('fitEntries with pinned entries', () => {
 })
 
 describe('fitWider', () => {
-  const options = { gap: 4, available: 200 }
+  const options = { gap: 4, available: 200, rows: 1 }
 
   it('has room for all in a row that is wide enough', () => {
     expect(fitWider([50, 50], [90, 90], options)).toEqual([true, true])
@@ -215,8 +215,13 @@ describe('fitWider', () => {
   })
 
   it('uses the room at the end of each row', () => {
-    expect(fitWider([150, 150], [200, 200], options)).toEqual([true, true])
-    expect(fitWider([150, 150], [201, 200], options)).toEqual([false, true])
+    const rows = { ...options, rows: 2 }
+    expect(fitWider([150, 150], [200, 200], rows)).toEqual([true, true])
+    expect(fitWider([150, 150], [201, 200], rows)).toEqual([false, true])
+  })
+
+  it('has nothing when they can already take more rows than there are', () => {
+    expect(fitWider([150, 150], [160, 160], options)).toEqual([false, false])
   })
 
   it('leaves out what may not get wider', () => {

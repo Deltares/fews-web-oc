@@ -4,6 +4,7 @@ import {
   crosses,
   DOT_RADIUS,
   placeHighest,
+  toSegments,
   type HighestPlaceOptions,
   type HighestPoint,
   type Segment,
@@ -121,6 +122,32 @@ describe('crosses', () => {
     ],
   ])('knows a line %s', (_name, segment, expected) => {
     expect(crosses(segment, box)).toBe(expected)
+  })
+})
+
+describe('toSegments', () => {
+  const at = (x: number, y: number) => ({ x, y })
+
+  it('has a segment between each two values, not over a missing one', () => {
+    const [a, b, c, d] = [at(0, 1), at(5, 2), at(9, 3), at(14, 4)]
+    expect(toSegments([a, b, undefined, c, d])).toEqual([
+      [a, b],
+      [c, d],
+    ])
+    expect(toSegments([a, undefined, b])).toEqual([])
+  })
+
+  it('has the lowest and highest of many values in one pixel', () => {
+    const inPixel = [5, 9, 1, 6, 4].map((y, index) => at(3 + index / 10, y))
+    const segments = toSegments([at(0, 0), ...inPixel, at(8, 7)])
+    const ys = segments.map(([from, to]) => [from.y, to.y])
+    expect(ys).toEqual([
+      [0, 5],
+      [5, 9],
+      [9, 1],
+      [1, 4],
+      [4, 7],
+    ])
   })
 })
 

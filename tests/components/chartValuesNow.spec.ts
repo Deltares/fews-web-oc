@@ -67,7 +67,11 @@ async function display(page: Page, series: TestSeries[]) {
   }
   await page.unroute('**/story-fews/**')
   await page.route('**/story-fews/**', (route) => {
-    const key = new URL(route.request().url()).searchParams.get('locationIds')!
+    const query = new URL(route.request().url()).searchParams
+    const key = query.get('locationIds')!
+    const isAsked = (time: number) =>
+      time >= Date.parse(query.get('startTime')!) &&
+      time <= Date.parse(query.get('endTime')!)
     const item = series[Number(key.slice(1))]
     const { from = 0, to = HOURS, step = 1, members } = item
     return route.fulfill({
@@ -93,8 +97,10 @@ async function display(page: Page, series: TestSeries[]) {
           },
           events: Array.from(
             { length: Math.floor((to - from) / step) + 1 },
-            (_, index) => {
-              const hour = from + index * step
+            (_, index) => from + index * step,
+          )
+            .filter((hour) => isAsked(START + hour * HOUR))
+            .map((hour) => {
               const value = item.value(hour)
               return {
                 ...at(hour),
@@ -102,8 +108,7 @@ async function display(page: Page, series: TestSeries[]) {
                   value === null ? '-999' : (value + member * 0.1).toFixed(3),
                 flag: '0',
               }
-            },
-          ),
+            }),
         })),
       },
     })
@@ -150,12 +155,14 @@ const plot = (page: Page) =>
 
 /** Once the layout is done, which takes a few frames after the chart is there */
 async function settle(page: Page) {
-  await expect(plot(page)).toBeVisible()
+  await expect(plot(page).first()).toBeVisible()
   let known = ''
   await expect(async () => {
     const previous = known
     await page.waitForTimeout(100)
-    known = await page.locator('.chart-v5').evaluate((chart) => chart.outerHTML)
+    known = await page
+      .locator('.chart-v5')
+      .evaluateAll((all) => all.map((chart) => chart.outerHTML).join())
     expect(known === previous).toBe(true)
   }).toPass()
 }
@@ -321,6 +328,277 @@ test('no value makes a legend higher or a name shorter', async ({
   expect(count).toBeGreaterThan(0)
 })
 
+const SIDES = [
+  ['short', ['Fc', 'Obs', 'Tide']],
+  [
+    'long',
+    [
+      'Discharge Example Weir Forecast upper stretch',
+      'Discharge Example Weir Measured',
+      'Discharge Example Weir Forecast lower stretch',
+      'Discharge Example Weir Hindcast',
+    ],
+  ],
+  ['different', ['Water level at sea', 'Obs', 'Astronomical tide', 'Fc']],
+] as const
+for (const [kind, names] of SIDES) {
+  for (const hasLevels of [false, true]) {
+    test(`the plot is as high as without values, with ${kind} names${hasLevels ? ' and levels' : ''}`, async ({
+      mount,
+      page,
+    }) => {
+      const items = await display(
+        page,
+        names.map((name) => ({
+          ...(name.endsWith('Obs') || name.endsWith('Measured')
+            ? MEASURED
+            : FORECAST),
+          name,
+          thresholds: hasLevels
+            ? [{ value: 5.6, label: 'Alarm', color: '#c62828' }]
+            : undefined,
+        })),
+      )
+      await page.setViewportSize({ width: 560, height: 844 })
+      /** At each width: the height of the legend, its names and the plot */
+      const measure = async (now: string) => {
+        const component = await mount(story, { ...phone, items, now })
+        await settle(page)
+        const result = await page
+          .locator('.chart-v5')
+          .evaluate(async (chart) => {
+            const root = chart.parentElement!
+            const legend = chart.querySelector('.chart-legend')!
+            const getHeights = () =>
+              [
+                legend,
+                chart.querySelector(
+                  '.chart-container > svg > rect:not([data-layer])',
+                )!,
+              ].map((element) => element.getBoundingClientRect().height)
+            const frame = () =>
+              new Promise((done) => requestAnimationFrame(done))
+            const sizes = []
+            for (let width = 200; width <= 500; width += 4) {
+              root.style.width = `${width}px`
+              let known = ''
+              let same = 0
+              while (same < 4) {
+                await frame()
+                const next = JSON.stringify(getHeights())
+                same = next === known ? same + 1 : 0
+                known = next
+              }
+              const shown = legend.querySelectorAll('[role="toolbar"] button')
+              sizes.push({
+                width,
+                heights: getHeights(),
+                names: [...shown].map(
+                  (button) =>
+                    button.querySelector('[data-legend-name]')?.textContent ??
+                    '',
+                ),
+                values: legend.querySelectorAll(
+                  '[role="toolbar"] [data-legend-value]',
+                ).length,
+              })
+            }
+            return sizes
+          })
+        await component.unmount()
+        return result
+      }
+      const getLegends = (sizes: Awaited<ReturnType<typeof measure>>) =>
+        sizes.map(({ width, heights: [height], names }) => ({
+          width,
+          height,
+          names,
+        }))
+      const without = await measure('2027-02-01T00:00:00Z')
+      expect(without.every((size) => size.values === 0)).toBe(true)
+      const withValues = await measure(NOW)
+      expect(getLegends(withValues)).toEqual(getLegends(without))
+      // The word above the line of now takes the same at each width
+      const differences = withValues.map(
+        ({ heights }, index) => heights[1] - without[index].heights[1],
+      )
+      expect(new Set(differences).size).toBe(1)
+      expect(withValues.some((size) => size.values > 0)).toBe(true)
+    })
+  }
+}
+
+test('has no label for an older run', async ({ mount, page }) => {
+  const forecastLegend = 'Model: [1] 31 Dec\nModel: [2] 30 Dec'
+  const falling = (hour: number) => 6 - hour / 60
+  const run = (index: number, value: TestSeries['value']): TestSeries => ({
+    ...FORECAST,
+    name: `Forecast [${index}]`,
+    value,
+  })
+  let items = await display(page, [run(1, falling), run(2, wave())])
+  const component = await mount(story, { ...phone, items, forecastLegend })
+  await expect(legend(page)).toBeVisible()
+  await settle(page)
+  await expect(label(page)).toHaveCount(0)
+  await component.unmount()
+
+  items = await display(page, [run(1, wave(4)), run(2, shifted(-26))])
+  await mount(story, { ...phone, items, forecastLegend })
+  await expect(label(page)).toHaveText('4.00 · 1 Jan, 22:00')
+})
+
+test('has a label in a flood, above all levels', async ({ mount, page }) => {
+  const thresholds = ['Warning', 'Alarm level'].map((name, index) => ({
+    value: 0.2 + index / 5,
+    label: name,
+    color: '#c62828',
+  }))
+  const items = await display(page, [{ ...FORECAST, thresholds }])
+  await mount(story, { ...phone, items })
+  await expect(label(page)).toHaveText(PEAK_TEXT)
+})
+
+for (const loadsZoom of [false, true]) {
+  test(`is the highest of the whole period, also zoomed in${loadsZoom ? ' with other values' : ''}`, async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize(WIDE_VIEWPORT)
+    // At 60% of the period
+    const text = '5.30 · 1 Jan, 00:00'
+    const items = await display(page, [
+      { ...FORECAST, value: shifted(-22) },
+      MEASURED,
+    ])
+    const asked: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/story-fews/')) asked.push(request.url())
+    })
+    // The request after a zoom waits for a clock that goes on
+    if (loadsZoom) await page.clock.install({ time: NOW })
+    await mount(story, { ...wide, items, loadsZoom })
+    await expect(label(page)).toHaveText(text)
+    const fingers = await useFingers(page)
+    const reset = page.locator('.chart-reset-zoom')
+    const pinch = async (middle: number) => {
+      const count = asked.length
+      await fingers.drag(
+        [await place(page, middle - 0.03), await place(page, middle + 0.03)],
+        [await place(page, middle - 0.09), await place(page, middle + 0.09)],
+      )
+      await expect(reset).toBeVisible()
+      if (loadsZoom)
+        await expect.poll(() => asked.length).toBeGreaterThan(count)
+      await page.waitForTimeout(500)
+      await settle(page)
+    }
+    // It is out of view: the last value in view still rises, but is no highest
+    await pinch(0.3)
+    await expect(label(page)).toHaveCount(0)
+    await reset.tap()
+    await expect(label(page)).toHaveText(text)
+    // It is in view, beside the button to reset the zoom
+    await pinch(0.8)
+    await expect(label(page)).toHaveText(text)
+  })
+}
+
+test('no label moves along with a gesture, also not in the other charts', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, [FORECAST, MEASURED])
+  await mount(story, { ...phone, items, charts: 2, height: '600px' })
+  await expect(label(page)).toHaveCount(2)
+  await settle(page)
+  const box = (await plot(page).first().boundingBox())!
+  const from = { x: box.x + box.width / 2, y: box.y + box.height + 12 }
+  const to = { ...from, x: from.x - 20 }
+  // In the page, as the labels are back soon after the last move
+  await page.evaluate((selector) => {
+    const count = () => document.querySelectorAll(selector).length
+    const counts = [count()]
+    Object.assign(window, { labelCounts: counts })
+    new MutationObserver(() => counts.push(count())).observe(document.body, {
+      childList: true,
+      subtree: true,
+    })
+  }, '[data-highest-label]')
+  const fingers = await useFingers(page)
+  await fingers.down(from)
+  await fingers.moveTo([from], [to])
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Math.min(
+          ...(window as unknown as { labelCounts: number[] }).labelCounts,
+        ),
+      ),
+    )
+    .toBe(0)
+  await page.waitForTimeout(200)
+  await fingers.up()
+})
+
+test('a value reads the same everywhere', async ({ mount, page }) => {
+  await page.setViewportSize(WIDE_VIEWPORT)
+  const items = await display(page, [
+    { ...FORECAST, value: wave(4321.5, 1180.5) },
+    { ...MEASURED, to: 62, value: () => 1235 },
+  ])
+  await mount(story, { ...wide, items, locale: 'de' })
+  await expect(entry(page, 'Forecast')).toContainText('jetzt')
+  const getTexts = async () => {
+    const texts = await values(page).allInnerTexts()
+    return texts.map((text) => /\d+(,\d+)?/.exec(text)?.[0])
+  }
+  const now = await getTexts()
+  expect(now[0]).toMatch(/^11\d\d(,\d+)?$/)
+  expect(now[1]).toMatch(/^1235(,0+)?$/)
+  await expect(label(page)).toHaveText(/^4322 · /)
+  for (const text of await values(page).allInnerTexts())
+    expect(text).not.toMatch(/\d\.\d/)
+
+  const fingers = await useFingers(page)
+  // At the last measured value, which is that of now
+  await fingers.tap(await place(page, 62 / HOURS))
+  await expect(line(page)).toBeVisible()
+  expect(await getTexts()).toEqual(now)
+  await page.locator('[data-legend-more]').tap()
+  const row = list(page).locator('[data-legend-item]')
+  await expect(row.filter({ hasText: 'Measured' })).toContainText('1235')
+  await expect(row.filter({ hasText: 'Forecast' })).toContainText(/11\d\d,\d/)
+  for (const text of await row.allInnerTexts())
+    expect(text).not.toMatch(/\d\.\d/)
+})
+
+test('a value ahead is not that of now', async ({ mount, page }) => {
+  await page.setViewportSize(WIDE_VIEWPORT)
+  // At 12:00 and at 15:00, 40 minutes from now
+  const items = await display(page, [
+    { ...FORECAST, from: 0, step: 3, value: (hour) => hour },
+  ])
+  await mount(story, { ...wide, items })
+  await expect(values(page)).toHaveText(/^60(\.0+)?( m3\/s)? · 12:00$/, {
+    useInnerText: true,
+  })
+})
+
+test('a legend on the plot has them in its list only', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, [FORECAST, MEASURED])
+  const placement = 'upper left'
+  await mount(story, { ...phone, height: '420px', items, placement })
+  await expect(legend(page)).toContainText('Forecast')
+  await settle(page)
+  await expect(values(page)).toHaveCount(0)
+  await page.locator('[data-legend-more]').tap()
+  await expect(list(page)).toContainText('0.82')
+})
+
 test('says when it still rises, or when there can be a higher value', async ({
   mount,
   page,
@@ -465,7 +743,7 @@ test('follows the series and the part of the period that are shown', async ({
     [await place(page, 0.1), await place(page, 0.9)],
   )
   await expect(page.locator('.chart-reset-zoom')).toBeVisible()
-  await expect(label(page)).not.toHaveText(PEAK_TEXT)
+  await expect(label(page)).toHaveCount(0)
   await page.locator('.chart-reset-zoom').tap()
   await expect(label(page)).toHaveText(PEAK_TEXT)
 })

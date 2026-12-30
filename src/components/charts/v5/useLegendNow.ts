@@ -1,5 +1,10 @@
 import { computed, ref } from 'vue'
-import { fitWider, type LegendItem } from '@/lib/charts/v5/legend'
+import {
+  countRows,
+  fitWider,
+  type LegendItem,
+  type WiderOptions,
+} from '@/lib/charts/v5/legend'
 import type { LegendValue, ValueRoom } from '@/lib/charts/v5/legendValues'
 import { useLegendValueText } from '@/lib/charts/v5/useLegendValueText'
 import type { NowValue } from '@/lib/charts/v5/useNowValues'
@@ -19,11 +24,18 @@ interface EntryValue {
   room: ValueRoom
 }
 
-/** An entry that is shown; without a width it gets no value */
+/** An entry that is shown */
 export interface ShownEntry {
   item: LegendItem
   width: number
-  canHaveValue: boolean
+  /** A shortened name can take less than its width: it gets no value */
+  leastWidth?: number
+}
+
+interface FitNowOptions extends Pick<WiderOptions, 'gap' | 'available'> {
+  /** Of the button after the entries, when it is there: how wide it can be */
+  moreWidths?: { least: number; most: number }
+  hasRoomInTitle: boolean
 }
 
 type Entries = ReadonlyMap<string | undefined, HTMLElement>
@@ -88,17 +100,27 @@ export function useLegendNow({ items, values, getUnits }: LegendNowOptions) {
     return entry && getWidth(entry)
   }
 
-  /** Above or under the plot */
   function fit(
     entries: Entries,
     shownEntries: ShownEntry[],
-    options: Parameters<typeof fitWider>[2] & { hasRoomInTitle: boolean },
+    { moreWidths, hasRoomInTitle, ...room }: FitNowOptions,
   ) {
+    // Never less than what is there: another row would make the plot lower
+    const least = shownEntries.map(
+      ({ width, leastWidth = width }) => leastWidth,
+    )
+    const rows = countRows(
+      [...least, ...(moreWidths ? [moreWidths.least] : [])],
+      room,
+    )
+    const options = { ...room, rows, moreWidth: moreWidths?.most }
     const getIds = (inTitle: boolean) => {
       const hasRoom = fitWider(
         shownEntries.map(({ width }) => width),
-        shownEntries.map(({ item, canHaveValue }) =>
-          canHaveValue ? getEntryWidth(entries, item.id, inTitle) : undefined,
+        shownEntries.map(({ item, leastWidth }) =>
+          leastWidth === undefined
+            ? getEntryWidth(entries, item.id, inTitle)
+            : undefined,
         ),
         options,
       )
@@ -107,25 +129,9 @@ export function useLegendNow({ items, values, getUnits }: LegendNowOptions) {
         .map(({ item }) => item.id)
     }
     const inEntries = getIds(false)
-    const underTitle = options.hasRoomInTitle ? getIds(true) : []
+    const underTitle = hasRoomInTitle ? getIds(true) : []
     isInTitle.value = underTitle.length > inEntries.length
     shownIds.value = new Set(isInTitle.value ? underTitle : inEntries)
-  }
-
-  /** On the plot, where a value may not make the legend wider */
-  function fitOnPlot(entries: Entries, available: number) {
-    const widest = Math.max(
-      ...items().map(({ id }) => {
-        const entry = entries.get(id)
-        return entry ? getWidth(entry) : 0
-      }),
-    )
-    const limit = Math.min(widest, available)
-    const ids = items()
-      .map(({ id }) => id)
-      .filter((id) => (getEntryWidth(entries, id, false) ?? Infinity) <= limit)
-    isInTitle.value = false
-    shownIds.value = new Set(ids)
   }
 
   return {
@@ -147,6 +153,5 @@ export function useLegendNow({ items, values, getUnits }: LegendNowOptions) {
       return all && new Map([...all].map(([id, { value }]) => [id, value]))
     }),
     fit,
-    fitOnPlot,
   }
 }
