@@ -1350,4 +1350,26 @@ test.describe('what is a chosen time', () => {
     await expect(selected).toHaveText(at(11))
     await expect(play).toBeVisible()
   })
+
+  for (const { key, button, now, hour } of [
+    { key: 'j', button: 'Previous time step', now: at(0), hour: 0 },
+    { key: 'l', button: 'Next time step', now: at(23), hour: 23 },
+  ]) {
+    test(`${key} with no step to go to changes nothing`, async ({
+      mount,
+      page,
+    }) => {
+      const component = await mount(story, { now })
+      const { follow, selected, held, byHand } = controls(component)
+      await expect(selected).toHaveText(at(hour))
+
+      await page.keyboard.press(key)
+      await component.getByRole('button', { name: button }).click()
+      await expect(follow).toHaveAttribute('aria-pressed', 'true')
+      await expect(component.getByTestId('following')).toHaveText('true')
+      await expect(selected).toHaveText(at(hour))
+      await expect(held).toHaveText('false')
+      await expect(byHand).toHaveText('0')
+    })
+  }
 })
