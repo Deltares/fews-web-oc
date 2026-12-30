@@ -73,8 +73,10 @@ import {
 import { IntervalItem } from '@/lib/TimeControl/interval'
 import { configManager } from '@/services/application-config'
 import { hashObject } from '@/services/useProducts'
+import { useAlertsStore } from '@/stores/alerts'
 import { DateTime } from 'luxon'
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 interface Props {
   type: 'new' | 'upload'
@@ -93,6 +95,9 @@ interface Emits {
   (e: 'close'): void
 }
 const emit = defineEmits<Emits>()
+
+const { t } = useI18n()
+const alertsStore = useAlertsStore()
 
 const file = ref<File>()
 
@@ -137,6 +142,14 @@ async function onSave() {
     }
   } catch (error) {
     console.error('Error saving product:', error)
+    if (props.type === 'new') {
+      alertsStore.addAlert({
+        type: 'error',
+        message: t('products.createFailed'),
+      })
+      // The form stays, to try again
+      return
+    }
   } finally {
     isSaving.value = false
   }
@@ -229,8 +242,7 @@ async function createNewProduct(
   )
 
   if (!templateMetaData) {
-    console.error('No template metadata found for new product')
-    return
+    throw new Error('No template metadata found for new product')
   }
 
   const htmlContent = await fetchProduct(piUrl, templateMetaData)

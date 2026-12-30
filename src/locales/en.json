@@ -1069,6 +1069,7 @@
     }
   },
   "products": {
+    "createFailed": "The new product could not be created.",
     "deleteProduct": "Delete product",
     "deleteConfirmation": "Delete “{name}”?"
   },
