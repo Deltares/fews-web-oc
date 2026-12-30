@@ -386,6 +386,15 @@ async function postNewLogMessage(
   }
 }
 
+/* The longest level is still whole in a panel of 240px */
+@container (width < 15.25rem) {
+  .new-log-card__level :deep([data-slot='select-trigger']) {
+    --ui-control-px: 0.25rem;
+    --ui-control-gap: 0.125rem;
+    --ui-icon-size-sm: 1rem;
+  }
+}
+
 /* A button of 44px takes the place of the margin: the row stays as high */
 .new-log-card__send {
   margin-block: min(0.5rem, calc((3rem - var(--ui-control-height-bar)) / 2));

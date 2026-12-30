@@ -205,6 +205,48 @@ test.describe('the legend', () => {
     expect(more.width).toBeGreaterThanOrEqual(44)
     expect(more.height).toBeGreaterThanOrEqual(44)
   })
+
+  for (const { height, placement, rows, legendHeight } of [
+    { height: '420px', placement: 'upper right', rows: 4, legendHeight: 202 },
+    { height: '420px', placement: 'lower left', rows: 4, legendHeight: 202 },
+    // Only the button to open it
+    { height: '240px', placement: 'upper right', rows: 0, legendHeight: 34 },
+  ]) {
+    test(`has a whole area for its button on a plot of ${height}, ${placement}`, async ({
+      mount,
+      page,
+    }) => {
+      const items = await display(
+        page,
+        names.map((name) => ({ name: `Discharge Weir ${name}` })),
+      )
+      const size = { width: '358px', height }
+      await mount(story, {
+        ...touch,
+        ...size,
+        placement,
+        items,
+        maxLines: 'All',
+      })
+      const legend = page.locator('.chart-legend')
+      await expect(legend.locator('[data-legend-entry]')).toHaveCount(rows)
+      await expect(legend.locator('[data-legend-more]')).toBeVisible()
+      // The title above the first entry is not a control: no area goes over it
+      const report = await expectNoFaults(legend, ({ overlaps, covered }) => ({
+        ...noFaults,
+        overlaps,
+        covered,
+      }))
+      const button = areaOf(report, rows ? 'Show all series' : /^Legend/)
+      // A pixel is lost where the legend does not begin on a whole one
+      expect(button.width).toBeGreaterThanOrEqual(43)
+      expect(button.height).toBeGreaterThanOrEqual(43)
+      for (const { height } of report.areas) {
+        expect(height).toBeGreaterThanOrEqual(35)
+      }
+      expect(await heightOf(legend)).toBe(legendHeight)
+    })
+  }
 })
 
 test.describe('the run line', () => {
@@ -440,8 +482,7 @@ test('the card for a message is on one line in a narrow panel', async ({
       expect(box.top, name).toBeGreaterThanOrEqual(card.y)
       expect(box.right, name).toBeLessThanOrEqual(card.x + card.width)
     }
-    // The longest name fits, but for the narrowest panel
-    if (width === 240) continue
+    // The longest name fits
     const value = page.locator(
       '.new-log-card__level [data-slot="select-value"]',
     )
