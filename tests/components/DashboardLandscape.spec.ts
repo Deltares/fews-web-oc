@@ -164,6 +164,20 @@ function testGrids(pointer: 'finger' | 'mouse') {
 test.describe('a low window with a mouse', () => {
   testGrids('mouse')
 
+  test('narrower than a tablet is measured without content', async ({
+    mount,
+    page,
+  }) => {
+    await mockDashboardWebService(page, {
+      css: grid(2, 'auto 1fr', "'b b' 'a c' 'd d'"),
+    })
+    await open(mount, page, [740, 360])
+    await expect(page.locator('.dashboard-probe')).toHaveCount(1)
+    await expect(
+      page.locator('.dashboard-probe .dashboard-panel > *'),
+    ).toHaveCount(0)
+  })
+
   test('of a desktop keeps its grid', async ({ mount, page }) => {
     await mockDashboardWebService(page)
     await open(mount, page, [1280, 420], { density: 'compact' })
@@ -204,16 +218,6 @@ test.describe('with a finger', () => {
       grid(3, '44px 1fr', "'a a a' 'b c d'"),
       true,
     ],
-    [
-      'with a row by its content above another does not',
-      grid(3, 'auto 1fr', "'b b b' 'a c d'"),
-      true,
-    ],
-    [
-      'with a row of the least content above another does not',
-      grid(3, 'min-content 1fr', "'b b b' 'a c d'"),
-      true,
-    ],
   ] as const) {
     test(`a grid ${name}`, async ({ mount, page }) => {
       await mockDashboardWebService(page, { css })
@@ -221,6 +225,41 @@ test.describe('with a finger', () => {
       await expectSettled(page)
       expect(await isColumn(page)).toBe(expected)
     })
+  }
+
+  for (const size of [
+    [844, 390],
+    [844, 430],
+    [932, 430],
+  ] as const) {
+    for (const rows of ['auto 1fr', 'min-content 1fr']) {
+      test(`a report in a row by its content takes the room of the others: ${rows} at ${size.join('x')}`, async ({
+        mount,
+        page,
+      }) => {
+        await watchLayouts(page)
+        await mockDashboardWebService(page, {
+          css: grid(3, rows, "'b b b' 'a c d'"),
+        })
+        await open(mount, page, size)
+        await expectSettled(page)
+        expect(await getLayouts(page)).toEqual(['flex'])
+      })
+    }
+    for (const rows of ['48px 1fr', '1fr 5fr']) {
+      test(`a report does not count in a row of another height: ${rows} at ${size.join('x')}`, async ({
+        mount,
+        page,
+      }) => {
+        await watchLayouts(page)
+        await mockDashboardWebService(page, {
+          css: grid(3, rows, "'b b b' 'a c d'"),
+        })
+        await open(mount, page, size)
+        await expectSettled(page)
+        expect(await getLayouts(page)).toEqual(['grid'])
+      })
+    }
   }
 
   for (const [name, props] of [

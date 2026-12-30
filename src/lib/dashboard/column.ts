@@ -17,6 +17,12 @@ const MIN_PANEL_HEIGHT_IN_GRID_PX = 200
  * grid stays as it is, until a panel is so much too low
  */
 const MIN_PANEL_HEIGHT_IN_KEPT_GRID_PX = 160
+/**
+ * What a report counts for below its toolbar, in a row with the height of its
+ * content. That is not known before it is loaded, and the layout must not
+ * change by it: a line of text is 44 px, a heading with a line 130.
+ */
+export const REPORT_IN_GRID_PX = 100
 /** Only its borders: the height comes from content that is not known */
 const EMPTY_PANEL_PX = 4
 /**

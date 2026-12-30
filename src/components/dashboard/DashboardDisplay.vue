@@ -40,7 +40,7 @@
       </div>
       <!-- The grid of the style sheet with empty panels, only to measure. It
            looks the same to its rules: the area, the grid and the panels. Of
-           their content only the toolbar, for rows with the height of that -->
+           their content only the least height, for rows by their content -->
       <div
         v-if="isMeasured"
         class="dashboard-area dashboard-probe"
@@ -50,15 +50,16 @@
       >
         <div ref="probe" class="dashboard-container tw:flex-1 tw:gap-1">
           <UiCard
-            v-for="{ id, gridArea, hasToolbar } in places"
+            v-for="{ id, gridArea, contentHeight } in places"
             :key="id"
             :style="{ gridArea }"
             class="dashboard-panel tw:flex tw:flex-col"
             variant="outlined"
           >
             <div
-              v-if="hasToolbar"
-              class="tw:h-(--ui-toolbar-height) tw:shrink-0"
+              v-if="isHeightMeasured && contentHeight"
+              class="tw:shrink-0"
+              :style="{ height: contentHeight }"
             />
           </UiCard>
         </div>
@@ -109,7 +110,7 @@ import {
   getPanelId,
   provideDashboardPanels,
 } from '@/services/useDashboardPanel'
-import { columnStyle } from '@/lib/dashboard/column'
+import { columnStyle, REPORT_IN_GRID_PX } from '@/lib/dashboard/column'
 import { isEscapeUsedElsewhere } from '@/lib/dashboard/escape'
 import { hasPanelsOnOneAnother } from '@/lib/dashboard/layout'
 import DashboardGroup from './DashboardGroup.vue'
@@ -198,11 +199,15 @@ const pictureTypes = new Set<string>([
   'schematic-status-display',
   'embed-url',
 ])
-const toolbarTypes = new Set<string>([
-  'charts',
-  'map',
-  'report',
-  'dynamic-report-display',
+/** The least height of what a panel shows, as far as it is known */
+const contentHeights = new Map<string | undefined, string>([
+  ['charts', 'var(--ui-toolbar-height)'],
+  ['map', 'var(--ui-toolbar-height)'],
+  ['report', `calc(var(--ui-toolbar-height) + ${REPORT_IN_GRID_PX}px)`],
+  [
+    'dynamic-report-display',
+    `calc(var(--ui-toolbar-height) + ${REPORT_IN_GRID_PX}px)`,
+  ],
 ])
 const places = computed(() =>
   (groups.value ?? []).flatMap((group, groupIndex) =>
@@ -212,13 +217,14 @@ const places = computed(() =>
       hasPicture: (element.items ?? []).some(({ component }) =>
         pictureTypes.has(component),
       ),
-      hasToolbar: toolbarTypes.has(element.items?.[0]?.component ?? ''),
+      contentHeight: contentHeights.get(element.items?.[0]?.component),
     })),
   ),
 )
 const {
   isColumn: hasColumn,
   isMeasured,
+  isHeightMeasured,
   heights,
 } = useDashboardColumn({
   dashboardId: () => props.dashboard.id,

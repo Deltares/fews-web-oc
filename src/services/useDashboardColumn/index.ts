@@ -258,5 +258,5 @@ export function useDashboardColumn(options: ColumnOptions) {
     leftAt = { dashboardId: toValue(options.dashboardId), place }
   })
 
-  return { isColumn, isMeasured, heights }
+  return { isColumn, isMeasured, isHeightMeasured: isLowForFinger, heights }
 }
