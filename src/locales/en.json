@@ -94,6 +94,13 @@
       "days": "{count} day old | {count} days old"
     }
   },
+  "connection": {
+    "lost": "No connection since {time}",
+    "unreachable": "FEWS cannot be reached since {time}",
+    "explanation": "FEWS does not answer. You see what it sent last.",
+    "retry": "Try again",
+    "restored": "Connection with FEWS restored"
+  },
   "layout": {
     "more": "More",
     "views": "Views",

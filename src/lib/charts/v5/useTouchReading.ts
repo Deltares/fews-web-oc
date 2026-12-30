@@ -35,6 +35,8 @@ export function useTouchReading(
   /** Of the line, also when a linked chart has placed it */
   const pinned = shallowRef<number>()
   const view = shallowRef<[number, number]>()
+  /** Whether a finger has placed it in this plot, not in a linked one */
+  const isPlacedHere = shallowRef(false)
 
   watch(
     () => options.scale().axis,
@@ -45,6 +47,7 @@ export function useTouchReading(
     ([current, pointer, scaleId], _previous, onCleanup) => {
       pinned.value = undefined
       view.value = undefined
+      isPlacedHere.value = false
       if (!current || !pointer) return
 
       const controller = new AbortController()
@@ -57,6 +60,11 @@ export function useTouchReading(
       }
       updateView()
       current.on('domainchange', updateView, { signal })
+      current.subscribe(
+        current.pointer,
+        (own) => (isPlacedHere.value = own.pinned),
+        { signal, immediate: true },
+      )
       // Not the pointer of the plot, which a linked chart does not have
       current.subscribe(
         pointer.state,
@@ -108,5 +116,5 @@ export function useTouchReading(
     { capture: true },
   )
 
-  return { position, view }
+  return { position, view, isPlacedHere }
 }

@@ -45,7 +45,7 @@
     "@deltares/fews-pi-requests": "^3.7.0",
     "@deltares/fews-ssd-requests": "3.0.0-rc.1",
     "@deltares/fews-ssd-webcomponent": "3.0.0-rc.1",
-    "@deltares/fews-web-oc-charts": "5.0.0-alpha.25",
+    "@deltares/fews-web-oc-charts": "5.0.0-alpha.26",
     "@deltares/fews-web-oc-composables": "^0.5.0",
     "@deltares/fews-wms-requests": "^4.3.0",
     "@deltares/webgl-streamline-visualizer": "^5.1.1",

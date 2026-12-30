@@ -20,6 +20,8 @@ export interface ChartsMock {
   runs?: number
   /** What the series are of, which is the title of a chart */
   quantity?: string
+  /** Times the values of a chart, for wider labels on its axis */
+  scales?: number[]
   /** The start of the current run */
   t0?: number
 }
@@ -41,6 +43,7 @@ export function createChartAnswers(options: ChartsMock = {}) {
     charts = 3,
     runs = 1,
     quantity = 'Discharge',
+    scales = [],
     t0: T0 = DEFAULT_T0,
   } = options
   const runIds = Array.from({ length: runs }, (_, index) => `run-${index + 1}`)
@@ -93,7 +96,10 @@ export function createChartAnswers(options: ChartsMock = {}) {
     const start = kind === 'forecast' ? t0 : t0 - 72 * HOUR
     const events = Array.from({ length: 73 }, (_, hour) => ({
       ...piDate(start + hour * HOUR),
-      value: (3 + 2 * Math.sin(hour / 9 + Number(chart))).toFixed(2),
+      value: (
+        (scales[Number(chart)] ?? 1) *
+        (3 + 2 * Math.sin(hour / 9 + Number(chart)))
+      ).toFixed(2),
       flag: '0',
     }))
     return {

@@ -40,6 +40,8 @@ export function useAppBarStyle(
   const dimmedColor = ref<string>()
   /** Warning icons have the colour of the text where orange is not visible */
   const warningColor = ref<string>()
+  /** Then the text on a warning fill has the colour of the bar */
+  const onWarningColor = ref<string>()
   const style = computed<StyleValue>(() => ({
     backgroundColor: color.value,
     backgroundImage: 'var(--weboc-app-bar-bg-image)',
@@ -49,6 +51,7 @@ export function useAppBarStyle(
     color: textColor.value,
     '--weboc-app-bar-dimmed': dimmedColor.value ?? 'currentColor',
     '--ui-warning': warningColor.value,
+    '--ui-on-warning': onWarningColor.value,
   }))
   const { name: themeName } = useTheme()
   const { config } = useBranding()
@@ -84,9 +87,9 @@ export function useAppBarStyle(
         const warning = getComputedStyle(
           document.documentElement,
         ).getPropertyValue('--ui-warning')
-        warningColor.value = isIconVisibleOnAppBar(background, warning)
-          ? undefined
-          : 'currentColor'
+        const isVisible = isIconVisibleOnAppBar(background, warning)
+        warningColor.value = isVisible ? undefined : 'currentColor'
+        onWarningColor.value = isVisible ? undefined : background
       })
     })
   }
