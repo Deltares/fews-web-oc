@@ -83,7 +83,13 @@ function moveTo(part: HTMLElement, place: HTMLElement): void {
   const active = document.activeElement
   const focused =
     active instanceof HTMLElement && part.contains(active) ? active : undefined
+  // Taken away and put back, a popover is closed while its button says it is open
+  const popovers =
+    'showPopover' in part
+      ? [...part.querySelectorAll<HTMLElement>(':popover-open')]
+      : []
   place.append(part)
+  for (const popover of popovers) popover.showPopover()
   focused?.focus({ preventScroll: true })
 }
 

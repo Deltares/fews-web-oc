@@ -64,6 +64,7 @@
           <span
             v-if="hasName(level)"
             class="threshold-key__name legend-label"
+            :style="nameStyle"
             :title="hasButtons ? undefined : nameOf(level)"
             >{{ nameOf(level) }}</span
           >
@@ -234,15 +235,17 @@ const { width: probeWidth, height: probeHeight } = useElementSize(probe)
 const measure = computed(() =>
   textMeasurer(probeWidth.value ? probe.value! : undefined),
 )
-const lineWidths = computed(() =>
-  props.levels.map((level) => {
+/** Of each level in the line, with names of at most so many digits wide */
+function getLineWidths(nameLimit: number): number[] {
+  return props.levels.map((level) => {
     const marks = Math.min(level.marks.length, MAX_MARKS)
     const parts = Array.from({ length: marks }, () => MARK)
     const hiddenMarks = level.marks.length - marks
     if (hiddenMarks > 0) parts.push(measure.value(`+${hiddenMarks}`))
     // As it is cut off by the style
     if (hasName(level)) {
-      parts.push(Math.min(measure.value(nameOf(level)), nameWidth.value))
+      const limit = nameLimit * measure.value('0')
+      parts.push(Math.min(measure.value(nameOf(level)), limit))
       if (level.count !== undefined && !hasNamesInLine.value) {
         parts.push(measure.value('·'))
       }
@@ -255,20 +258,40 @@ const lineWidths = computed(() =>
     if (selected.value.includes(level.id)) parts.push(MARK)
     const width = parts.reduce((sum, part) => sum + part + ENTRY_GAP, 0)
     return Math.ceil(width) + ENTRY_PADDING
-  }),
-)
-/** 20ch */
-const nameWidth = computed(() => 20 * measure.value('0'))
-const inLine = computed(() => {
+  })
+}
+/** Names are cut off when that brings more levels in view, but not further */
+const SHORTEST_NAME = 20
+const NAME_LIMITS = [Infinity, 32, 28, 24, SHORTEST_NAME]
+const line = computed(() => {
   const available = props.maxWidth - LINE_PADDING
-  const count = (more: number, rows: number) =>
-    countLevelsInLine(lineWidths.value, LINE_GAP, more, available, rows)
-  if (!props.hasNames) return count(MORE, 1)
-  const all = count(ARROW, 2)
-  return all === props.levels.length ? all : count(MORE, 2)
+  const total = props.levels.length
+  if (!props.hasNames) {
+    const widths = getLineWidths(SHORTEST_NAME)
+    const count = countLevelsInLine(widths, LINE_GAP, MORE, available)
+    return { count, nameLimit: SHORTEST_NAME }
+  }
+  // The gap after the last part of an entry is not there
+  const count = (nameLimit: number, more: number) =>
+    countLevelsInLine(
+      getLineWidths(nameLimit).map((width) => width - ENTRY_GAP),
+      LINE_GAP,
+      more,
+      available,
+      2,
+    )
+  const nameLimit = NAME_LIMITS.find((limit) => count(limit, ARROW) === total)
+  if (nameLimit !== undefined) return { count: total, nameLimit }
+  const more = ARROW + Math.ceil(measure.value(`+${total}`))
+  return { count: count(SHORTEST_NAME, more), nameLimit: SHORTEST_NAME }
+})
+const nameStyle = computed(() => {
+  if (!hasNamesInLine.value) return undefined
+  const { nameLimit } = line.value
+  return { maxWidth: nameLimit === Infinity ? '100%' : `${nameLimit}ch` }
 })
 const shown = computed(() =>
-  props.isFolded ? props.levels.slice(0, inLine.value) : props.levels,
+  props.isFolded ? props.levels.slice(0, line.value.count) : props.levels,
 )
 const rest = computed(() => props.levels.length - shown.value.length)
 const moreLabel = computed(() =>

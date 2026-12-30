@@ -311,14 +311,24 @@ for (const step of [100, 120]) {
 test.describe('the stops for a finger', () => {
   test.use({ ...phone, isMobile: true })
 
+  /** Up, with events of touch: not every platform has them in a made-up scroll */
   async function swipe(page: Page, distance: number) {
     const session = await page.context().newCDPSession(page)
-    await session.send('Input.synthesizeScrollGesture', {
-      x: 400,
-      y: 300,
-      yDistance: -distance,
-      gestureSourceType: 'touch',
-      preventFling: true,
+    const touch = (type: 'touchStart' | 'touchMove', y: number) =>
+      session.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: [{ x: 400, y }],
+      })
+    const start = 350
+    await touch('touchStart', start)
+    for (let step = 1; step <= 10; step++) {
+      await touch('touchMove', start - (distance * step) / 10)
+    }
+    // Held still, or it would go on by itself
+    await page.waitForTimeout(200)
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
     })
   }
 
@@ -335,7 +345,7 @@ test.describe('the stops for a finger', () => {
           chart.parentElement!.getBoundingClientRect().top,
       )
     await swipe(page, next - 40)
-    expect(await snapType(page)).toMatch(/^y/)
+    await expect.poll(() => snapType(page)).toMatch(/^y/)
     await expect
       .poll(async () => Math.abs((await scrollTop(page)) - next))
       .toBeLessThan(2)
@@ -345,7 +355,7 @@ test.describe('the stops for a finger', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await openCharts(mount, page)
     await swipe(page, 150)
-    expect(await scrollTop(page)).toBeGreaterThan(50)
+    await expect.poll(() => scrollTop(page)).toBeGreaterThan(50)
     expect(await snapType(page)).toBe('none')
   })
 })
@@ -425,6 +435,7 @@ test.describe('another height of the window', () => {
       await page.setViewportSize(to)
       await expect.poll(() => isOneRow(page)).toBe(to === low)
       await expect(more).toHaveAttribute('aria-expanded', 'true')
+      await expect(list).toBeVisible()
       // Still below its button
       await expect
         .poll(async () => {
@@ -499,9 +510,22 @@ test.describe('another height of the window', () => {
 
     await more.click()
     await expect(more).toHaveAttribute('aria-expanded', 'true')
-    await page.setViewportSize(high)
-    await expect.poll(() => isOneRow(page)).toBe(false)
-    await expect(more).toHaveAttribute('aria-expanded', 'true')
+    const list = page.locator('[data-name="ui-popover"]')
+    await expect(list).toBeVisible()
+    for (const size of [high, low]) {
+      await page.setViewportSize(size)
+      await expect.poll(() => isOneRow(page)).toBe(size === low)
+      await expect(more).toHaveAttribute('aria-expanded', 'true')
+      await expect(list).toBeVisible()
+      expect(
+        await page.evaluate(() => document.activeElement === document.body),
+      ).toBe(false)
+    }
+    // It still closes
+    await page.keyboard.press('Escape')
+    await expect(list).toBeHidden()
+    await expect(more).toHaveAttribute('aria-expanded', 'false')
+    await expect(more).toBeFocused()
   })
 
   test.describe('with a finger', () => {
@@ -638,6 +662,51 @@ test.describe('the map', () => {
       await expect(key.locator('img')).toHaveCount(3)
     })
   }
+
+  test.describe('with long names of the levels', () => {
+    const entries = (page: Page) =>
+      page.locator('.threshold-key .threshold-key__entry')
+    const isAnyCut = (page: Page) =>
+      page
+        .locator('.threshold-key .threshold-key__name')
+        .evaluateAll((names) =>
+          names.some((name) => name.scrollWidth > name.clientWidth + 1),
+        )
+
+    test('are whole when there is room', async ({ mount, page }) => {
+      await page.setViewportSize({ width: 1280, height: 480 })
+      await mount(story, {
+        width: 1280,
+        height: 440,
+        levels: 5,
+        longLevels: true,
+      })
+      await expect(entries(page)).toHaveCount(5)
+      expect(await isAnyCut(page)).toBe(false)
+    })
+
+    test('take two rows before the rest is a number', async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width: 844, height: 390 })
+      await mount(story, {
+        width: 844,
+        height: 346,
+        levels: 5,
+        longLevels: true,
+        density: 'touch',
+      })
+      await expect(entries(page)).toHaveCount(4)
+      await expect(page.locator('.threshold-key__more')).toHaveText('+1')
+      const tops = await entries(page).evaluateAll((all) =>
+        all.map((entry) => Math.round(entry.getBoundingClientRect().top)),
+      )
+      expect(tops[0]).toBe(tops[1])
+      expect(tops[2]).toBe(tops[3])
+      expect(tops[2]).toBeGreaterThan(tops[0])
+    })
+  })
 
   test('has the highest level whole when not all of them fit', async ({
     mount,
