@@ -3148,21 +3148,69 @@ function handleTableScroll() {
 
 /*
  * The names of the columns are at the bottom, so those with one line and with
- * more, and the colours of the series under them, end at the same height. Not
- * in a row with buttons: the names are centred beside those, and the tooltips
- * of the buttons stay clear of the first row of values.
+ * more, and the colours of the series under them, end at the same height. The
+ * buttons beside a name stay in the middle: at the bottom, their tooltips
+ * would cover the first row of values. The checkbox for all rows does too.
  */
-.table-view :deep(thead tr:last-child:not(:has(.ui-table__actions)) th) {
+.table-view :deep(thead tr:last-child th[data-column-id]) {
+  padding-block: 0;
   vertical-align: bottom;
+}
+
+.table-view :deep(thead tr:last-child .ui-table__header-content) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.table-view :deep(thead tr:last-child .ui-table__header-main) {
+  flex: 1 0 auto;
+  align-items: flex-end;
+}
+
+.table-view :deep(thead tr:last-child .ui-table__sort-button) {
+  align-items: flex-end;
+}
+
+.table-view :deep(thead tr:last-child .ui-table__actions) {
+  align-self: center;
+  margin-block: 4px;
+}
+
+/*
+ * A series that is edited has the names of its fields under its own name. The
+ * other columns keep that line free, so all names stay at the height they had.
+ * It takes only room that is left: it never makes the header higher.
+ */
+.table-view :deep(thead tr:last-child .ui-table__header-details) {
+  margin-block: 0 4px;
 }
 
 .table-view
   :deep(
     thead
-      tr:last-child:not(:has(.ui-table__actions))
-      :is(.ui-table__header-main, .ui-table__sort-button)
+      tr:last-child:has(.ui-table__header-details)
+      .ui-table__header-content:not(:has(.ui-table__header-details))::after
   ) {
-  align-items: flex-end;
+  flex: 1000000 0 0;
+  max-height: calc(1lh + 4px);
+  font-size: 0.75rem;
+  content: '';
+}
+
+/*
+ * The checkbox for all rows is in the row of the groups. It reaches into the
+ * empty cell under it: the row stays as low, and the names under it stay in
+ * place, when editing starts.
+ */
+.table-view :deep(thead tr:first-child:not(:last-child) .ui-table__selection) {
+  z-index: 32;
+}
+
+.table-view
+  :deep(thead tr:first-child:not(:last-child) .ui-table__check-target) {
+  position: absolute;
+  inset: 0 0 auto;
 }
 
 /* The room after the last column is part of that row too */

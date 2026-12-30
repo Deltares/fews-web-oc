@@ -2,6 +2,7 @@ import { defineComponent, h, ref, type PropType } from 'vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
 import type { Series } from '@/lib/timeseries/timeSeries'
+import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import { defaultChartSettings } from '@/lib/topology/componentSettings/chartSettings'
 import TimeSeriesTable from './TimeSeriesTable.vue'
 import {
@@ -151,9 +152,15 @@ export const Columns = defineComponent({
       type: Array as PropType<string[]>,
       default: () => ['Q1', 'Q2'],
     },
+    /** The series can be edited: buttons in the header */
+    editable: { type: Boolean, default: false },
+    /** 'compact', 'comfortable' or 'touch'; empty for that of the page */
+    density: { type: String, default: '' },
+    locale: { type: String, default: 'en-GB' },
   },
   setup(props) {
     useStoryFlags()
+    void setI18nLanguage(i18n, props.locale)
     const columns: StoryColumn[] = props.groupNames
       ? props.groupNames.flatMap((group, groupIndex) =>
           props.columnNames.map((column, index) => ({
@@ -167,33 +174,41 @@ export const Columns = defineComponent({
     const config: ChartConfig = {
       id: 'columns',
       title: 'Columns',
-      series: columns.map((column) =>
-        storySeries(column.id, column.name, column.unit),
-      ),
+      series: columns.map((column) => ({
+        ...storySeries(column.id, column.name, column.unit),
+        editable: props.editable,
+      })),
     }
     const series = ref(createSeries(columns))
 
     return () =>
-      h('div', { style: { height: '360px', width: props.width } }, [
-        h(TimeSeriesTable, {
-          config,
-          series: series.value,
-          settings: {
-            ...defaultChartSettings.timeSeriesTable,
-            sortDateTimeColumn: 'ascending',
-          },
-          isLoading: false,
-          style: { height: 'calc(100% - 28px)' },
-        }),
-        h(
-          'button',
-          {
-            type: 'button',
-            'data-testid': 'whole-numbers',
-            onClick: () => (series.value = createSeries(columns, true)),
-          },
-          'Whole numbers',
-        ),
-      ])
+      h(
+        'div',
+        {
+          style: { height: '360px', width: props.width },
+          'data-density': props.density || undefined,
+        },
+        [
+          h(TimeSeriesTable, {
+            config,
+            series: series.value,
+            settings: {
+              ...defaultChartSettings.timeSeriesTable,
+              sortDateTimeColumn: 'ascending',
+            },
+            isLoading: false,
+            style: { height: 'calc(100% - 28px)' },
+          }),
+          h(
+            'button',
+            {
+              type: 'button',
+              'data-testid': 'whole-numbers',
+              onClick: () => (series.value = createSeries(columns, true)),
+            },
+            'Whole numbers',
+          ),
+        ],
+      )
   },
 })
