@@ -1289,6 +1289,11 @@
       "back": "Zurück zum {day}",
       "others": "{count} weiterer Wert der Übersicht, der nicht in diesem Diagramm ist | {count} weitere Werte der Übersicht, die nicht in diesem Diagramm sind"
     },
+    "highestAhead": {
+      "highest": "{value} · {time}",
+      "about": "etwa {value} · {time}",
+      "rising": "{value} · steigt noch"
+    },
     "inWords": {
       "loading": "Wird geladen…",
       "notLoaded": "Nicht alle Werte des sichtbaren Zeitraums sind geladen.",

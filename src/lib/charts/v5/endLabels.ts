@@ -57,7 +57,7 @@ export interface LinePoint {
 
 export const END_LABEL_SIZE = 12
 /** The height of a row of labels, so that they do not touch */
-const ROW = 14
+export const ROW = 14
 const GAP = 4
 /** Half the width of a dot */
 const DOT = 3
@@ -363,7 +363,7 @@ const getBox = ({ width }: Line, { left, y }: Place): Box => ({
   height: ROW,
 })
 
-const isInside = (box: Box, plot: Box) =>
+export const isInside = (box: Box, plot: Box) =>
   box.x >= plot.x &&
   box.x + box.width <= plot.x + plot.width &&
   box.y >= plot.y &&
@@ -443,7 +443,7 @@ function toLabel({ end, path, width }: Line, { left, y }: Place): EndLabel {
   }
 }
 
-const overlaps = (a: Box, b: Box) =>
+export const overlaps = (a: Box, b: Box) =>
   a.x < b.x + b.width &&
   b.x < a.x + a.width &&
   a.y < b.y + b.height &&

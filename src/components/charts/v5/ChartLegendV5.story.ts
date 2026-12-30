@@ -3,13 +3,15 @@ import {
   provideHostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
 import type { TimeSeriesDisplaySubplotItem } from '@deltares/fews-pi-requests'
-import { computed, defineComponent, h, ref, type PropType } from 'vue'
+import { computed, defineComponent, h, watchEffect, type PropType } from 'vue'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
+import { systemTimeAuthority } from '@/services/system-time'
 import { useChartZoom } from '@/services/useFetchDomain'
 import { useTimeSeries } from '@/services/useTimeSeries'
 import { createChartHandlersGroup } from '@/services/useChartHandlers'
+import { useSystemTimeStore } from '@/stores/systemTime'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
 import { useStoryEnvironment } from './TimeSeriesChartV5.story'
 
@@ -41,6 +43,14 @@ export const DisplayLegend = defineComponent({
     locale: { type: String, default: 'en-GB' },
     timeZone: { type: String, default: 'UTC' },
     forecastLegend: { type: String, default: undefined },
+    /** The time of FEWS; without it there is no Now line */
+    now: { type: String, default: '' },
+    /** Asks the values again of the part that is zoomed to, as a display */
+    loadsZoom: { type: Boolean, default: false },
+    /** Another time asks all values again, as the display does by itself */
+    refreshedAt: { type: String, default: '' },
+    /** The time of T0, marked in the charts */
+    t0: { type: String, default: '' },
   },
   setup(props) {
     useStoryEnvironment(props)
@@ -48,21 +58,41 @@ export const DisplayLegend = defineComponent({
       getBaseUrl: () => `${location.origin}/story-fews`,
       getAuthorizationHeaders: () => Promise.resolve(new Headers()),
     })
-    provideHostRefreshContext({ systemTick: ref(undefined) })
+    provideHostRefreshContext({
+      systemTick: computed(() =>
+        props.refreshedAt ? new Date(props.refreshedAt) : undefined,
+      ),
+    })
     const group = createChartHandlersGroup()
+    const systemTimeStore = useSystemTimeStore()
+    watchEffect(() => {
+      if (!props.now) return
+      const now = new Date(props.now)
+      systemTimeAuthority.setFallbackRunningNow(now)
+      systemTimeStore.systemTime = now
+      systemTimeStore.hasServerTime = true
+    })
 
     const period = computed<[Date, Date]>(() => [
       new Date(props.period[0]),
       new Date(props.period[1]),
     ])
     // The zoom as in a display, which does not go further than a limit
-    const { visibleDomain: domain } = useChartZoom({ period, periodKey: '' })
+    const { visibleDomain: domain, fetchDomain } = useChartZoom({
+      period,
+      periodKey: '',
+    })
     const config = computed(() => ({
       ...timeSeriesDisplayToChartConfig({ items: props.items }),
       xAxis: [{ kind: 'time' as const, domain: period.value }],
     }))
     const highlightTime = computed(() =>
       props.selected ? new Date(props.selected) : undefined,
+    )
+    const runMarks = computed(() =>
+      props.t0
+        ? [{ id: 't0', time: new Date(props.t0), label: 'T0' }]
+        : undefined,
     )
     const requests = computed(() =>
       props.items.map((item) => ({
@@ -73,6 +103,7 @@ export const DisplayLegend = defineComponent({
     const { series, loadStatus } = useTimeSeries(requests, () => ({
       startTime: period.value[0],
       endTime: period.value[1],
+      ...(props.loadsZoom ? fetchDomain.value : {}),
     }))
     const settings = computed(() => {
       const defaults = getDefaultSettings().charts.timeSeriesChart
@@ -108,6 +139,7 @@ export const DisplayLegend = defineComponent({
               group,
               highlightTime: highlightTime.value,
               forecastLegend: props.forecastLegend,
+              runMarks: runMarks.value,
               canMaximize: props.canMaximize,
               imageActions: props.imageActions,
               domain: domain.value,
