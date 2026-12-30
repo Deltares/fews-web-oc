@@ -1065,6 +1065,11 @@
     "deleteMessage": "Nachricht löschen",
     "deleteConfirmation": "Diese Nachricht löschen?",
     "logCount": "{count} Meldung | {count} Meldungen",
+    "markCount": {
+      "CRITICAL": "{count} kritisch",
+      "ERROR": "{count} Fehler",
+      "WARN": "{count} Warnung | {count} Warnungen"
+    },
     "levelFilter": "Meldungsstufen",
     "level": {
       "INFO": "Information",

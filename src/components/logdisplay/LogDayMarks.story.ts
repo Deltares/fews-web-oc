@@ -23,17 +23,34 @@ const logs = Array.from({ length: 40 }, (_, i) => ({
     .replace('.000Z', 'Z'),
 }))
 
+/**
+ * The same five days with critical and warning messages: a warning today, two
+ * errors of one task run yesterday that show as one folded row, two errors
+ * next to each other the day after, and a warning. The oldest two days have
+ * none.
+ */
+const levelLogs = logs.map((log, i) => {
+  if (i === 2 || i === 30) return { ...log, level: 'WARN' }
+  if (i === 12 || i === 13) return { ...log, taskRunId: 'run', level: 'ERROR' }
+  if (i === 19 || i === 20) return { ...log, level: 'ERROR' }
+  return log
+})
+
 const logDisplay = {
   id: 'logs',
   name: 'Logs',
   systemLog: { logLevel: 'INFO' },
 } as unknown as LogsDisplay
 
-function storyOf(component: Component, style: string) {
+function storyOf(component: Component, style: string, messages = logs) {
   return defineComponent({
     props: frameProps,
     setup(props) {
-      mockFewsRequests(() => ({ logs, taskRuns: [], workflows: [] }))
+      mockFewsRequests(() => ({
+        logs: messages,
+        taskRuns: [],
+        workflows: [],
+      }))
       return () =>
         frame(props as FrameProps, () =>
           h('div', { style: `display: flex; ${style}` }, [
@@ -49,4 +66,22 @@ export const Display = storyOf(LogDisplayComponent, 'height: 600px')
 export const SidePanel = storyOf(
   LogSidePanelComponent,
   'flex-direction: column; width: 420px; height: 640px',
+)
+
+export const Levels = storyOf(LogDisplayComponent, 'height: 600px', levelLogs)
+
+export const LevelsSidePanel = storyOf(
+  LogSidePanelComponent,
+  'flex-direction: column; width: 320px; height: 640px',
+  levelLogs,
+)
+
+/** One day that fits few rows: marks only for its critical message */
+export const OneDay = storyOf(
+  LogDisplayComponent,
+  'height: 500px',
+  levelLogs.slice(16, 24).map((log, i) => ({
+    ...log,
+    level: i === 5 ? 'ERROR' : 'INFO',
+  })),
 )

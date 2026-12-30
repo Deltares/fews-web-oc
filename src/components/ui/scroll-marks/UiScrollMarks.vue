@@ -43,7 +43,7 @@
           :class="[
             lineClasses,
             mark.strong ? 'tw:h-1 tw:opacity-100' : 'tw:h-0.5 tw:opacity-40',
-            lineWidth(position, mark.strong),
+            lineWidth(position, mark),
           ]"
           :style="{ background: markColor(mark) }"
         />
@@ -88,11 +88,15 @@
 <script setup lang="ts">
 /**
  * Marks in the margin of a long list, one for each of its sections: the days
- * of a log, the letters of a list of names. They are grouped together, halfway
- * the height of the list, and those of the sections in view stand out. A mark
- * grows on hover and keyboard focus, with the two on either side, shows its
- * label, and scrolls to its section when pressed. Above and below the marks
- * are buttons to the previous and next section, which show on hover.
+ * of a log, the letters of a list of names. A section with `place` is instead
+ * a mark of a place within one, such as a message to look at: the previous and
+ * next buttons and the name on touch skip it.
+ *
+ * The marks are grouped together, halfway the height of the list, and those of
+ * what is in view stand out. A mark grows on hover and keyboard focus, with the
+ * two on either side, shows its label, and scrolls to its section when
+ * pressed. Above and below the marks are buttons to the previous and next
+ * section, which show on hover.
  *
  * On touch the marks only show: there the section at the top of the view is
  * named while the list scrolls.
@@ -118,6 +122,7 @@ import { rovingIndex } from '../list/roving'
 import { tooltipClasses } from '../tooltip/classes'
 import { highlightRow } from './highlight'
 import {
+  markAt,
   marksInView,
   pickMarks,
   sectionAfter,
@@ -166,11 +171,14 @@ const lineClasses = [
   'tw:pointer-events-none tw:block tw:shrink-0',
   'tw:group-data-in-view:opacity-100 tw:group-hover:opacity-100 tw:group-focus-visible:opacity-100',
   'tw:transition-[width,opacity] tw:duration-120 tw:motion-reduce:transition-none',
+  'ui-scroll-marks__line',
 ]
 /** By the number of marks from the one that is pointed at */
 const lineWidths = ['tw:w-5', 'tw:w-3.5', 'tw:w-2.5']
 /** A strong mark is never shorter than this */
 const strongWidth = 'tw:w-3.5'
+/** That of a long mark, also while it is not pointed at */
+const longWidth = 'tw:w-5'
 
 const markHeight = 8
 const stepHeight = 24
@@ -191,6 +199,8 @@ const height = computed(() =>
 
 /** The mark with focus stays while others change: focus must not be lost */
 const focused = ref<string | null>(null)
+/** Whether the places that go first had no room, the last time */
+let leftOut = false
 const marks = computed<UiScrollSection[]>((previous) => {
   // A list that is hidden has no height: its marks stay for when it is shown
   if (props.list && scrollerHeight.value <= 0 && previous) return previous
@@ -199,7 +209,10 @@ const marks = computed<UiScrollSection[]>((previous) => {
     return []
   if (props.sections.length < 2) return []
   const max = Math.floor((height.value - 2 * stepHeight) / markHeight)
-  return pickMarks(props.sections, Math.max(max, 0), focused.value)
+  const picked = pickMarks(props.sections, max, focused.value, leftOut)
+  const chosen = new Set(picked)
+  leftOut = props.sections.some((s) => s.place?.first && !chosen.has(s))
+  return picked
 })
 
 watchEffect(() => {
@@ -241,11 +254,13 @@ useEventListener(
 )
 onBeforeUnmount(() => clearTimeout(scrollTimer))
 
+/** The sections, without the places within them */
+const starts = computed(() => props.sections.filter(({ place }) => !place))
 const current = computed(
-  () => props.list && sectionAt(props.sections, props.list, scrollTop.value),
+  () => props.list && sectionAt(starts.value, props.list, scrollTop.value),
 )
 const currentMark = computed(
-  () => props.list && sectionAt(marks.value, props.list, scrollTop.value),
+  () => props.list && markAt(marks.value, props.list, scrollTop.value),
 )
 const inView = computed(() =>
   props.list
@@ -253,14 +268,13 @@ const inView = computed(() =>
     : new Set<string>(),
 )
 const previous = computed(
-  () =>
-    props.list && sectionBefore(props.sections, props.list, scrollTop.value),
+  () => props.list && sectionBefore(starts.value, props.list, scrollTop.value),
 )
 const next = computed(() => {
   // At the end the list can't scroll further
   if (!props.list || scrollTop.value + height.value >= props.list.size - 1)
     return undefined
-  return sectionAfter(props.sections, props.list, scrollTop.value)
+  return sectionAfter(starts.value, props.list, scrollTop.value)
 })
 
 const previousLabel = computed(() =>
@@ -300,7 +314,11 @@ const pointedAt = computed(() => {
   return marks.value.findIndex((mark) => mark.id === focused.value)
 })
 
-function lineWidth(position: number, strong = false): string {
+function lineWidth(
+  position: number,
+  { strong, long }: UiScrollSection,
+): string {
+  if (strong && long) return longWidth
   const rest = strong ? strongWidth : 'tw:w-2'
   if (typeof pointedAt.value !== 'number' || pointedAt.value < 0) return rest
   const distance = Math.abs(position - pointedAt.value)
@@ -392,3 +410,14 @@ function onWheel(event: WheelEvent) {
   props.list?.scrollBy(event.deltaY * unit)
 }
 </script>
+
+<style scoped>
+/* Forced colours paint a background like the surface: the line would be gone */
+@media (forced-colors: active) {
+  .ui-scroll-marks__line {
+    forced-color-adjust: none;
+    /* Over the colour of the mark, which is set on the element */
+    background: CanvasText !important;
+  }
+}
+</style>
