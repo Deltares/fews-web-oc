@@ -1,7 +1,7 @@
 const duration = 1500
 
 /**
- * Points out a row of a virtual list for a moment, once it renders. A colour
+ * Points out a row of a UiVirtualList or UiTable for a moment, once it renders. A colour
  * that fades is no motion, so it also shows with reduced motion. Returns a
  * function that stops it.
  */
@@ -12,7 +12,10 @@ export function highlightRow(
 ): () => void {
   let animation: Animation | undefined
   let frame = requestAnimationFrame(function find() {
-    const row = scroller.querySelector(`[data-index="${index}"]`)
+    // Not a row of a table within a row, which has indexes of its own
+    const row = scroller.querySelector(
+      `:scope > * > [data-index="${index}"], :scope > table > tbody > [data-index="${index}"]`,
+    )
     if (row) {
       animation = row.animate(
         [

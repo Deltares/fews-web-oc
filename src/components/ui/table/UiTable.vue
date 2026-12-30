@@ -154,7 +154,7 @@
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref="tableBody">
           <tr v-if="rows.length === 0">
             <td
               :colspan="spanCount"
@@ -273,7 +273,7 @@
         />
       </div>
       <div class="ui-table__marks" :style="marksStyle">
-        <slot name="marks" :header-height="headerHeight" />
+        <slot name="marks" :header-height="headerHeight" :list="marksList" />
       </div>
     </template>
     <div v-if="selectable || $slots.footer" class="ui-table-panel__footer">
@@ -313,6 +313,9 @@ import {
   computed,
   nextTick,
   ref,
+  shallowRef,
+  useSlots,
+  watch,
   watchEffect,
   watchPostEffect,
   type ComponentPublicInstance,
@@ -334,6 +337,7 @@ import type {
 } from '@tanstack/vue-table'
 import { FlexRender } from '@tanstack/vue-table'
 import { useUiI18n } from '../config'
+import type { UiScrollMarksList } from '../scroll-marks'
 import { useVirtualizer } from '../virtual/useVirtualizer'
 import type { UiTableColumnMeta } from './types'
 
@@ -391,6 +395,7 @@ watchEffect(() => {
 const { t } = useUiI18n()
 
 const tableHeader = ref<HTMLTableSectionElement | null>(null)
+const tableBody = ref<HTMLTableSectionElement | null>(null)
 const measuredRowHeight = ref(32)
 const rowHeight = computed(() => props.rowHeight ?? measuredRowHeight.value)
 const { height: headerHeight } = useElementBounding(tableHeader, {
@@ -914,10 +919,53 @@ function focusCellOf(
   )
 }
 
-/** The height of all rows together, in px; 0 for a table that is not virtualized */
+// Without a virtualizer the marks need to know where the rows are drawn: from
+// the first row on, and as the last one the end of the rows
+const slots = useSlots()
+const drawnOffsets = shallowRef<number[]>([])
+function measureDrawnRows() {
+  if (props.virtualized || !slots.marks) return
+  const drawn = [
+    ...(scrollElement.value?.querySelectorAll<HTMLElement>('tr[data-index]') ??
+      []),
+  ]
+  const last = drawn.at(-1)
+  if (!last) {
+    drawnOffsets.value = []
+    return
+  }
+  const start = drawn[0].offsetTop
+  drawnOffsets.value = [
+    ...drawn.map((row) => row.offsetTop - start),
+    last.offsetTop + last.offsetHeight - start,
+  ]
+}
+watch(rows, measureDrawnRows, { flush: 'post' })
+useResizeObserver(tableBody, measureDrawnRows)
+
+/** The height of all rows together, in px */
 const totalHeight = computed(() =>
-  props.virtualized ? virtualizer.size.value : 0,
+  props.virtualized ? virtualizer.size.value : (drawnOffsets.value.at(-1) ?? 0),
 )
+
+function offsetOf(index: number): number {
+  return props.virtualized
+    ? virtualizer.offsetOf(index)
+    : (drawnOffsets.value[index] ?? 0)
+}
+
+/** For the UiScrollMarks in the slot `marks` */
+const marksList = computed<UiScrollMarksList>(() => ({
+  scroller: scrollElement.value,
+  size: totalHeight.value,
+  offsetOf,
+  scrollToIndex: (index, options) => {
+    if (props.virtualized) virtualizer.scrollToIndex(index, options)
+    // The header stays in view above the rows, so its height does not count
+    else scrollElement.value?.scrollTo({ top: offsetOf(index) })
+  },
+  scrollBy: virtualizer.scrollBy,
+}))
 
 defineExpose({
   scrollElement,
@@ -927,7 +975,7 @@ defineExpose({
   focusCell: focusCellOf,
   totalHeight,
   /** Where a row starts, in px from the first row */
-  offsetOf: virtualizer.offsetOf,
+  offsetOf,
   /** Scrolls by a number of px, for the user */
   scrollBy: virtualizer.scrollBy,
 })

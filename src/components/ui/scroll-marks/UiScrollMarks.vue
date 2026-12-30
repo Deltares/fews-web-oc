@@ -44,9 +44,10 @@
             lineClasses,
             mark.strong && !mark.place ? 'tw:h-1' : 'tw:h-0.5',
             mark.strong ? 'tw:opacity-100' : 'tw:opacity-40',
+            mark.ownColor && 'tw:ring-1 tw:ring-(--ui-on-surface)',
             lineWidth(position, mark),
           ]"
-          :style="{ background: markColor(mark) }"
+          :style="{ backgroundColor: markColor(mark) }"
         />
       </button>
       <button
@@ -205,10 +206,12 @@ const focused = ref<string | null>(null)
 const marks = computed<UiScrollSection[]>((previous) => {
   // A list that is hidden has no height: its marks stay for when it is shown
   if (props.list && scrollerHeight.value <= 0 && previous) return previous
-  // Without anything to scroll, or with one section, there is nowhere to go
+  // Without anything to scroll there is nowhere to go
   if (!props.list || height.value <= 0 || props.list.size <= height.value)
     return []
-  if (props.sections.length < 2) return []
+  // Neither with one section, but there is with one place
+  if (props.sections.length < 2 && !props.sections.some(({ place }) => place))
+    return []
   const max = Math.floor((height.value - 2 * stepHeight) / markHeight)
   return pickMarks(props.sections, Math.max(max, 0), focused.value)
 })
@@ -237,6 +240,7 @@ watchEffect(() => {
  * of 3:1 with the surface in the light and in the dark theme.
  */
 function markColor(mark: UiScrollSection) {
+  if (mark.ownColor) return mark.ownColor
   const color = `var(--ui-${mark.color ?? 'muted'})`
   return mark.strong
     ? `color-mix(in srgb, ${color} 75%, var(--ui-contrast))`
@@ -414,9 +418,19 @@ function markButtons(): HTMLElement[] {
   return [...(root.value?.querySelectorAll<HTMLElement>('[data-mark]') ?? [])]
 }
 
-// The marks lie over the scroller, not in it. A wheel may count in lines or
-// pages instead of pixels.
+// The marks lie over the scroller, not in it. A list around it, such as the log
+// display around the messages of a run, only scrolls once this one is at its
+// end. A wheel may count in lines or pages instead of pixels.
 function onWheel(event: WheelEvent) {
+  const element = scroller.value
+  // With Ctrl, or a pinch, the wheel zooms the page
+  if (!element || event.ctrlKey) return
+  const room =
+    event.deltaY < 0
+      ? element.scrollTop
+      : element.scrollHeight - element.clientHeight - element.scrollTop
+  if (event.deltaY === 0 || room < 1) return
+  event.preventDefault()
   let unit = 1
   if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) unit = 16
   if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) unit = height.value

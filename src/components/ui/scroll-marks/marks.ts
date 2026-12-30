@@ -17,6 +17,12 @@ export interface UiScrollSection {
   /** The colour token of the mark, such as `warning` or `error` @default 'muted' */
   color?: UiIconColor
   /**
+   * A CSS colour that is not of the theme, such as that of a level in the
+   * configuration, in place of `color`. It is drawn as it is, with an edge,
+   * so that a light one shows on a light surface and a dark one on a dark.
+   */
+  ownColor?: string
+  /**
    * Longer than the other marks, also while it is not pointed at, and for a
    * section thicker too: for one to look at, so that not only its colour tells
    */

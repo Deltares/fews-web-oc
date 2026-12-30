@@ -33,9 +33,12 @@ export interface UiTableHandle {
     columnId: string,
     options?: { align?: 'auto' | 'center'; control?: boolean },
   ) => void
-  /** The height of all rows together, in px; 0 when not virtualized */
+  /**
+   * The height of all rows together, in px; 0 for a table that is not
+   * virtualized and has no slot `marks`
+   */
   totalHeight: number
-  /** Where a row starts, in px from the first row */
+  /** Where a row starts, in px from the first row; 0 when `totalHeight` is */
   offsetOf: (index: number) => number
   /** Scrolls by a number of px, for the user */
   scrollBy: (top: number) => void

@@ -997,8 +997,10 @@ The three `UiList` variants (open risk 3):
   marks, for a margin that is only there with them, and `inset` is the height
   of a header that stays in view over the rows. In a `UiTable` the marks go in
   its slot `marks`, with `marks-room` for the margin of 24px left of the
-  table; the table exposes `totalHeight`, `offsetOf`, `scrollBy` and
-  `scrollToIndex` for the `list` of the marks. Sections are rows: to go to a
+  table; the slot gives the `list` and the `headerHeight` for the marks, also
+  for a table that is not virtualized. An `ownColor` is for a colour from the
+  configuration, such as that of a threshold level: it is drawn as it is, with
+  an edge. Sections are rows: to go to a
   cell, `focusCell(index, columnId)` of the table scrolls both ways.
 - **Tree.** `UiTree` (ui-sdk.dev `Tree`, in place of `v-treeview` and nested
   `v-list-group`s): `v-model:value`, `v-model:expanded`, `v-model:checked`;

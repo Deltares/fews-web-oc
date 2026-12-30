@@ -124,11 +124,14 @@ function looks(color: MarkColor | undefined) {
  * The marks along a list of logs, for UiScrollMarks: one for each day, its
  * date separator, and one where there are critical or warning messages. A
  * mark has the colour of the worst of its messages that are not acknowledged;
- * critical ones are also longer than warnings.
+ * critical ones are also longer than warnings. Of the `hiddenRows` at the start
+ * the list shows no row, such as the date separator of a list of one day.
  */
 export function useDaySections(
   items: MaybeRefOrGetter<readonly VirtualScrollItem[]>,
+  hiddenRows = 0,
 ) {
+  const rowOf = (index: number) => Math.max(index - hiddenRows, 0)
   const { t } = useI18n()
   const { weekdayLabel } = useDayLabel()
 
@@ -155,7 +158,7 @@ export function useDaySections(
         const color = colorOf(levels)
         return {
           id: date,
-          index,
+          index: rowOf(index),
           label,
           detail: [
             ...levelTexts(levels),
@@ -168,7 +171,7 @@ export function useDaySections(
     )
     const places: UiScrollSection[] = runs.map((run) => ({
       id: `${run.date}:${run.oldest.taskRunId}:${run.oldest.id}`,
-      index: run.index,
+      index: rowOf(run.index),
       // Only the marks that fit are named, and there can be thousands of runs
       get label() {
         return `${labels.get(run.date)} ${toHumanReadableTime(run.time)}`
