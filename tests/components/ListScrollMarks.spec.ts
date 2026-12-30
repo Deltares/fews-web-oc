@@ -199,6 +199,24 @@ test('import and export status: marks types, letters and failed feeds', async ({
   await expect(component.locator('tr[data-index="9"]')).toContainText('Bridge')
 })
 
+test('import and export status: one failed feed has a mark in any order', async ({
+  mount,
+}) => {
+  const component = await mount(statusTable)
+  const marks = marksOf(component, statusMarks)
+  for (const column of [
+    'Last successful time',
+    'Files successful',
+    'Failed files',
+  ]) {
+    await component.getByRole('button', { name: column, exact: true }).click()
+    await expect(marks).toHaveCount(1)
+    await expect(marks).toHaveAccessibleName(
+      'Rainfall 17 · 1 with failed files',
+    )
+  }
+})
+
 test('import and export status: a table that fits has no marks', async ({
   mount,
 }) => {
@@ -234,4 +252,53 @@ test('messages of a task run: a few have no marks', async ({ mount }) => {
   await expect(component.getByText('Message 07')).toBeVisible()
   await expect(marksOf(component, 'Messages of this task run')).toHaveCount(0)
   await expect(component.locator('.ui-table__gutter')).toHaveCount(0)
+})
+
+/** The log display with the messages of its first run open */
+async function openRun(component: Locator) {
+  await component.getByRole('button', { name: 'Import' }).first().click()
+  const marks = marksOf(component, 'Messages of this task run')
+  await expect(marks).toHaveCount(2)
+  return {
+    marks,
+    outer: component.locator('[data-name="ui-virtual-list"]'),
+    inner: component.locator('.ui-table__viewport'),
+  }
+}
+const longRun = 'components/logdisplay/LogDayMarks/LongRun'
+const topOf = (scroller: Locator) => scroller.evaluate((el) => el.scrollTop)
+
+test('messages of a task run: the wheel over the marks scrolls one list', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(longRun)
+  const { marks, outer, inner } = await openRun(component)
+  await marks.first().hover()
+  await page.mouse.wheel(0, 120)
+  await expect.poll(() => topOf(inner)).toBe(120)
+  expect(await topOf(outer)).toBe(0)
+
+  // At its end the list around it goes on
+  await inner.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+  await page.mouse.wheel(0, 120)
+  await expect.poll(() => topOf(outer)).toBeGreaterThan(0)
+})
+
+test('a jump in the logs points out its own row, not one of a table', async ({
+  mount,
+}) => {
+  const component = await mount(longRun)
+  const { outer, inner } = await openRun(component)
+  // The day after the run is row 2, as is the third message of the run
+  await expect(inner.locator('[data-index="2"]')).toBeVisible()
+  await marksOf(component, 'Days and messages')
+    .and(component.getByRole('button', { name: /13 Jan/ }))
+    .click()
+  const isPointedOut = (row: Locator) =>
+    row.evaluate((el) => el.getAnimations().length > 0)
+  const day = outer.locator('> * > [data-index="2"]')
+  await expect.poll(() => isPointedOut(day)).toBe(true)
+  await expect(day).toContainText('13 Jan 2026')
+  expect(await isPointedOut(inner.locator('[data-index="2"]'))).toBe(false)
 })

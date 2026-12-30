@@ -85,6 +85,18 @@ export const LevelsSidePanel = storyOf(
   levelLogs,
 )
 
+/** Today is one task run of 30 messages, of which one is an error */
+export const LongRun = storyOf(LogDisplayComponent, 'height: 600px', [
+  ...Array.from({ length: 30 }, (_, i) => ({
+    ...logs[0],
+    id: `run-${i}`,
+    taskRunId: 'run',
+    text: `Message ${i + 1} of the run`,
+    level: i === 20 ? 'ERROR' : 'INFO',
+  })),
+  ...logs.slice(8),
+])
+
 /** Its errors are acknowledged once the test asks, shown after a refresh */
 export const RefreshSidePanel = defineComponent({
   props: frameProps,
