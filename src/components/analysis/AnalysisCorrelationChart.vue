@@ -30,7 +30,10 @@ import { useI18n } from 'vue-i18n'
 import type { ChartNotice } from '@/lib/charts/types/TimeSeriesChartProps'
 import { formatPeriodEnds } from '@/lib/charts/formatPeriod'
 import { convertJSDateToFewsPiParameter } from '@/lib/date'
-import { CORRELATION_LINE_ID } from '@/lib/analysis/correlation'
+import {
+  CORRELATION_LEGEND,
+  CORRELATION_LINE_ID,
+} from '@/lib/analysis/correlation'
 
 interface Props {
   chart: CorrelationChart
@@ -83,6 +86,21 @@ const notice = computed<ChartNotice | undefined>((previous) => {
   }
 })
 
+function describeFit() {
+  const unknown = t('analysis.correlation.unknown')
+  return {
+    description: description.value ?? unknown,
+    rSquared: rSquared.value?.toFixed(3) ?? unknown,
+  }
+}
+
+function fillFit(name: string) {
+  const fit = describeFit()
+  return name
+    .replace('{description}', fit.description)
+    .replace('{rSquared}', fit.rSquared)
+}
+
 const chartConfig = computed(() =>
   timeSeriesDisplayToChartConfig(props.chart.subplot),
 )
@@ -92,9 +110,11 @@ const config = computed(() => {
     .filter((s) => hasRegressionFit.value || s.id !== CORRELATION_LINE_ID)
     .map((s) => ({
       ...s,
-      name: s.name
-        .replace('{description}', description.value ?? 'unknown')
-        .replace('{rSquared}', rSquared.value?.toFixed(3) ?? 'unknown'),
+      // A name the user gave stays as it is
+      name:
+        s.name === CORRELATION_LEGEND
+          ? t('analysis.correlation.lineName', describeFit())
+          : fillFit(s.name),
     }))
 
   return {

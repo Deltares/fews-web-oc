@@ -20,7 +20,7 @@
         />
       </template>
       <UiMenu v-else>
-        <UiMenuTrigger aria-label="Chart actions">
+        <UiMenuTrigger :aria-label="t('analysis.chartActions')">
           <UiIcon name="mdi-dots-horizontal" />
         </UiMenuTrigger>
         <UiMenuContent>
@@ -83,13 +83,13 @@ const actions = computed(() => {
   return [
     {
       icon: 'mdi-pencil',
-      label: 'Edit',
+      label: t('analysis.edit'),
       run: () => emit('edit'),
       hidden: !isPlot,
     },
     {
       icon: 'mdi-download',
-      label: 'Download',
+      label: t('download.download'),
       run: () => emit('download'),
       hidden: !isPlot,
     },
@@ -107,7 +107,11 @@ const actions = computed(() => {
       disabled: props.imageBusy,
       hidden: !isPlot || !props.saveImage,
     },
-    { icon: 'mdi-delete', label: 'Remove', run: () => emit('remove') },
+    {
+      icon: 'mdi-delete',
+      label: t('analysis.remove'),
+      run: () => emit('remove'),
+    },
   ].filter((action) => !action.hidden)
 })
 

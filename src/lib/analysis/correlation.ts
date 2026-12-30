@@ -21,6 +21,8 @@ export const regressionEquations = arrayOfAllRegressionEquations([
 ])
 
 export const CORRELATION_LINE_ID = 'correlation-line'
+/** The legend of the fitted line as it is stored */
+export const CORRELATION_LEGEND = '{description} with r² = {rSquared}'
 export const CORRELATION_POINTS_ID = 'correlation-points'
 
 export function getCorrelationSubplot(yAxisName: string, xAxisName: string) {
@@ -36,7 +38,7 @@ export function getCorrelationSubplot(yAxisName: string, xAxisName: string) {
   const line: TimeSeriesDisplaySubplotItem = {
     ...baseItem,
     type: 'line',
-    legend: '{description} with r² = {rSquared}',
+    legend: CORRELATION_LEGEND,
     color: '#080c80',
     markerStyle: 'none',
     lineStyle: 'solid;thick',

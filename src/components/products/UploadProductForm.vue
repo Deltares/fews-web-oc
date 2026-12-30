@@ -9,21 +9,21 @@
           <UiFileInput
             :model-value="file ? [file] : []"
             @update:model-value="file = $event[0]"
-            label="Upload file"
+            :label="t('products.form.uploadFile')"
             validate-on="submit"
-            :rules="[(v) => v.length > 0 || 'File is required']"
+            :rules="[(v) => v.length > 0 || t('products.form.fileRequired')]"
             accept=".html,.pdf,.png,.jpg,.jpeg,.gif"
             class="tw:cursor-pointer"
           />
           <UiTextField
             v-model="name"
-            label="Product Name"
-            :rules="[(v) => !!v || 'Product name is required']"
+            :label="t('products.form.productName')"
+            :rules="[(v) => !!v || t('products.form.nameRequired')]"
           />
           <UiTextField
             v-model="author"
-            label="Author"
-            :rules="[(v) => !!v || 'Author name is required']"
+            :label="t('products.form.author')"
+            :rules="[(v) => !!v || t('products.form.authorRequired')]"
           />
         </template>
         <UiSelect
@@ -35,20 +35,22 @@
               label: template.name ?? String(index + 1),
             }))
           "
-          label="Select Template"
-          :rules="[(v) => !!v || 'Template is required']"
+          :label="t('products.form.template')"
+          :rules="[(v) => !!v || t('products.form.templateRequired')]"
         />
         <div class="tw:flex tw:gap-2">
           <UiSpacer />
-          <UiButton variant="filled" size="sm" @click="emit('close')"
-            >Cancel</UiButton
-          >
+          <UiButton variant="filled" size="sm" @click="emit('close')">{{
+            t('common.cancel')
+          }}</UiButton>
           <UiButton
             variant="filled"
             size="sm"
             :loading="isSaving"
             type="submit"
-            >{{ type === 'upload' ? 'Upload' : 'Create' }}</UiButton
+            >{{
+              t(type === 'upload' ? 'products.upload' : 'products.create')
+            }}</UiButton
           >
         </div>
       </UiForm>
@@ -57,6 +59,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
 import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
 import UiSelect from '@/components/ui/select/UiSelect.vue'
@@ -87,6 +90,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 interface Emits {
   (e: 'saved'): void

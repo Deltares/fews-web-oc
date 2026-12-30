@@ -15,14 +15,14 @@
     <img
       v-if="viewMode === 'img'"
       :src="src"
-      :alt="props.product?.attributes.name ?? 'Product'"
+      :alt="props.product?.attributes.name ?? t('products.product')"
       :class="paperClass"
       @load="onPaperLoad"
     />
     <template v-if="['html', 'pdf', 'iframe'].includes(viewMode)">
       <iframe
         :src="src"
-        title="Document Viewer"
+        :title="t('products.documentViewer')"
         :class="paperClass"
         @load="(restoreFrameStyles($event), onPaperLoad($event))"
       />

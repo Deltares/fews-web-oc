@@ -3,7 +3,7 @@
     <div class="tw:flex tw:items-center tw:gap-2 tw:px-4 tw:py-3">
       <UiIcon name="mdi-puzzle-outline" size="1.5em" class="tw:me-1" />
 
-      <span>Micro Frontends</span>
+      <span>{{ t('microFrontend.title') }}</span>
 
       <UiSpacer />
 
@@ -11,14 +11,14 @@
         {{
           lastChecked
             ? toDisplayLocaleString(lastChecked, timeOfDayOptions)
-            : 'Never'
+            : t('microFrontend.never')
         }}
       </span>
 
       <UiIconButton
         v-if="remotes.length > 0"
         icon="mdi-refresh"
-        label="Refresh status"
+        :label="t('microFrontend.refresh')"
         size="sm"
         :loading="isChecking"
         @click="checkAllRemotes"
@@ -64,6 +64,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { systemTimeAuthority } from '@/services/system-time'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
@@ -83,6 +84,7 @@ const timeOfDayOptions: Intl.DateTimeFormatOptions = {
 
 type RemoteStatus = 'unknown' | 'checking' | 'up' | 'down'
 
+const { t } = useI18n()
 const statuses = ref<Record<string, RemoteStatus>>({})
 const responseTimes = ref<Record<string, number>>({})
 const isChecking = ref(false)
@@ -125,13 +127,13 @@ function statusIcon(status: RemoteStatus | undefined): string {
 function statusLabel(status: RemoteStatus | undefined): string {
   switch (status) {
     case 'up':
-      return 'Online'
+      return t('microFrontend.status.up')
     case 'down':
-      return 'Offline'
+      return t('microFrontend.status.down')
     case 'checking':
-      return 'Checking...'
+      return t('microFrontend.status.checking')
     default:
-      return 'Unknown'
+      return t('microFrontend.status.unknown')
   }
 }
 

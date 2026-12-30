@@ -9,7 +9,8 @@
     style="--ui-select-width: 8rem"
     @update:model-value="
       numSecondsBack =
-        options.find((option) => option.id === $event)?.numSecondsBack ?? null
+        relativePeriodOptions.find((option) => option.id === $event)
+          ?.numSecondsBack ?? null
     "
   />
 </template>
@@ -37,28 +38,30 @@ const period = defineModel<RelativePeriod | null>({ required: true })
 
 const { locale, t } = useI18n()
 
-const options = relativePeriodOptions.map((option) => ({
-  ...option,
-  title: formatPeriodTitle(option.duration, t, locale.value),
-}))
+const options = computed(() =>
+  relativePeriodOptions.map((option) => ({
+    ...option,
+    title: formatPeriodTitle(option.duration, t, locale.value),
+  })),
+)
 
 const weekInSeconds = Duration.fromObject({ weeks: 1 }).as('seconds')
 const activeOptions = computed(() => {
   if (type === 'onlyLong') {
-    return options.filter(
+    return options.value.filter(
       (option) =>
         option.numSecondsBack === null ||
         option.numSecondsBack >= weekInSeconds,
     )
   }
   if (type === 'onlyShort') {
-    return options.filter(
+    return options.value.filter(
       (option) =>
         option.numSecondsBack !== null &&
         option.numSecondsBack <= weekInSeconds,
     )
   }
-  return options
+  return options.value
 })
 
 const selectedOption = ref<RelativePeriodOption>()
@@ -87,7 +90,7 @@ const numSecondsBack = computed<number | null>({
 })
 
 watchEffect(() => {
-  selectedOption.value = options.find(
+  selectedOption.value = relativePeriodOptions.find(
     (option) => option.numSecondsBack === numSecondsBack.value,
   )
 })

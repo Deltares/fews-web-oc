@@ -1,10 +1,13 @@
 <template>
   <div>
-    <div class="tw:mb-2 tw:text-muted">What-if scenario configuration</div>
+    <div class="tw:mb-2 tw:text-muted">
+      {{ t('workflow.scenarioConfiguration') }}
+    </div>
     <DataTable :table-data="tableData" />
   </div>
 </template>
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import {
   WhatIfScenarioDescriptor,
   WhatIfTemplate,
@@ -22,6 +25,7 @@ import { useAvailableWhatIfTemplatesStore } from '@/stores/availableWhatIfTempla
 import DataTable from '@/components/general/DataTable.vue'
 import { chunk } from 'lodash-es'
 
+const { t } = useI18n()
 const whatIfTemplatesStore = useAvailableWhatIfTemplatesStore()
 
 interface Props {

@@ -4,6 +4,7 @@ import {
   loadRemote,
   unsupportedMicroFrontendMessage,
 } from '@weboc/module-federation'
+import { i18n } from '@/plugins/i18n'
 import type {
   MicroFrontendRegistry,
   MicroFrontendRemote,
@@ -15,6 +16,16 @@ export type {
 
 export const MF_REGISTRY_KEY: InjectionKey<MicroFrontendRegistry> =
   Symbol('WebOCMicroFrontEnd')
+
+/** Its message is made when it is read, so it follows the language */
+export class MicroFrontendError extends Error {
+  constructor(key: string, params: Record<string, string> = {}) {
+    super()
+    Object.defineProperty(this, 'message', {
+      get: () => i18n.global.t(`microFrontend.${key}`, params),
+    })
+  }
+}
 
 export function useMicroFrontEnd() {
   const moduleFederation = inject(MF_REGISTRY_KEY, null)
@@ -31,13 +42,10 @@ export function useMicroFrontEnd() {
 
   async function loadWebOCRemote(microFrontEndId: string) {
     if (!isModuleFederationSupported) {
-      throw new Error(unsupportedMicroFrontendMessage)
+      throw new MicroFrontendError('unsupported')
     }
     if (!moduleFederation) {
-      throw new Error(
-        'Module Federation is not configured. ' +
-          'VITE_FEWS_WEBOC_MF_MANIFEST_URL is not configured.',
-      )
+      throw new MicroFrontendError('notConfigured')
     }
 
     const frontends = microFrontEndConfig()
@@ -45,7 +53,7 @@ export function useMicroFrontEnd() {
     const microFrontEnd = frontends.find((mfe) => mfe.id === microFrontEndId)
 
     if (!microFrontEnd) {
-      throw new Error(`Micro Frontend with ID ${microFrontEndId} not found.`)
+      throw new MicroFrontendError('notFound', { id: microFrontEndId })
     }
 
     const entryId = `${microFrontEnd.remoteId}/${microFrontEnd.componentId}`
@@ -57,17 +65,18 @@ export function useMicroFrontEnd() {
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
 
-      throw new Error(
-        `Failed to load Micro Frontend '${microFrontEndId}' ` +
-          `(${entryId}): ${reason}`,
-      )
+      throw new MicroFrontendError('loadFailedReason', {
+        id: microFrontEndId,
+        entry: entryId,
+        reason,
+      })
     }
 
     if (!remoteComponent) {
-      throw new Error(
-        `Micro Frontend '${microFrontEndId}' ` +
-          `(${entryId}) did not return a component.`,
-      )
+      throw new MicroFrontendError('noComponent', {
+        id: microFrontEndId,
+        entry: entryId,
+      })
     }
 
     if (typeof remoteComponent === 'object' && 'default' in remoteComponent) {

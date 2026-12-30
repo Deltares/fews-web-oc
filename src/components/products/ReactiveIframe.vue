@@ -4,7 +4,7 @@
     v-if="props.src"
     :key="props.src"
     ref="iframeRef"
-    :title="props.title"
+    :title="props.title ?? t('products.productViewer')"
     :src="props.src"
     class="iframe"
     :class="[paperClass, { loading: isLoading }]"
@@ -13,6 +13,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useDocumentPaper } from '@/services/useDocumentPaper'
@@ -53,9 +54,8 @@ interface Props {
   title?: string
 }
 
-const props = withDefaults(defineProps<Props>(), {
-  title: 'Product Viewer',
-})
+const props = defineProps<Props>()
+const { t } = useI18n()
 
 const emit = defineEmits<{
   /** Whether the button for the original paper is of use */

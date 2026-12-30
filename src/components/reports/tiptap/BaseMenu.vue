@@ -3,7 +3,7 @@
     <span class="tw:inline-flex tw:items-center">
       <UiIconButton
         size="sm"
-        label="Undo"
+        :label="t('reports.editor.undo')"
         :disabled="disableUndo"
         @click="editor.chain().undo().run()"
         icon="mdi-undo-variant"
@@ -11,7 +11,7 @@
 
       <UiIconButton
         size="sm"
-        label="Redo"
+        :label="t('reports.editor.redo')"
         :disabled="disableRedo"
         @click="editor.chain().redo().run()"
         icon="mdi-redo-variant"
@@ -21,7 +21,7 @@
     <span class="tw:inline-flex tw:items-center">
       <UiIconButton
         size="sm"
-        label="Bold"
+        :label="t('reports.editor.bold')"
         @click="editor.chain().focus().toggleBold().run()"
         :active="editor.isActive('bold')"
         icon="mdi-format-bold"
@@ -29,7 +29,7 @@
 
       <UiIconButton
         size="sm"
-        label="Cursive"
+        :label="t('reports.editor.italic')"
         @click="editor.chain().focus().toggleItalic().run()"
         :active="editor.isActive('italic')"
         icon="mdi-format-italic"
@@ -37,7 +37,7 @@
 
       <UiIconButton
         size="sm"
-        label="Underline"
+        :label="t('reports.editor.underline')"
         :active="editor.isActive('underline')"
         @click="editor.chain().focus().toggleUnderline().run()"
         icon="mdi-format-underline"
@@ -47,7 +47,7 @@
     <span class="tw:inline-flex tw:items-center">
       <UiIconButton
         size="sm"
-        label="Mark"
+        :label="t('reports.editor.mark')"
         @click="editor.chain().focus().toggleHighlight().run()"
         :active="editor.isActive('highlight')"
         :icon="
@@ -56,12 +56,12 @@
             : 'mdi-format-color-highlight'
         "
       />
-      <UiPopover label="Text color">
+      <UiPopover :label="t('reports.editor.textColor')">
         <template #activator="{ props }"
           ><UiIconButton
             v-bind="props"
             icon="mdi-format-color-text"
-            label="Text color"
+            :label="t('reports.editor.textColor')"
             size="sm"
         /></template>
         <template #default="{ close }">
@@ -89,28 +89,28 @@
     <span class="tw:inline-flex tw:items-center">
       <UiIconButton
         size="sm"
-        label="Align left"
+        :label="t('reports.editor.alignLeft')"
         @click="editor.chain().focus().setTextAlign('left').run()"
         :active="textAlign === 'left'"
         icon="mdi-format-align-left"
       />
       <UiIconButton
         size="sm"
-        label="Center"
+        :label="t('reports.editor.center')"
         @click="editor.chain().focus().setTextAlign('center').run()"
         :active="textAlign === 'center'"
         icon="mdi-format-align-center"
       />
       <UiIconButton
         size="sm"
-        label="Align right"
+        :label="t('reports.editor.alignRight')"
         @click="editor.chain().focus().setTextAlign('right').run()"
         :active="textAlign === 'right'"
         icon="mdi-format-align-right"
       />
       <UiIconButton
         size="sm"
-        label="Justify"
+        :label="t('reports.editor.justify')"
         @click="editor.chain().focus().setTextAlign('justify').run()"
         :active="textAlign === 'justify'"
         icon="mdi-format-align-justify"
@@ -120,6 +120,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiPopover from '@/components/ui/popover/UiPopover.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { computed } from 'vue'
@@ -130,6 +131,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 function setColor(color: string, close: () => void) {
   props.editor.chain().focus().setColor(color).run()

@@ -11,27 +11,27 @@
       v-for="(item, index) in chart.subplot.items"
       :key="'id' in item && typeof item.id === 'string' ? item.id : index"
     >
-      <UiPopover label="Line color">
+      <UiPopover :label="t('analysis.lineColor')">
         <template #activator="{ props }">
           <UiIconButton
             v-bind="props"
             icon="mdi-chart-timeline-variant"
-            label="Line color"
+            :label="t('analysis.lineColor')"
             :style="{ color: item.color }"
           />
         </template>
         <UiColorPicker
           class="tw:w-56"
-          label="Line color"
+          :label="t('analysis.lineColor')"
           :model-value="item.color"
           @update:model-value="updateItem(index, { color: $event })"
         />
       </UiPopover>
-      <UiPopover label="Marker style">
+      <UiPopover :label="t('analysis.markerStyle')">
         <template #activator="{ props }">
           <UiIconButton
             v-bind="props"
-            label="Marker style"
+            :label="t('analysis.markerStyle')"
             :icon="getIconForMarkerStyle(item.markerStyle ?? 'none')"
           />
         </template>
@@ -40,7 +40,11 @@
             <UiIconButton
               v-for="style in markerStyles"
               :key="style.value"
-              :label="style.label"
+              :label="
+                t(
+                  `analysis.markerStyles.${style.value === '+' ? 'plus' : style.value}`,
+                )
+              "
               :icon="style.icon"
               :active="(item.markerStyle ?? 'none') === style.value"
               :aria-pressed="(item.markerStyle ?? 'none') === style.value"
@@ -64,7 +68,7 @@
         :max="10"
         class="tw:w-32"
         :step="0.1"
-        label="Width"
+        :label="t('analysis.width')"
       />
       <div class="tw:flex tw:min-h-(--ui-control-height) tw:items-center">
         <EditableTitle
@@ -78,6 +82,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiPopover from '@/components/ui/popover/UiPopover.vue'
 import UiNumberField from '@/components/ui/field/UiNumberField.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
@@ -94,6 +99,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 const emit = defineEmits<{
   'update:chart': [chart: PlotChart]

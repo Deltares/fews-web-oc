@@ -2,21 +2,21 @@
   <span class="tw:inline-flex tw:items-center">
     <UiIconButton
       size="sm"
-      label="Insert row"
+      :label="t('reports.editor.insertRow')"
       @click="addRow(false)"
       :disabled="disableTableItems"
       icon="mdi-table-row-plus-before"
     />
     <UiIconButton
       size="sm"
-      label="Add row"
+      :label="t('reports.editor.addRow')"
       @click="addRow(true)"
       :disabled="disableTableItems"
       icon="mdi-table-row-plus-after"
     />
     <UiIconButton
       size="sm"
-      label="Remove row"
+      :label="t('reports.editor.removeRow')"
       @click="deleteRow()"
       :disabled="disableTableItems"
       icon="mdi-table-row-remove"
@@ -25,6 +25,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import { computed } from 'vue'
 import { Editor } from '@tiptap/vue-3'
@@ -34,6 +35,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 function addRow(after: boolean = false): void {
   const { state } = props.editor

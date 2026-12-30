@@ -3,7 +3,7 @@
     <GroupSelect
       v-model="selectedTimeseriesIds"
       :items="allSeries"
-      label="Time Series"
+      :label="t('analysis.resampling.timeSeries')"
       :getItemValue="(item) => item.series.id"
       :getItemTitle="(item) => item.series.legend ?? ''"
       :getItemColor="(item) => item.series.color ?? 'black'"
@@ -16,9 +16,9 @@
       <SelectCard
         v-model="selectedResamplingMethods"
         :items="resamplingMethods"
-        label="Resampling Methods"
+        :label="t('analysis.resampling.methodsLabel')"
         :getItemValue="(item) => item"
-        :getItemTitle="(item) => item.label"
+        :getItemTitle="(item) => t(`analysis.resampling.methods.${item.value}`)"
         :multiple="true"
         class="tw:w-1/2"
       />
@@ -26,7 +26,7 @@
       <SelectCard
         v-model="selectedResamplingTimeSteps"
         :items="availableTimeStepsStore.resamplingTimeSteps"
-        label="Time Steps"
+        :label="t('analysis.resampling.timeSteps')"
         :getItemValue="(item) => item"
         :getItemTitle="(item) => item.label"
         :multiple="true"
@@ -35,7 +35,7 @@
     </div>
     <UiCheckbox
       v-model="includeOriginals"
-      label="Include original time series"
+      :label="t('analysis.resampling.includeOriginal')"
     />
 
     <UiSpacer />
@@ -53,6 +53,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
 import UiCheckbox from '@/components/ui/field/UiCheckbox.vue'
 import SelectCard from '@/components/general/SelectCard.vue'
@@ -91,6 +92,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 const emit = defineEmits<CollectionEmits>()
 

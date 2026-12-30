@@ -1,13 +1,14 @@
 <template>
   <UiSelect
     v-model="lineStyle"
-    :items="lineStyles"
+    :items="items"
     class="tw:w-36"
-    label="Line Style"
+    :label="t('analysis.lineStyle')"
   />
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiSelect from '@/components/ui/select/UiSelect.vue'
 import { lineStyles } from '@/lib/charts/styles'
 import type { TimeSeriesDisplaySubplotItem } from '@deltares/fews-pi-requests'
@@ -18,6 +19,14 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
+
+const items = computed(() =>
+  lineStyles.map(({ value }) => ({
+    value,
+    label: t(`analysis.lineStyles.${value}`),
+  })),
+)
 
 const lineStyle = computed({
   get: () => props.item.lineStyle?.split(';')[0],

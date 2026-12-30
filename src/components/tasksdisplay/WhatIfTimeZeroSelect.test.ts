@@ -2,6 +2,7 @@
 import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 import {
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -18,6 +19,9 @@ import {
   provideHostWebserviceContext,
 } from '@deltares/fews-web-oc-composables'
 import WhatIfTimeZeroSelect from './WhatIfTimeZeroSelect.vue'
+import { i18n, loadLocale } from '@/plugins/i18n'
+
+beforeAll(() => loadLocale('en-GB'))
 
 function mountComponent(
   options: {
@@ -48,6 +52,7 @@ function mountComponent(
       },
     }),
   )
+  app.use(i18n)
   app.mount(container)
 
   return {

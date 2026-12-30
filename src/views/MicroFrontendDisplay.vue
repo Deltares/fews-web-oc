@@ -9,7 +9,7 @@
           class="tw:flex tw:h-full tw:justify-center tw:items-center"
         >
           <UiAlert type="error" variant="tonal" class="microfrontend-error">
-            {{ microFrontEndError }}
+            {{ errorText }}
           </UiAlert>
         </div>
         <component
@@ -51,7 +51,13 @@
 <script setup lang="ts">
 import UiAlert from '@/components/ui/alert/UiAlert.vue'
 
-import { defineAsyncComponent, ref, shallowRef, watchEffect } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  ref,
+  shallowRef,
+  watchEffect,
+} from 'vue'
 import TimeSeriesSplit from '@/components/timeseries/TimeSeriesSplit.vue'
 import TimeSeriesWindowActions from '@/components/timeseries/TimeSeriesWindowActions.vue'
 import DateTimeSlider from '@/components/general/DateTimeSlider.vue'
@@ -64,7 +70,10 @@ import {
   type ComponentSettings,
   getDefaultSettings,
 } from '@/lib/topology/componentSettings'
-import { useMicroFrontEnd } from '@/composables/useMicroFrontEnd'
+import {
+  MicroFrontendError,
+  useMicroFrontEnd,
+} from '@/composables/useMicroFrontEnd'
 
 const SpatialTimeSeriesDisplay = defineAsyncComponent(
   () => import('@/components/spatialdisplay/SpatialTimeSeriesDisplay.vue'),
@@ -90,10 +99,11 @@ const emit = defineEmits<Emits>()
 
 const loaded = ref(false)
 const PluginComponent = shallowRef<any>(null)
-const microFrontEndError = ref<string | null>(null)
+// The error itself, so that its text follows the language
+const microFrontEndError = shallowRef<Error | null>(null)
+const errorText = computed(() => microFrontEndError.value?.message)
 
-const { loadWebOCRemote, isSupported, unsupportedMicroFrontendMessage } =
-  useMicroFrontEnd()
+const { loadWebOCRemote, isSupported } = useMicroFrontEnd()
 
 watchEffect(async () => {
   loaded.value = false
@@ -101,7 +111,7 @@ watchEffect(async () => {
 
   if (!isSupported) {
     PluginComponent.value = null
-    microFrontEndError.value = unsupportedMicroFrontendMessage
+    microFrontEndError.value = new MicroFrontendError('unsupported')
     loaded.value = true
     return
   }
@@ -119,8 +129,8 @@ watchEffect(async () => {
     PluginComponent.value = null
     microFrontEndError.value =
       error instanceof Error
-        ? error.message
-        : `Failed to load Micro Frontend '${microFrontEndId}'.`
+        ? error
+        : new MicroFrontendError('loadFailed', { id: microFrontEndId })
   }
 
   loaded.value = true
