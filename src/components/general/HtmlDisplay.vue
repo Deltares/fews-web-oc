@@ -6,14 +6,22 @@
     v-restore-styles
     v-below-page-heading
   ></div>
-  <UiAlert v-else variant="tonal" class="tw:m-10" text="Resource not found" />
+  <UiAlert
+    v-else
+    variant="tonal"
+    class="tw:m-10"
+    :text="t('documents.resourceNotFound')"
+  />
 </template>
 
 <script setup lang="ts">
 import { computedAsync } from '@vueuse/core'
+import { useI18n } from 'vue-i18n'
 import { vBelowPageHeading } from '@/directives/belowPageHeading'
 import { vRestoreStyles } from '@/directives/restoreStyles'
 import UiAlert from '@/components/ui/alert/UiAlert.vue'
+
+const { t } = useI18n()
 
 interface Props {
   url: string | undefined

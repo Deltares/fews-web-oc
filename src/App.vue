@@ -8,7 +8,7 @@
       ></component>
     </template>
     <template #fallback>
-      <span>Loading...</span>
+      <span>{{ $t('layout.loading') }}</span>
     </template>
   </Suspense>
   <Alerts />

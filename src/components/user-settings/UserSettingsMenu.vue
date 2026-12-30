@@ -60,7 +60,7 @@
       <UiIconButton
         v-bind="triggerProps"
         icon="mdi-cog-outline"
-        label="User Settings"
+        :label="t('userSettings.openSettings')"
       />
     </template>
     <div class="tw:-m-3 tw:w-72 tw:max-w-[calc(100vw-32px)]">

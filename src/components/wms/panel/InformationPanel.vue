@@ -186,10 +186,10 @@ const shownSummary = computed(() =>
   props.phone && showLayer.value ? (props.summary ?? []) : [],
 )
 const analysisTime = computed(() =>
-  getForecastTimeString(props.layerCapabilities),
+  getForecastTimeString(props.layerCapabilities, t),
 )
 const formattedTimeRange = computed(() =>
-  getValueTimeRangeString(props.layerCapabilities),
+  getValueTimeRangeString(props.layerCapabilities, t),
 )
 
 const capabilities = await fetchWmsCapabilitiesHeaders()

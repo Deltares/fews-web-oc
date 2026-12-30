@@ -30,10 +30,17 @@ import { useNowDefault } from '@/services/useNowDefault'
 import { useProducts } from '@/services/useProducts'
 import type { DataAnalysisDisplayElement } from '@deltares/fews-pi-requests'
 
-vi.mock('vue-i18n', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useI18n: () => ({ t: (key: string) => key }),
-}))
+vi.mock('vue-i18n', async (importOriginal) => {
+  const { logDisplay } = (await import('@/locales/en.json')).default
+  const texts: Record<string, string> = {
+    'logDisplay.today': logDisplay.today,
+    'logDisplay.yesterday': logDisplay.yesterday,
+  }
+  return {
+    ...(await importOriginal<object>()),
+    useI18n: () => ({ t: (key: string) => texts[key] ?? key }),
+  }
+})
 
 vi.mock('@/services/useDisplayDateFormat', () => ({
   useDisplayDateFormat: () => ({ d: (ms: number) => new Date(ms).toJSON() }),

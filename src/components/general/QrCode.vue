@@ -5,7 +5,7 @@
     :height="size"
     shape-rendering="crispEdges"
     role="img"
-    :aria-label="`QR code for ${value}`"
+    :aria-label="t('about.qrCodeLabel', { value })"
   >
     <rect :width="qr.size" :height="qr.size" class="qr-background" />
     <path :d="path" class="qr-foreground" />
@@ -14,7 +14,10 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { encode } from 'uqr'
+
+const { t } = useI18n()
 
 interface Props {
   value: string

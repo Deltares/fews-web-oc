@@ -11,7 +11,12 @@
     -->
     <input
       :id="valueInputId"
-      :aria-label="`Value for ${props.id} at ${toHumanReadableDateTime(props.item.date)}`"
+      :aria-label="
+        t('timeSeriesTable.field.valueOf', {
+          name: props.id,
+          time: toHumanReadableDateTime(props.item.date),
+        })
+      "
       :data-edit-date="props.item.date.toISOString()"
       :data-edit-series-id="props.id"
       data-edit-field="y"
@@ -24,7 +29,7 @@
       }"
       type="text"
       inputmode="decimal"
-      placeholder="value"
+      :placeholder="t('timeSeriesTable.field.valuePlaceholder')"
       :readonly="saving"
       :aria-invalid="valueMissing || valueInvalid ? 'true' : undefined"
       :aria-describedby="valueNoteId"
@@ -41,7 +46,12 @@
     }}</span>
     <select
       :id="flagInputId"
-      :aria-label="`Flag quality for ${props.id} at ${toHumanReadableDateTime(props.item.date)}`"
+      :aria-label="
+        t('timeSeriesTable.field.qualityOf', {
+          name: props.id,
+          time: toHumanReadableDateTime(props.item.date),
+        })
+      "
       :data-edit-date="props.item.date.toISOString()"
       :data-edit-series-id="props.id"
       data-edit-field="flagEdit"
@@ -58,16 +68,21 @@
       @blur="emit('focus-field', undefined)"
     >
       <option
-        v-for="flagEdit in possibleFlagEdits"
+        v-for="(textKey, flagEdit) in flagEditTexts"
         :key="flagEdit"
         :value="flagEdit"
       >
-        {{ flagEdit }}
+        {{ t(textKey) }}
       </option>
     </select>
     <input
       :id="commentInputId"
-      :aria-label="`Comment for ${props.id} at ${toHumanReadableDateTime(props.item.date)}`"
+      :aria-label="
+        t('timeSeriesTable.field.commentOf', {
+          name: props.id,
+          time: toHumanReadableDateTime(props.item.date),
+        })
+      "
       :data-edit-date="props.item.date.toISOString()"
       :data-edit-series-id="props.id"
       data-edit-field="comment"
@@ -77,7 +92,7 @@
         'ui-table__input--active': props.focusedField === 'comment',
       }"
       type="text"
-      placeholder="comment"
+      :placeholder="t('timeSeriesTable.field.commentPlaceholder')"
       :readonly="saving"
       @input="editItem('comment')"
       @focus="emit('focus-field', 'comment')"
@@ -99,21 +114,9 @@ import {
   toCellValue,
   toValueText,
 } from '@/lib/input/valueInput'
+import { flagEditTexts } from './tableCellTexts'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-// Required for TS to enforce the exact values of the flagEdit field
-const tempPossibleFlagEdits: Record<
-  NonNullable<TableSeriesData['flagEdit']>,
-  undefined
-> = {
-  Reliable: undefined,
-  Doubtful: undefined,
-  Unreliable: undefined,
-  'Persistent Unreliable': undefined,
-  'Accumulation Reset': undefined,
-}
-const possibleFlagEdits = Object.keys(tempPossibleFlagEdits)
 
 interface Props {
   id: string

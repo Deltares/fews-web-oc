@@ -91,16 +91,19 @@ export function getColumnWidth(format: ColumnFormat | undefined): string {
     : `calc(${width})`
 }
 
-/** The longest name in the list of qualities of an edit field */
-const qualityLength = 'Persistent Unreliable'.length
+/** The longest English name in the list of qualities of an edit field */
+const defaultQualityLength = 'Persistent Unreliable'.length
 
 /**
  * The columns of the fields of a cell that is edited, as a grid template:
  * the value with room for `valueLength` characters, the quality as wide as
- * its longest name with its arrow, the comment at least 20 characters and
+ * its longest name (`qualityLength` characters) with its arrow, the comment at least 20 characters and
  * with the room that is left.
  */
-export function getEditorColumns(valueLength: number): string {
+export function getEditorColumns(
+  valueLength: number,
+  qualityLength = defaultQualityLength,
+): string {
   // A field has 7px at both sides and its border
   const value = `calc(${Math.max(valueLength, 5) + 1}ch + 16px)`
   // Letters are narrower than the digit `ch` is the width of

@@ -51,7 +51,7 @@
             v-for="field in bboxFields"
             :key="field.key"
             type="number"
-            :label="field.label"
+            :label="t(field.label)"
             :model-value="String(Math.round(bbox[field.key] * 10000) / 10000)"
             @update:model-value="updateBbox(field.key, $event)"
           >
@@ -170,10 +170,10 @@ const fileFormatValue = computed({
 type BoundingBoxKey = 'lonMin' | 'lonMax' | 'latMin' | 'latMax'
 
 const bboxFields: { key: BoundingBoxKey; label: string; suffix: string }[] = [
-  { key: 'lonMin', label: 'Longitude', suffix: '°E' },
-  { key: 'lonMax', label: 'Longitude', suffix: '°E' },
-  { key: 'latMin', label: 'Latitude', suffix: '°N' },
-  { key: 'latMax', label: 'Latitude', suffix: '°N' },
+  { key: 'lonMin', label: 'download.longitude', suffix: '°E' },
+  { key: 'lonMax', label: 'download.longitude', suffix: '°E' },
+  { key: 'latMin', label: 'download.latitude', suffix: '°N' },
+  { key: 'latMax', label: 'download.latitude', suffix: '°N' },
 ]
 
 function updateBbox(key: BoundingBoxKey, value: string): void {

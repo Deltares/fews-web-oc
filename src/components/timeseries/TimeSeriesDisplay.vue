@@ -17,7 +17,7 @@
       <UiPopover
         v-if="displays && displays.length > 1"
         v-model:open="isDisplayMenuOpen"
-        label="Plot selection"
+        :label="t('timeSeries.plotSelection')"
         align="start"
         :initial-focus="selectedDisplay"
       >
@@ -53,7 +53,7 @@
           <output
             v-if="displayIndexBuffer || displaySearchBuffer"
             class="plot-selection-input"
-            aria-label="Plot selection input"
+            :aria-label="t('timeSeries.plotSelectionInput')"
           >
             {{ displayIndexBuffer || displaySearchBuffer }}
           </output>
@@ -61,7 +61,10 @@
             class="plot-selection-options"
             @keydown.capture="handlePlotSearch"
           >
-            <Listbox aria-label="Plots" v-model:value="selectedPlotId">
+            <Listbox
+              :aria-label="t('timeSeries.plots')"
+              v-model:value="selectedPlotId"
+            >
               <ListboxItem
                 v-for="{ display, number } in filteredDisplays"
                 :key="display.plotId"

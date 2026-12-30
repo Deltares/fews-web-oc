@@ -35,7 +35,7 @@
       <button
         type="button"
         tabindex="-1"
-        :aria-label="incrementLabel"
+        :aria-label="incrementLabel ?? t('common.increase')"
         @mousedown.prevent
         @click="emit('step', 1)"
       >
@@ -44,7 +44,7 @@
       <button
         type="button"
         tabindex="-1"
-        :aria-label="decrementLabel"
+        :aria-label="decrementLabel ?? t('common.decrease')"
         @mousedown.prevent
         @click="emit('step', -1)"
       >
@@ -57,6 +57,9 @@
 <script setup lang="ts">
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { computed, ref, useAttrs, useId, type StyleValue } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 defineOptions({ inheritAttrs: false })
 
@@ -69,8 +72,8 @@ interface Props {
   prefix?: string
 }
 const {
-  incrementLabel = 'Increase',
-  decrementLabel = 'Decrease',
+  incrementLabel,
+  decrementLabel,
   size = 6,
   height = 24,
   prefix,

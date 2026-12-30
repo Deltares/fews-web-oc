@@ -4,21 +4,24 @@
       v-model:open="showFilters"
       :temporary="mdAndDown"
       location="end"
-      label="Log filters"
+      :label="t('logDisplay.filters')"
       width="350"
     >
       <div class="tw:grid tw:gap-3 tw:p-3">
         <UiSelect
           v-if="manualFilters.length && systemFilters.length"
-          label="Types"
+          :label="t('logDisplay.types')"
           v-model="selectedLogTypes"
           :items="
-            logTypes.map((value) => ({ value, label: toTitleCase(value) }))
+            logTypes.map((value) => ({
+              value,
+              label: toTitleCase(t(`logDisplay.type.${value}`)),
+            }))
           "
           clearable
         />
         <UiSelect
-          label="Levels"
+          :label="t('logDisplay.levels')"
           v-model="selectedLevels"
           :items="
             logLevels.map((value) => ({
@@ -31,7 +34,7 @@
           chips
         />
         <UiDatePicker
-          label="Date"
+          :label="t('logDisplay.date')"
           :model-value="
             endDate
               ? DateTime.fromJSDate(endDate, { zone: 'local' }).toISODate()
@@ -40,14 +43,14 @@
           @update:model-value="updateEndDate"
         />
         <UiNumberField
-          label="Days back"
+          :label="t('logDisplay.daysBack')"
           v-model="daysBack"
           :format="{ maximumFractionDigits: 0 }"
           :max="365"
           :min="1"
         />
         <UiNumberField
-          label="Limit"
+          :label="t('logDisplay.limit')"
           v-model="maxCount"
           :format="{ maximumFractionDigits: 0 }"
           :step="10000"
@@ -59,7 +62,11 @@
       <UiToolbar>
         <UiButton
           @click="showFilters = !showFilters"
-          :aria-label="showFilters ? 'Hide filters' : 'Show filters'"
+          :aria-label="
+            showFilters
+              ? t('logDisplay.hideFilters')
+              : t('logDisplay.showFilters')
+          "
         >
           <UiIcon
             :name="showFilters ? 'mdi-menu-open' : 'mdi-menu-close'"
@@ -71,9 +78,9 @@
           icon="mdi-refresh"
           @click="refreshLogs"
           :loading="isLoading || !endDate"
-          label="Refresh"
+          :label="t('sidePanel.refresh')"
         />
-        <span class="tw:mx-2">Total:</span>
+        <span class="tw:mx-2">{{ t('logDisplay.total') }}</span>
         <!-- No 0 before there is an answer -->
         <span style="width: 4rem">
           {{ isFirstLoad ? '…' : logMessages.length }}</span
@@ -89,7 +96,7 @@
             />
             <UiTextField
               v-model="search"
-              placeholder="Search"
+              :placeholder="t('logDisplay.search')"
               prepend-icon="mdi-magnify"
               clearable
             />

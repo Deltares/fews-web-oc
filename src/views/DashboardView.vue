@@ -5,19 +5,24 @@
     @navigate="emit('navigate', $event)"
     @full-display="openFullDisplay"
   />
-  <UiAlert v-else-if="dashboardId && isReady">No dashboard available</UiAlert>
+  <UiAlert v-else-if="dashboardId && isReady">{{
+    t('dashboard.notAvailable')
+  }}</UiAlert>
 </template>
 
 <script setup lang="ts">
 import UiAlert from '@/components/ui/alert/UiAlert.vue'
 
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import DashboardDisplay from '@/components/dashboard/DashboardDisplay.vue'
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import { useDashboard } from '@/services/useDashboard'
 import { configManager } from '@/services/application-config'
 import type { NavigateRoute } from '@/lib/router'
 import { useOpenFullDisplay } from '@/services/useFullDisplay'
+
+const { t } = useI18n()
 
 interface Props {
   topologyNode?: TopologyNode

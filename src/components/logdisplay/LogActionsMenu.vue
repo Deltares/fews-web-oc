@@ -6,7 +6,7 @@
           v-bind="triggerProps"
           :size="size"
           icon="mdi-dots-horizontal"
-          label="Log actions"
+          :label="t('logDisplay.actions')"
         />
       </template>
     </MenuTrigger>
@@ -21,7 +21,7 @@
             @click="goToNode"
           >
             <UiIcon name="mdi-link-variant" />
-            Go to node
+            {{ t('logDisplay.goToNode') }}
           </a>
         </template>
       </MenuItem>
@@ -50,10 +50,14 @@
     :fullscreen="false"
     max-width="400px"
   >
-    Are you sure you want to disseminate this log?
+    {{ t('logDisplay.disseminateConfirmation') }}
     <template #actions>
-      <UiButton @click="isDialogOpen = false">Cancel</UiButton>
-      <UiButton variant="filled" @click="confirm">Confirm</UiButton>
+      <UiButton @click="isDialogOpen = false">{{
+        t('common.cancel')
+      }}</UiButton>
+      <UiButton variant="filled" @click="confirm">{{
+        t('logDisplay.confirm')
+      }}</UiButton>
     </template>
   </UiDialog>
 </template>
@@ -64,6 +68,7 @@
  * the disseminations, which ask for confirmation.
  */
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { MenuItem, MenuTrigger } from '@ui-sdk/vue/menu'
 import type { LogDisplayDisseminationAction } from '@deltares/fews-pi-requests'
@@ -81,6 +86,8 @@ import {
   type LogDisseminationStatus,
   type LogMessage,
 } from '@/lib/log'
+
+const { t } = useI18n()
 
 interface Props {
   log: LogMessage

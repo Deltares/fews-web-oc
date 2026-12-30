@@ -55,7 +55,10 @@ import {
 } from '@/lib/log'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { TaskRun } from '@/lib/taskruns'
+
+const { t } = useI18n()
 
 interface Props {
   userName: string
@@ -85,6 +88,6 @@ function getTitleForLog(log: LogMessage, userName: string) {
   )?.workflowId
 
   const workflow = workflowId ? availableWorkflows.byId(workflowId) : undefined
-  return workflow?.name ?? logToUser(log, userName)
+  return workflow?.name ?? logToUser(log, userName, t)
 }
 </script>

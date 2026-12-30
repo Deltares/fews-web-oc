@@ -1,6 +1,6 @@
 <template>
   <ControlChip
-    aria-label="Bounding Box Control"
+    :aria-label="t('wms.boundingBoxControl')"
     class="tw:ps-(--ui-control-px)"
   >
     <UiIcon name="mdi-selection-drag" class="tw:me-(--ui-control-gap)" />
@@ -8,7 +8,7 @@
 
     <output
       class="tw:text-(--ui-muted)"
-      aria-label="Selected bounding box coordinates"
+      :aria-label="t('wms.selectedBoundingBox')"
     >
       {{ boundingBoxString }}
     </output>

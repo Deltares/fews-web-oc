@@ -15,7 +15,7 @@
         class="tw:relative weboc-app-bar"
         :class="{ 'configurator-mode': configuratorMode.isEnabled }"
         data-test-id="app-bar"
-        aria-label="Application header"
+        :aria-label="t('layout.header')"
       >
         <span v-if="configuratorMode.isEnabled" class="tw:sr-only">{{
           t('configurator.modeActive')
@@ -23,7 +23,7 @@
         <UiIconButton
           ref="navigationToggle"
           icon="mdi-menu"
-          label="Toggle navigation"
+          :label="t('layout.toggleNavigation')"
           :aria-expanded="navigationExpanded"
           @click="toggleNavigation"
         />
@@ -36,12 +36,14 @@
           v-if="!hasSmallBar"
           class="app-bar-search"
           prepend-icon="mdi-magnify"
-          aria-label="Search"
-          :title="`Search ${searchShortcutText}`"
+          :aria-label="t('layout.search')"
+          :title="`${t('layout.search')} ${searchShortcutText}`"
           :aria-keyshortcuts="searchShortcutAria"
           @click="showSearchDialog = !showSearchDialog"
         >
-          <span>{{ framed ? t('search.searchLocation') : 'Search' }}</span>
+          <span>{{
+            framed ? t('search.searchLocation') : t('layout.search')
+          }}</span>
           <kbd v-if="framed && searchShortcutText" aria-hidden="true">{{
             searchShortcutText
           }}</kbd>
@@ -63,7 +65,7 @@
           <UiIconButton
             v-if="hasSmallBar"
             icon="mdi-magnify"
-            label="Search"
+            :label="t('layout.search')"
             :aria-keyshortcuts="mobile ? undefined : searchShortcutAria"
             @click="showSearchDialog = !showSearchDialog"
           >
@@ -122,7 +124,7 @@
             <UiMenuTrigger
               :variant="framed ? 'text' : 'tonal'"
               :title="framed ? t('layout.switchTo') : undefined"
-              aria-label="Switch topology group"
+              :aria-label="t('layout.switchTopologyGroup')"
               :class="framed ? 'tw:font-medium' : 'tw:w-full'"
             >
               <UiIcon
@@ -178,7 +180,7 @@
             :class="rail && 'tw:flex-col'"
           >
             <UiMenu>
-              <UiMenuTrigger icon aria-label="Help">
+              <UiMenuTrigger icon :aria-label="t('layout.help')">
                 <UiIcon name="mdi-help-circle-outline" />
                 <ShortcutBadge
                   v-if="!showShortcutsButton"

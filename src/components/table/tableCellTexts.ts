@@ -9,6 +9,18 @@ export interface TableCellTexts {
   quality: Record<NonNullable<TableSeriesData['flagEdit']>, string>
 }
 
+/** The names of the qualities in the list of an edit field, by their key */
+export const flagEditTexts: Record<
+  NonNullable<TableSeriesData['flagEdit']>,
+  string
+> = {
+  Reliable: 'timeSeriesTable.quality.reliable',
+  Doubtful: 'timeSeriesTable.quality.doubtful',
+  Unreliable: 'timeSeriesTable.quality.unreliable',
+  'Persistent Unreliable': 'timeSeriesTable.flag.persistentUnreliable',
+  'Accumulation Reset': 'timeSeriesTable.flag.accumulationReset',
+}
+
 export const defaultTableCellTexts: TableCellTexts = {
   noValue: 'No value',
   edited: 'Edited',
