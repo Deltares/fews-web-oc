@@ -105,7 +105,7 @@ test('two charts in a low window still have its height each', async ({
     .toBeGreaterThan(240)
 })
 
-for (const { name, width, height, density, column, mock } of [
+for (const { name, width, height, density, column, mock, fontSize } of [
   {
     name: 'in the grid',
     width: 1100,
@@ -115,12 +115,14 @@ for (const { name, width, height, density, column, mock } of [
     mock: {},
   },
   {
+    // With large text a chart is higher than the least height of a column
     name: 'in one column',
-    width: 600,
-    height: 330,
+    width: 390,
+    height: 780,
     density: 'touch',
     column: true,
     mock: {},
+    fontSize: '24px',
   },
   {
     name: 'of which one has no values',
@@ -145,6 +147,11 @@ for (const { name, width, height, density, column, mock } of [
       density,
     })
     await expectDrawn(page, charts)
+    if (fontSize) {
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = size
+      }, fontSize)
+    }
     await expect(page.locator('.charts-in-column')).toHaveCount(column ? 1 : 0)
     await expectApart(page, 2)
   })
