@@ -103,7 +103,7 @@
             :key="item.title"
             :to="item.to"
             :aria-label="item.title"
-            class="tw:flex tw:items-center tw:gap-3 tw:text-inherit tw:no-underline weboc-drawer-link tw:px-4 tw:py-2 tw:hover:bg-(--ui-surface-light)"
+            class="tw:flex tw:min-h-(--ui-target-size) tw:items-center tw:gap-3 tw:text-inherit tw:no-underline weboc-drawer-link tw:px-4 tw:py-2 tw:hover:bg-(--ui-surface-light)"
             active-class="tw:bg-(--ui-surface-light)"
           >
             <UiIcon :name="item.icon" size="1.5em" />

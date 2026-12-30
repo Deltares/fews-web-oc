@@ -33,6 +33,7 @@ import { ToolbarButton } from '@ui-sdk/vue/toolbar'
 import UiIcon from '../icon/UiIcon.vue'
 import {
   buttonClasses,
+  buttonIconSize,
   type UiButtonSize,
   type UiButtonVariant,
 } from '../button/variants'
@@ -70,5 +71,5 @@ const props = withDefaults(
   },
 )
 
-const iconSize = computed(() => (props.size === 'sm' ? 'sm' : 'md'))
+const iconSize = computed(() => buttonIconSize(props.size))
 </script>

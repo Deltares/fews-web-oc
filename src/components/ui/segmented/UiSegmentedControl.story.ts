@@ -63,4 +63,29 @@ export const Segmented = defineComponent({
   },
 })
 
-export const Matrix = matrixOf(Segmented)
+/** The size `bar`: as `sm` for a mouse, 44px high for touch */
+export const Bar = defineComponent({
+  props: frameProps,
+  setup(props) {
+    const panel = ref<string | null>('chart')
+    return () =>
+      frame(props as FrameProps, () =>
+        (['sm', 'bar'] as const).map((size) =>
+          h('div', { style: 'margin-bottom: 8px' }, [
+            h(UiSegmentedControl, {
+              size,
+              label: `Panel ${size}`,
+              items: [
+                { value: 'chart', label: 'Chart', icon: 'mdi-chart-line' },
+                { value: 'table', label: 'Table', icon: 'mdi-table' },
+              ],
+              modelValue: panel.value,
+              'onUpdate:modelValue': (v: string | null) => (panel.value = v),
+            }),
+          ]),
+        ),
+      )
+  },
+})
+
+export const Matrix = matrixOf(Segmented, Bar)

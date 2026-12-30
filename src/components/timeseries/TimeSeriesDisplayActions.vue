@@ -15,7 +15,7 @@
     ]"
   >
     <UiIconButton
-      size="sm"
+      size="bar"
       :icon="item.icon"
       :label="item.label"
       :disabled="item.disabled"

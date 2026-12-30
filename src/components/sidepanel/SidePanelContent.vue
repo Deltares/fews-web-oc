@@ -13,7 +13,7 @@
           <UiIconButton
             v-if="canGoBack"
             @click="emit('back')"
-            size="sm"
+            size="bar"
             class="tw:ms-1"
             :label="t('sidePanel.back')"
             icon="mdi-arrow-left"
@@ -46,7 +46,7 @@
                 class="tw:aria-pressed:text-(--ui-brand)"
                 :label="pinned ? t('sidePanel.unpin') : t('sidePanel.pin')"
                 :aria-pressed="pinned"
-                size="sm"
+                size="bar"
                 :icon="pinned ? 'mdi-pin' : 'mdi-pin-outline'"
               />
             </template>
@@ -55,7 +55,7 @@
             v-if="!hasRail"
             @click="emit('close')"
             :label="t('common.close')"
-            size="sm"
+            size="bar"
             icon="mdi-close"
           />
         </template>

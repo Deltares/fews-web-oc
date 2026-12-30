@@ -15,6 +15,7 @@
     :aria-label="label"
     :title="tooltip ? label : undefined"
     data-name="ui-icon-button"
+    :data-size="resolvedSize"
   >
     <UiIcon :name="icon" :size="iconSizeName" />
     <!-- Such as a count in the corner of the button -->
@@ -29,6 +30,7 @@ import UiIcon from '../icon/UiIcon.vue'
 import { useButtonGroup } from './group'
 import {
   buttonClasses,
+  buttonIconSize,
   type UiButtonSize,
   type UiButtonVariant,
 } from './variants'
@@ -60,5 +62,5 @@ const resolvedVariant = computed(
   () => props.variant ?? group?.variant() ?? 'text',
 )
 const resolvedSize = computed(() => props.size ?? group?.size() ?? 'md')
-const iconSizeName = computed(() => (resolvedSize.value === 'sm' ? 'sm' : 'md'))
+const iconSizeName = computed(() => buttonIconSize(resolvedSize.value))
 </script>

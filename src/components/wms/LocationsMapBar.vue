@@ -50,13 +50,16 @@
       @showAll="showAll"
     />
   </Teleport>
-  <!-- Finds the row, and has the height of a small control as its width -->
+  <!-- Finds the row, and has the height of a small control as its width; in it
+       is the least width of the button of a kind -->
   <span
     ref="probe"
     class="locations-map-bar__probe"
     aria-hidden="true"
     :data-wanted-width="wantedWidth"
-  />
+  >
+    <span ref="kindProbe" class="locations-map-bar__kind-probe" />
+  </span>
 </template>
 
 <script setup lang="ts">
@@ -240,6 +243,7 @@ const layout = shallowRef<FilterBarLayout>({
   selection: 0,
 })
 const probe = useTemplateRef<HTMLElement>('probe')
+const kindProbe = useTemplateRef<HTMLElement>('kindProbe')
 const row = shallowRef<HTMLElement | null>(null)
 const neighbours = shallowRef<HTMLElement[]>([])
 const smallSize = ref(0)
@@ -323,6 +327,7 @@ function measure() {
   const gap = Number.parseFloat(getComputedStyle(row.value).columnGap) || 0
   smallSize.value = probe.value.offsetWidth
   const controlSize = probe.value.offsetHeight
+  const kindSize = kindProbe.value?.offsetWidth ?? smallSize.value
   const inner = getInnerWidth(row.value, controlSize, gap)
   const others = neighbours.value.reduce(
     (sum, element) => sum + element.offsetWidth + gap,
@@ -339,7 +344,7 @@ function measure() {
   const widths = {
     control,
     menuIcon: MENU_ICON,
-    kinds: props.kinds.length * icon + 8,
+    kinds: props.kinds.length * Math.max(kindSize, 26) + 8,
     namedKinds:
       props.kinds.reduce(
         (sum, { label }) =>
@@ -415,5 +420,10 @@ watch(isFiltered, async (filtered) => {
   width: var(--ui-control-height-sm);
   height: var(--ui-control-height);
   font-size: var(--ui-font-size);
+}
+
+.locations-map-bar__kind-probe {
+  display: block;
+  width: var(--ui-control-height-bar);
 }
 </style>

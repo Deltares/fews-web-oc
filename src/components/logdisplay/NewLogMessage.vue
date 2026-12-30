@@ -10,21 +10,27 @@
     @mouseup="handleClick"
     @focusin="handleFocusIn"
   >
-    <UiCardActions v-if="showExpandedUi" class="tw:pt-0">
+    <UiCardActions
+      v-if="showExpandedUi"
+      class="tw:pt-0"
+      :class="{ 'new-log-card__actions': isTouch }"
+    >
       <UiSelect
         v-if="props.noteGroup || props.mode === 'edit'"
         v-model="logLevel"
         :items="logLevelItems"
         aria-label="Log level"
-        density="compact"
+        :density="isTouch ? undefined : 'compact'"
         class="tw:[--ui-select-width:10rem]"
+        :class="{ 'new-log-card__level': isTouch }"
       />
       <UiTooltip :text="routeButtonTooltip">
         <template #activator="{ props: tooltipProps }">
           <UiButton
             v-bind="tooltipProps"
             :aria-label="routeButtonTooltip"
-            size="sm"
+            size="bar"
+            class="new-log-card__button"
             :disabled="isPosting"
             @click="toggleCurrentRoute"
           >
@@ -32,10 +38,11 @@
           </UiButton>
         </template>
       </UiTooltip>
-      <UiSpacer />
+      <UiSpacer class="new-log-card__space" />
       <UiIconButton
         icon="mdi-close"
-        size="sm"
+        size="bar"
+        class="new-log-card__button"
         :disabled="isPosting"
         @click="discard"
         label="Close"
@@ -68,7 +75,7 @@
         :title="postErrorMessage"
         class="tw:mt-1 tw:mb-1"
       />
-      <div class="tw:flex tw:items-center tw:m-2">
+      <div class="new-log-card__send tw:flex tw:items-center tw:mx-2">
         <span v-if="showExpandedUi" class="tw:text-(--ui-muted) tw:text-xs">
           {{ lineCount }}/{{ maxLines }} lines, {{ charCount }}/{{ maxChars }}
           characters per line
@@ -76,7 +83,7 @@
         <UiSpacer />
         <UiButton
           variant="filled"
-          size="sm"
+          size="bar"
           :disabled="!text.trim() || isError || isPosting"
           :loading="isPosting"
           @click="saveMessage"
@@ -109,6 +116,7 @@ import {
 } from '@/lib/log'
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { configManager } from '@/services/application-config'
+import { useDensity } from '@/services/useDensity'
 import {
   ForecasterNoteRequest,
   LogDisplayLogs,
@@ -156,6 +164,7 @@ const text = ref(props.initialText)
 const newLogLevel = ref<ManualLogLevel>(props.initialLogLevel)
 
 const { t } = useI18n()
+const { isTouch } = useDensity()
 const logLevelItems = computed(() =>
   manualLogLevels.map((level) => ({
     value: level,
@@ -322,6 +331,7 @@ async function postNewLogMessage(
 
 <style scoped>
 .new-log-card {
+  container-type: inline-size;
   transition:
     border-color 0.15s ease,
     box-shadow 0.15s ease;
@@ -341,6 +351,44 @@ async function postNewLogMessage(
 .new-log-card:not(.new-log-card--inline).new-log-card--error:focus-within {
   border-color: var(--ui-error);
   box-shadow: 0 0 0 1px var(--ui-error);
+}
+
+/* Controls of 44px take no more room than small ones */
+.new-log-card__button {
+  margin: calc(
+    (var(--ui-control-height-sm) - var(--ui-control-height-bar)) / 2
+  );
+}
+
+.new-log-card__level {
+  min-width: 0;
+  margin-block: calc(
+    (var(--ui-control-height-sm) - var(--ui-control-height-bar)) / 2
+  );
+}
+
+/* One line, also in a narrow card, which cuts off what is above its first
+   line: the level gets narrower */
+.new-log-card__actions {
+  flex-wrap: nowrap;
+}
+
+@container (width < 18rem) {
+  .new-log-card__level :deep([data-slot='select-trigger']) {
+    --ui-control-px: 0.5rem;
+    --ui-control-gap: 0.25rem;
+    --ui-font-size: 0.875rem;
+  }
+
+  /* The areas of the buttons beside it then just meet */
+  .new-log-card__actions .new-log-card__space {
+    margin-inline-start: calc(var(--ui-control-gap) / -2);
+  }
+}
+
+/* A button of 44px takes the place of the margin: the row stays as high */
+.new-log-card__send {
+  margin-block: min(0.5rem, calc((3rem - var(--ui-control-height-bar)) / 2));
 }
 
 .message-textarea {

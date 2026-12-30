@@ -10,7 +10,8 @@
  */
 export type UiButtonVariant = 'filled' | 'tonal' | 'outlined' | 'text'
 
-export type UiButtonSize = 'md' | 'sm'
+/** `bar` is `sm` for a mouse and 44px for touch, for a bar with that height */
+export type UiButtonSize = 'md' | 'sm' | 'bar'
 
 export interface ButtonClassOptions {
   size?: UiButtonSize
@@ -33,12 +34,21 @@ const base = [
 const sizes: Record<UiButtonSize, string> = {
   md: 'tw:h-(--ui-control-height) tw:min-w-(--ui-control-height) tw:px-(--ui-control-px)',
   sm: 'tw:h-(--ui-control-height-sm) tw:min-w-(--ui-control-height-sm) tw:px-(--ui-control-px-sm)',
+  bar: 'tw:h-(--ui-control-height-bar) tw:min-w-(--ui-control-height-bar) tw:px-(--ui-control-px-sm)',
 }
 
 const iconSizes: Record<UiButtonSize, string> = {
   md: 'tw:size-(--ui-control-height) tw:p-0',
   sm: 'tw:size-(--ui-control-height-sm) tw:p-0',
+  bar: 'tw:h-(--ui-control-height-bar) tw:w-[var(--ui-bar-button-width,var(--ui-control-height-bar))] tw:min-w-(--ui-control-height-sm) tw:max-w-(--ui-control-height-bar) tw:p-0 tw:basis-[var(--ui-bar-button-basis,auto)] tw:grow-[var(--ui-bar-button-grow,0)]',
 }
+
+/**
+ * For a bar that wraps: an icon button of size `bar` counts as wide as a small
+ * one, so the bar gets no extra row, and takes the room that is left over.
+ */
+export const wrappingBarClasses =
+  'tw:[--ui-bar-button-basis:var(--ui-control-height-sm)] tw:[--ui-bar-button-grow:1000]'
 
 const hover =
   'tw:hover:not-data-disabled:not-data-pressed:not-data-active:bg-(--ui-hover)'
@@ -72,6 +82,17 @@ function corners(icon: boolean, grouped: boolean, vertical: boolean): string {
     : 'tw:rounded-(--ui-radius-control)'
 }
 
+/** The size of the icons in a button */
+export function buttonIconSize(size: UiButtonSize): 'sm' | 'md' {
+  return size === 'md' ? 'md' : 'sm'
+}
+
+/**
+ * An invisible area of at least --ui-target-size, for a control that is drawn
+ * smaller. It counts where nothing else gets the finger: not outside an
+ * ancestor with `overflow: hidden`, and not under a neighbour that is less
+ * than the difference away. Check it with `measureTouchAreas` in a test.
+ */
 export function touchTargetClasses(): string {
   return "tw:before:absolute tw:before:top-1/2 tw:before:left-1/2 tw:before:-translate-1/2 tw:before:size-full tw:before:min-w-(--ui-target-size) tw:before:min-h-(--ui-target-size) tw:before:content-['']"
 }
@@ -95,7 +116,7 @@ export function buttonClasses(
     icon ? iconSizes[size] : sizes[size],
     corners(icon, grouped, vertical),
     variants[variant],
-    size === 'sm' || icon ? touchTargetClasses() : '',
+    size !== 'md' || icon ? touchTargetClasses() : '',
   ]
     .filter(Boolean)
     .join(' ')

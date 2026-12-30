@@ -22,7 +22,7 @@
       :class="saving && 'tw:opacity-50'"
     />
     <div class="tw:flex-1" />
-    <OriginalPaperButton v-if="canDim" compact size="sm" class="tw:mr-1" />
+    <OriginalPaperButton v-if="canDim" compact size="bar" class="tw:mr-1" />
     <UiButton
       @click="onSave"
       variant="filled"
@@ -35,7 +35,7 @@
     <UiIconButton
       icon="mdi-close"
       :label="t('common.close')"
-      size="sm"
+      size="bar"
       @click="onClose"
     />
   </div>

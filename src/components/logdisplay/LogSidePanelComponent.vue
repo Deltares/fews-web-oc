@@ -6,7 +6,8 @@
     >
       <UiIconButton
         @click="toggleSearch"
-        size="sm"
+        class="log-search-button"
+        size="bar"
         icon="mdi-magnify"
         label="Search"
       />
@@ -25,7 +26,7 @@
       aria-label="Search logs"
       placeholder="Search"
       clearable
-      class="tw:px-1 tw:py-1"
+      class="log-search tw:px-1"
       @keydown.esc="toggleSearch"
     >
       <template #prefix>
@@ -247,3 +248,19 @@ async function toggleSearch() {
     ?.focus()
 }
 </script>
+
+<style scoped>
+/* A button of 44px takes no more room than a small one, else the filters beside
+   it do not fit on one line, or its own line is higher */
+.log-search-button {
+  margin: calc(
+    (var(--ui-control-height-sm) - var(--ui-control-height-bar)) / 2
+  );
+}
+
+/* For touch a little higher, clear of the areas of the levels below it */
+.log-search {
+  --shift: min(2px, var(--ui-target-size));
+  padding-block: calc(4px - var(--shift)) calc(4px + var(--shift));
+}
+</style>

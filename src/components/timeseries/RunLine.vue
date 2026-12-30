@@ -15,6 +15,7 @@
       :previous-run="previousRun"
       :comparison="comparison"
       :level="level"
+      :wide="isWide"
       :show-index="showIndex"
       :in-bar="isInBar"
       @open-task-overview="emit('open-task-overview')"
@@ -43,6 +44,7 @@
         :previous-run="previousRun"
         :comparison="comparison"
         :level="probeLevel"
+        :wide="isProbeWide"
         :show-index="showIndex"
         :in-bar="isInBar"
         :class="isFitting ? '' : 'tw:w-max'"
@@ -129,6 +131,9 @@ const probe = useTemplateRef<HTMLElement>('probe')
 const probeRow = () => probe.value?.firstElementChild as HTMLElement | null
 const level = ref<number>(Level.Full)
 const probeLevel = ref<number>(Level.Full)
+// The switches are further apart where that costs nothing of the line
+const isWide = ref(false)
+const isProbeWide = ref(false)
 // While measuring the copy is as wide as the line. In between it is as wide
 // as all of its content, to see when the width of a text changes.
 const isFitting = ref(false)
@@ -139,6 +144,7 @@ let fits = 0
 async function fit(): Promise<void> {
   const current = ++fits
   isFitting.value = true
+  isProbeWide.value = false
   let fitting: number = Level.Wrap
   for (let next: number = Level.Full; next <= Level.Wrap; next++) {
     probeLevel.value = next
@@ -151,19 +157,33 @@ async function fit(): Promise<void> {
       break
     }
   }
+  const isWideFitting = await fitsWide()
+  if (current !== fits) return
   level.value = fitting
+  isWide.value = isWideFitting
   isFitting.value = false
   const minWidth = isInBar.value ? await measure(Level.Compact) : 0
-  const shownWidth = isInBar.value ? await measure(fitting) : 0
+  const shownWidth = isInBar.value ? await measure(fitting, isWideFitting) : 0
   const width = await measure(Level.Full)
   if (current !== fits) return
   contentWidth = width
   tellBar(shownWidth, minWidth)
 }
 
+/** Whether there is room between the switches at the level that fits */
+async function fitsWide(): Promise<boolean> {
+  const height = probeRow()?.offsetHeight
+  isProbeWide.value = true
+  await nextTick()
+  const element = probeRow()
+  // In more than one line it always fits, but it can take a line more
+  return !!element && !isTooWide(element) && element.offsetHeight === height
+}
+
 /** How wide the row is with all of its content at a level */
-async function measure(ofLevel: number): Promise<number> {
+async function measure(ofLevel: number, wide = false): Promise<number> {
   probeLevel.value = ofLevel
+  isProbeWide.value = wide
   await nextTick()
   return probeRow()?.offsetWidth ?? -1
 }

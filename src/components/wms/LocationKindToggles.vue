@@ -2,7 +2,7 @@
   <UiToggleGroup
     v-model="shownIds"
     multiple
-    size="sm"
+    size="bar"
     :aria-label="t('mapFilters.kinds')"
     class="location-kind-toggles"
   >

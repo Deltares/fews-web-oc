@@ -2,15 +2,16 @@
   <div
     ref="row"
     tabindex="-1"
-    class="tw:flex tw:items-start tw:overflow-hidden tw:px-2 tw:outline-none"
+    class="tw:isolate tw:flex tw:items-start tw:overflow-hidden tw:pe-2 tw:outline-none"
     :class="gap"
     :data-level="probe ? undefined : level"
   >
     <!-- What the line says. It shows less or wraps beside the switches, which
-         stay where they are -->
+         stay where they are. It cuts off what does not fit, so the room at the
+         start is in it, for the touch area of a button there -->
     <div
-      class="tw:flex tw:min-h-(--ui-item-height) tw:min-w-0 tw:flex-auto tw:items-center tw:overflow-hidden"
-      :class="[gap, level >= Level.Wrap ? 'tw:flex-wrap' : '']"
+      class="tw:relative tw:flex tw:min-h-(--ui-item-height) tw:min-w-0 tw:flex-auto tw:items-center tw:overflow-hidden tw:ps-2"
+      :class="[gap, level >= Level.Wrap ? 'run-line-wrap tw:flex-wrap' : '']"
       data-run-text
     >
       <!-- Says what the line is about to someone who cannot see where it is -->
@@ -123,7 +124,8 @@
          appears or the line says more -->
     <div
       v-if="previousRun || comparison"
-      class="tw:flex tw:min-h-(--ui-item-height) tw:shrink-0 tw:items-center tw:gap-x-1"
+      class="run-line-switches tw:flex tw:min-h-(--ui-item-height) tw:shrink-0 tw:items-center tw:gap-x-1"
+      :class="{ 'run-line-switches--wide': wide }"
     >
       <RunLineSwitch
         v-if="comparison"
@@ -188,6 +190,8 @@ const props = defineProps<{
   showIndex: boolean
   /** In the toolbar of the window, with what is next to it */
   inBar?: boolean
+  /** With room between the switches for a touch area of 44px each */
+  wide?: boolean
   /** The copy for measuring: no list, and nothing that tests look for */
   probe?: boolean
 }>()
@@ -319,3 +323,46 @@ function keepFocus(): void {
   if (!active || active === document.body) row.value?.focus()
 }
 </script>
+
+<style scoped>
+/* The areas of two switches of 32px meet in the middle between them */
+.run-line-switches--wide {
+  column-gap: max(
+    0.25rem,
+    calc(var(--ui-target-size) - var(--ui-control-height-sm))
+  );
+}
+
+/* Without that room each has the half of what is between them */
+.run-line-switches:not(.run-line-switches--wide)
+  > :deep(button:not(:only-child))::before {
+  --outside: calc(-1 * min(6px, var(--ui-target-size)));
+  --between: calc(-1 * min(2px, var(--ui-target-size)));
+  inset: var(--outside) var(--between) var(--outside) var(--outside);
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  translate: none;
+}
+
+.run-line-switches:not(.run-line-switches--wide)
+  > :deep(button:last-child:not(:only-child))::before {
+  inset-inline: var(--between) var(--outside);
+}
+
+/* What is drawn of a button is its own, over the area of the next one */
+[data-run-text] > :deep(button)::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  content: '';
+}
+
+/* In more than one line a button is in the first or the last one, which are
+   less than 44px high. The area goes on up and down, as far as the text does:
+   there can be buttons of the chart below it */
+.run-line-wrap > :deep(button)::before {
+  height: calc(100% + 2 * min(12px, var(--ui-target-size)));
+}
+</style>

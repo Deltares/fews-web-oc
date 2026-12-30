@@ -7,6 +7,7 @@ import UiToggle from './UiToggle.vue'
 import { frame, frameProps, type FrameProps, matrixOf } from '../storyFrame'
 import { UiTooltip } from '../tooltip'
 import { row } from '../storyParts'
+import { wrappingBarClasses } from './variants'
 import type { ToggleValue } from './toggle'
 
 export const Variants = defineComponent({
@@ -217,5 +218,42 @@ export const Groups = defineComponent({
   },
 })
 
+/**
+ * The size `bar`: as `sm` for a mouse, 44px high for touch. In the narrow bar,
+ * which wraps, the icon buttons only get as wide as there is room.
+ */
+export const Bar = defineComponent({
+  props: frameProps,
+  setup(props) {
+    const bar = (width: string, id: string) =>
+      h(
+        'div',
+        {
+          'data-testid': id,
+          class: wrappingBarClasses,
+          style: `display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: ${width}; margin-bottom: 8px; background: var(--ui-surface-light)`,
+        },
+        [
+          h(UiButton, { size: 'bar', variant: 'filled' }, () => 'Send'),
+          h(UiIconButton, {
+            size: 'bar',
+            icon: 'mdi-refresh',
+            label: `Refresh ${id}`,
+          }),
+          h(UiIconButton, {
+            size: 'bar',
+            icon: 'mdi-close',
+            label: `Close ${id}`,
+          }),
+        ],
+      )
+    return () =>
+      frame(props as FrameProps, () => [
+        bar('300px', 'wide'),
+        bar('144px', 'narrow'),
+      ])
+  },
+})
+
 /** Light and dark, compact and touch, next to each other */
-export const Matrix = matrixOf(Variants, States, Groups)
+export const Matrix = matrixOf(Variants, States, Groups, Bar)

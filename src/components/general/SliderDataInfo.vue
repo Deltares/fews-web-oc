@@ -154,7 +154,8 @@ watch(
   min-width: 0;
   align-self: stretch;
   align-items: center;
-  overflow: hidden;
+  /* Not above and below, where the button has its touch area */
+  overflow: clip visible;
   font-variant-numeric: tabular-nums;
   color: var(--ui-muted);
 }
@@ -218,6 +219,7 @@ watch(
 }
 
 .slider-data-info__offset-button {
+  position: relative;
   justify-self: start;
   padding: 0;
   font: inherit;
@@ -226,6 +228,13 @@ watch(
   background: none;
   border: 0;
   border-radius: var(--ui-radius-control);
+}
+
+/* As high as the bar for touch, where the text is only one line */
+.slider-data-info__offset-button::before {
+  position: absolute;
+  inset: calc((100% - max(100%, var(--ui-target-size))) / 2) 0;
+  content: '';
 }
 
 .slider-data-info__offset-button:focus-visible {

@@ -25,6 +25,7 @@
         class="datetime-slider__track tw:[--thumb:var(--ui-surface)] tw:dark:[--thumb:#fff]"
         :class="{
           'datetime-slider__track--keyboard': isKeyboardActive,
+          'datetime-slider__track--mouse': !isTouch,
           'datetime-slider__track--touch': touchTick !== undefined,
         }"
         :aria-label="t('timeControl.selectedTime')"
@@ -309,6 +310,7 @@ import {
 import { getLoopRange, type LoopRange } from '@/lib/time/rail'
 import { formatDuration } from '@/lib/time/duration'
 import { useCurrentTime } from '@/services/useCurrentTime'
+import { useDensity } from '@/services/useDensity'
 import type { DataText } from '@/lib/runs/noticeText'
 import type { OutputTimes } from '@/lib/runs/shownRun'
 import SliderRail from './SliderRail.vue'
@@ -363,6 +365,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { isTouch } = useDensity()
 
 const doFollowNow = defineModel<boolean>('doFollowNow', { default: true })
 const showSnapshotFrames = defineModel<boolean>('showSnapshotFrames', {
@@ -1267,6 +1270,29 @@ onUnmounted(() => {
 
 .datetime-slider__track :deep([data-slot='slider-control']) {
   height: 18px;
+}
+
+/*
+ * For touch 44px, up from the track: over the labels of the marks and 12px of
+ * the map, as the buttons are just below it. The panel does not get higher.
+ * The thumb needs no area of its own then, which would be over the buttons.
+ */
+.datetime-slider__track :deep([data-slot='slider-control'])::before {
+  inset: auto 0 0;
+  translate: none;
+}
+
+.datetime-slider__track :deep([data-slot='slider-thumb'])::before {
+  content: none;
+}
+
+/* The colour strip, which is partly under it, tells its values to a mouse */
+.datetime-slider__track--mouse :deep([data-slot='slider-control']) {
+  position: static;
+}
+
+.datetime-slider__track--mouse :deep([data-slot='slider-control'])::before {
+  content: none;
 }
 
 .datetime-slider__track :deep([data-slot='slider-track']) {

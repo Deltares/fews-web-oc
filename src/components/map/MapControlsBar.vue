@@ -150,7 +150,7 @@ function reveal(control: HTMLElement) {
 .map-controls-bar {
   --shadow-room: 4px;
   --fade: 8px;
-  --arrow: 28px;
+  --arrow: max(28px, var(--ui-target-size));
   display: flex;
   flex: 1 1 100%;
   flex-direction: column;
@@ -171,6 +171,13 @@ function reveal(control: HTMLElement) {
 .map-controls-bar__arrow,
 .map-controls-bar__filter > :deep(*) {
   pointer-events: auto;
+}
+
+/* The narrowest phones have no room for that next to a whole control */
+@media (width < 350px) {
+  .map-controls-bar {
+    --arrow: 28px;
+  }
 }
 
 /* The name of the layer gives way first, see InformationPanel */

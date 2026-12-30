@@ -13,7 +13,7 @@
         <UiToolbar v-if="showsDisplay" class="weboc-pane-header tw:shrink-0">
           <template #append>
             <UiButton
-              size="sm"
+              size="bar"
               data-time-series-switch="window"
               prepend-icon="mdi-chart-line"
               @click="switchTo('window')"
