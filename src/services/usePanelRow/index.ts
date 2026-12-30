@@ -338,7 +338,7 @@ function widenButtons(row: HTMLElement, fits: () => boolean): void {
   const { minWidth, maxWidth } = getComputedStyle(button)
   const least = Number.parseFloat(minWidth)
   const most = Number.parseFloat(maxWidth)
-  if (!(most > least)) return
+  if (Number.isNaN(most) || most <= least) return
 
   const getWidth = (text: Element) => text.getBoundingClientRect().width
   const texts = [...row.querySelectorAll<HTMLElement>(KEEP)]
