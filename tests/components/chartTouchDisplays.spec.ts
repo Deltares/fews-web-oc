@@ -23,7 +23,10 @@ const scrollTop = (page: Page) =>
     .evaluate((element) => element.scrollTop)
 
 async function shoot(page: Page, name: string) {
-  if (shots) await page.screenshot({ path: `${shots}/${name}.png` })
+  if (!shots) return
+  // What opens is not see-through any more
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: `${shots}/${name}.png` })
 }
 
 /** Once the layout is done, which takes a few frames after the chart is there */
