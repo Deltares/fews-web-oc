@@ -1,5 +1,7 @@
 import type { LegendEntry } from '@deltares/fews-web-oc-charts'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
+import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
+import type { Series } from '@/lib/timeseries/timeSeries'
 import { getChartLegend, type ChartLegendModel } from './legend'
 import { getLabel } from './toPlotConfig'
 import { getYScaleId, getYScales } from './yScales'
@@ -42,6 +44,17 @@ export function getExpectedLegend(
     ),
     (markId) => units.get(markId) ?? '',
     forecastLegend,
+  )
+}
+
+/** An answer can have several series: of the members or places in a grid */
+export function hasSeries(
+  { dataResources }: ChartSeries,
+  series: Record<string, Series>,
+): boolean {
+  const ids = Object.keys(series)
+  return dataResources.some(
+    (key) => key in series || ids.some((id) => id.startsWith(`${key}[`)),
   )
 }
 

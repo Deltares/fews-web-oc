@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mockCharts, NOW } from './lowWindowMocks'
+import { createChartAnswers, mockCharts, NOW } from './lowWindowMocks'
 
 /** Where each chart and its plot are, in each frame in which that changed */
 function watchCharts(page: Page) {
@@ -73,5 +73,43 @@ for (const { width, height, series, slowness = 1 } of [
     await expect(legends).toHaveCount(series.length)
     await expect(legends.getByRole('toolbar')).toHaveCount(series.length)
     expect(await getPlaces(page)).toHaveLength(1)
+  })
+}
+
+for (const { what, change } of [
+  { what: 'is not there', change: () => [] },
+  {
+    what: 'has no values',
+    change: ([one]: object[]) => [{ ...one, events: [] }],
+  },
+]) {
+  test(`no room is kept for a series that ${what}`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.clock.install({ time: NOW })
+    await mockCharts(page, { charts: 2, series: [14, 2] })
+    const answerOf = createChartAnswers({ charts: 2, series: [14, 2] })
+    // Two of the 14 are left, which need one row less
+    await page.route(/timeSeriesIds=0\.\w+\.[1-6]/, async (route) => {
+      const answer = answerOf(new URL(route.request().url())) as {
+        timeSeries: object[]
+      }
+      const timeSeries = change(answer.timeSeries)
+      await route.fulfill({ json: { ...answer, timeSeries } })
+    })
+    await mount('layouts/DefaultLayout/Page', {
+      start: '/topology/t/node/inland/real-series',
+    })
+    // A plot that moves later moves under the pointer
+    const wait = await page.evaluate(async () => {
+      const until = async (isDone: () => boolean) => {
+        while (!isDone()) await new Promise(requestAnimationFrame)
+        return performance.now()
+      }
+      const count = (selector: string) =>
+        document.querySelectorAll(`.chart-v5 ${selector}`).length
+      const start = await until(() => count('.chart-legend') === 2)
+      return (await until(() => count('[data-legend-room]') === 0)) - start
+    })
+    expect(wait).toBeLessThan(700)
   })
 }

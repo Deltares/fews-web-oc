@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { ChartSeries } from '@/lib/charts/types/ChartSeries'
-import { getExpectedLegend } from './expectedLegend'
+import type { Series } from '@/lib/timeseries/timeSeries'
+import { getExpectedLegend, hasSeries } from './expectedLegend'
 
 const series = (name: string, more: Partial<ChartSeries> = {}) =>
   ({
@@ -67,5 +68,18 @@ describe('getExpectedLegend', () => {
       },
     )
     expect(getExpectedLegend(config).title).toBeUndefined()
+  })
+})
+
+describe('hasSeries', () => {
+  const item = series('flow')
+
+  it.each([
+    ['a series', 'flow', true],
+    ['a member of an ensemble', 'flow[ens:1]', true],
+    ['a place in a grid', 'flow[0]', true],
+    ['another one with a longer name', 'flow-2', false],
+  ])('knows %s', (_, id, expected) => {
+    expect(hasSeries(item, { [id]: {} as Series })).toBe(expected)
   })
 })

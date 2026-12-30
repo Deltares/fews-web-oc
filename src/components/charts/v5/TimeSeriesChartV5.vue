@@ -213,7 +213,7 @@ import { formatCrossSectionEndedAt } from '@/lib/charts/v5/formatEndedAt'
 import { hasTimeInPeriod } from '@/lib/charts/v5/hasTimeInPeriod'
 import { formatNumber } from '@/lib/charts/v5/formatNumber'
 import { findMarkSource, getMarkUnit } from '@/lib/charts/v5/chartMarks'
-import { getExpectedLegend } from '@/lib/charts/v5/expectedLegend'
+import { getExpectedLegend, hasSeries } from '@/lib/charts/v5/expectedLegend'
 import {
   getOverlayLegendHeight,
   getSymbolColor,
@@ -934,16 +934,22 @@ const isLoadingSeries = computed(() => {
 const configuredLegend = computed(() =>
   getExpectedLegend(props.config, props.forecastLegend),
 )
-const isLegendComplete = computed(
-  () =>
+/** The plot has an entry for each series that is in the answers */
+const isLegendComplete = computed(() => {
+  const arrived = getExpectedLegend({
+    ...props.config,
+    series: props.config.series.filter((item) => hasSeries(item, props.series)),
+  })
+  return (
     legend.value.items.filter(({ levels }) => !levels).length >=
-    configuredLegend.value.items.length,
-)
+    arrived.items.length
+  )
+})
 /** In ms: the plot has its legend, and that its rows, just after the series */
 const LEGEND_DELAY = 100
 /**
- * And when an answer has no series for an entry. A slow device draws the plots
- * only when the series of all charts are there.
+ * And when the plot has no entry for a series that is there. A slow device
+ * draws the plots only when the series of all charts are there.
  */
 const INCOMPLETE_LEGEND_DELAY = 1000
 /** Of these the legend was there: other values do not change its size */
