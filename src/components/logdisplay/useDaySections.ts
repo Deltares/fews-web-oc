@@ -79,7 +79,7 @@ function scan(items: readonly VirtualScrollItem[]) {
       open = undefined
       return
     }
-    const oldest = item.logs[item.logs.length - 1]
+    const oldest = item.logs.at(-1)!
     if (open?.color === color) {
       open.rows++
       open.oldest = oldest
@@ -114,6 +114,10 @@ function priorityOf(date: string, color: MarkColor | undefined): number {
   return calendar + (color === 'error' ? 6 : 3)
 }
 
+function looks(color: MarkColor | undefined) {
+  return { color, strong: !!color, long: color === 'error' }
+}
+
 /**
  * The marks along a list of logs, for UiScrollMarks: one for each day, its
  * date separator, and one where there are critical or warning messages. A
@@ -137,10 +141,6 @@ export function useDaySections(
           levels[level],
         ),
       )
-  }
-
-  function looks(color: MarkColor | undefined) {
-    return { color, strong: !!color, long: color === 'error' }
   }
 
   return computed<UiScrollSection[]>(() => {

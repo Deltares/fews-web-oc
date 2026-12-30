@@ -119,7 +119,7 @@ export function marksInView(
     if (start < scrollTop + height && stop > scrollTop + 1) ids.push(mark.id)
     if (!mark.place) end = start
   }
-  return new Set(ids.reverse())
+  return new Set(ids.toReversed())
 }
 
 // A list gives 0 for the row after its last
