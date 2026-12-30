@@ -70,8 +70,6 @@ const sources: Record<string, MarkSource> = {
 }
 const getSource = (id: string) => sources[id]
 const getDigits = () => 1
-const formatNumber = (value: number, digits?: number) =>
-  digits === undefined ? `${value}` : value.toFixed(digits)
 const getBars = (id: string) => {
   const { item, resources } = sources[id] ?? {}
   return item?.type === 'bar'
@@ -85,7 +83,6 @@ const value = (ids: string[], time: number, samples: object[] = []) =>
     getSource,
     getBars,
     getDigits,
-    formatNumber,
     samples: new Map(
       (samples as CrossSectionSample[]).map((sample) => [sample.id, sample]),
     ),
@@ -165,7 +162,7 @@ describe('getLegendValue', () => {
 
 describe('getLegendValue of the data, without what the plot has', () => {
   const read = (ids: string[], time: number) =>
-    getLegendValue(ids, { time, getSource, getBars, getDigits, formatNumber })
+    getLegendValue(ids, { time, getSource, getBars, getDigits })
 
   it('has the values of lines and bars', () => {
     expect(read(['level'], 9)).toEqual({ state: 'notStarted', time: 10 })
@@ -213,7 +210,6 @@ describe('getLegendValue of the data, without what the plot has', () => {
               )
             : undefined,
         getDigits,
-        formatNumber,
       })
     const two = { state: 'value', text: '2.0', fullText: '2' }
     expect(readAt(['line'], 60.5)).toEqual(two)
@@ -254,8 +250,7 @@ describe('getLegendValue of the data, without what the plot has', () => {
 })
 
 describe('getValueRoom', () => {
-  const room = (ids: string[]) =>
-    getValueRoom(ids, { getSource, getDigits, formatNumber })
+  const room = (ids: string[]) => getValueRoom(ids, { getSource, getDigits })
 
   it('has room for the lowest and highest value, or for the dash', () => {
     expect(room(['level'])).toEqual([['–', '-00.0', '0.0']])
@@ -265,7 +260,7 @@ describe('getValueRoom', () => {
   })
 
   it('has room for a range, only when it can be read', () => {
-    const digits = { getSource, getDigits, formatNumber }
+    const digits = { getSource, getDigits }
     expect(getValueRoom(['spread'], digits)).toEqual([['–']])
     expect(getValueRoom(['spread'], digits, true)).toEqual([['–', '0.0 – 0.0']])
   })

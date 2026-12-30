@@ -223,7 +223,6 @@ describe('the tooltip of bars', () => {
         markLabel: 'Name',
       } as unknown as TooltipEntryContext,
       () => 'mm',
-      String,
     )
 
   it('has the value of the series also beside its bar', () => {

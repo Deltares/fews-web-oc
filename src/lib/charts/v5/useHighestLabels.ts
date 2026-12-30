@@ -18,6 +18,7 @@ import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import { getDrawnBars, type BarRows } from './barRows'
 import { getResources } from './chartMarks'
 import { END_LABEL_SIZE, type Box } from './endLabels'
+import { formatNumber } from './formatNumber'
 import {
   getHighestAhead,
   type HighestAhead,
@@ -32,7 +33,6 @@ import {
   type Segment,
 } from './highestLabels'
 import { createLegendLookup } from './levelReport'
-import { useNumberFormat } from './useNumberFormat'
 import { getYScaleId, getYScales } from './yScales'
 
 export interface HighestLabelsOptions {
@@ -80,7 +80,6 @@ export function useHighestLabels(
 ) {
   const { t } = useI18n()
   const { d } = useDisplayDateFormat()
-  const formatNumber = useNumberFormat()
   const labels = shallowRef<HighestLabel[]>([])
 
   function getText({ kind, value, digits, time }: HighestAhead) {

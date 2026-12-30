@@ -196,6 +196,7 @@ import {
 } from '@/lib/charts/formatPeriod'
 import { formatCrossSectionEndedAt } from '@/lib/charts/v5/formatEndedAt'
 import { hasTimeInPeriod } from '@/lib/charts/v5/hasTimeInPeriod'
+import { formatNumber } from '@/lib/charts/v5/formatNumber'
 import { findMarkSource, getMarkUnit } from '@/lib/charts/v5/chartMarks'
 import { getOverlayLegendHeight, getSymbolColor } from '@/lib/charts/v5/legend'
 import {
@@ -232,7 +233,6 @@ import { useCoveredChosenTime } from '@/lib/charts/v5/useCoveredChosenTime'
 import { useCoveredTimeLabels } from '@/lib/charts/v5/useCoveredTimeLabels'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useNowValues } from '@/lib/charts/v5/useNowValues'
-import { useNumberFormat } from '@/lib/charts/v5/useNumberFormat'
 import { useRunLabels } from '@/lib/charts/v5/useRunLabels'
 import type { EndLabel, UprightLabel } from '@/lib/charts/v5/endLabels'
 import { useSeriesStores } from '@/lib/charts/v5/useSeriesStores'
@@ -308,7 +308,6 @@ useResizeObserver(
 const userSettings = useUserSettingsStore()
 const systemTimeStore = useSystemTimeStore()
 const { t, locale } = useI18n()
-const formatNumber = useNumberFormat()
 const { d } = useDisplayDateFormat()
 const margin = ref<ChartMargin>({})
 const plotSize = ref({ width: 0, height: 0 })
@@ -397,17 +396,6 @@ function createFormatEndedAt() {
     )
 }
 
-/** A number as the plot would write it, with the same decimals */
-const formatLike = (value: number, plain: string) =>
-  plain.includes('e')
-    ? formatNumber(value)
-    : formatNumber(value, plain.split('.')[1]?.length ?? 0)
-/** Another function each time, so the plot writes its values again */
-function createFormatValue() {
-  return (value: number, { defaultText }: { defaultText: string }) =>
-    formatLike(value, defaultText)
-}
-
 const currentTimeInteraction = currentTime({
   x: 'x',
   clock: chartGroup.v5?.clock,
@@ -431,7 +419,6 @@ const crossSectionInteraction = crossSectionSelect(
     missing: 'ended',
     labelColor: 'neutral',
     formatEndedAt: createFormatEndedAt(),
-    formatValue: createFormatValue(),
   },
 )
 const getUnit = (markId: string) =>
@@ -444,7 +431,6 @@ function getTooltipOptions() {
         ...createTooltipFormatters(
           t,
           d,
-          formatNumber,
           (formatMissing) => tooltipInteraction.update({ formatMissing }),
           getUnit,
         ),
@@ -453,7 +439,7 @@ function getTooltipOptions() {
         layout: 'inline' as const,
         formatHeader: undefined,
         formatEntry: (_entry: unknown, context: TooltipEntryContext) =>
-          formatBarEntry(context, getUnit, formatNumber),
+          formatBarEntry(context, getUnit),
       }
 }
 
@@ -467,12 +453,10 @@ const tooltipInteraction = tooltip({
   crosshair: crosshairInteraction,
   // Set below: only when the legend does not have the values at the line
   pinned: false,
-  formatValue: (value, { axis, defaultText }) => {
-    if (typeof value !== 'number') return defaultText
-    return isTimeAxis.value && axis === 'x'
+  formatValue: (value, context) =>
+    isTimeAxis.value && context.axis === 'x' && typeof value === 'number'
       ? d(value, 'dateTimeSeconds')
-      : formatLike(value, defaultText)
-  },
+      : context.defaultText,
   formatUnit: ({ axis, mark }) => {
     const valueAxis = props.verticalProfile ? 'x' : 'y'
     return axis === valueAxis && mark.id ? getUnit(mark.id) : ''
@@ -1218,10 +1202,7 @@ watch(
   ([nextLocale, timeZone]) => {
     chartGroup.v5?.timeScale.update({ locale: nextLocale, timeZone })
     chartGroup.v5?.elevationScale.update({ locale: nextLocale, timeZone })
-    crossSectionInteraction.update({
-      formatEndedAt: createFormatEndedAt(),
-      formatValue: createFormatValue(),
-    })
+    crossSectionInteraction.update({ formatEndedAt: createFormatEndedAt() })
   },
   { immediate: true },
 )

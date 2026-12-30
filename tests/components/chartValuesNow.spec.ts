@@ -261,15 +261,19 @@ test('a value of another day has its day', async ({ mount, page }) => {
   await expectValues(page, ['0.82 now', '0.70 · 30 Dec, 06:00'])
 })
 
-test('uses the numbers and the words of the language', async ({
+test('uses the words of the language, and numbers as the axis has them', async ({
   mount,
   page,
 }) => {
   await page.setViewportSize(WIDE_VIEWPORT)
   const items = await display(page, [FORECAST, MEASURED])
   await mount(story, { ...wide, items, locale: 'de' })
-  await expectValues(page, ['jetzt 0,82', '0,70 · 08:00'])
-  await expect(label(page)).toHaveText(/^5,30 · 1\. Jan/)
+  await expectValues(page, ['jetzt 0.82', '0.70 · 08:00'])
+  await expect(label(page)).toHaveText(/^5\.30 · 1\. Jan/)
+  const fingers = await useFingers(page)
+  await fingers.tap(await place(page, 0.25))
+  await expect(line(page)).toBeVisible()
+  await expectValues(page, ['–', '0.70'])
 })
 
 test('the list of all series has them too, also without room in the legend', async ({
@@ -595,14 +599,14 @@ test('a value reads the same everywhere', async ({ mount, page }) => {
   await expect(entry(page, 'Forecast')).toContainText('jetzt')
   const getTexts = async () => {
     const texts = await values(page).allInnerTexts()
-    return texts.map((text) => /\d+(,\d+)?/.exec(text)?.[0])
+    return texts.map((text) => /[\d.,]*\d/.exec(text)?.[0])
   }
   const now = await getTexts()
-  expect(now[0]).toMatch(/^11\d\d(,\d+)?$/)
-  expect(now[1]).toMatch(/^1235(,0+)?$/)
+  expect(now[0]).toMatch(/^11\d\d(\.\d+)?$/)
+  expect(now[1]).toMatch(/^1235(\.0+)?$/)
   await expect(label(page)).toHaveText(/^4322 · /)
   for (const text of await values(page).allInnerTexts())
-    expect(text).not.toMatch(/\d\.\d/)
+    expect(text).not.toMatch(/\d,\d/)
 
   const fingers = await useFingers(page)
   // At the last measured value, which is that of now
@@ -612,9 +616,9 @@ test('a value reads the same everywhere', async ({ mount, page }) => {
   await page.locator('[data-legend-more]').tap()
   const row = list(page).locator('[data-legend-item]')
   await expect(row.filter({ hasText: 'Measured' })).toContainText('1235')
-  await expect(row.filter({ hasText: 'Forecast' })).toContainText(/11\d\d,\d/)
+  await expect(row.filter({ hasText: 'Forecast' })).toContainText(/11\d\d\.\d/)
   for (const text of await row.allInnerTexts())
-    expect(text).not.toMatch(/\d\.\d/)
+    expect(text).not.toMatch(/\d,\d/)
 })
 
 test('a value ahead is not that of now', async ({ mount, page }) => {
@@ -815,6 +819,7 @@ for (const theme of ['light', 'dark']) {
         ['2-levels', [{ ...FORECAST, thresholds: levels(3, 6.4) }, MEASURED]],
         ['3-two-series', [FORECAST, second]],
         ['4-rising', [{ ...FORECAST, to: 86 }, MEASURED]],
+        ['6-german', [FORECAST, MEASURED], { locale: 'de' }],
         [
           '5-left-out',
           [

@@ -5,7 +5,7 @@ import type { SeriesData } from '@/lib/timeseries/types/SeriesData'
 import { findBarRow, type BarRows } from './barRows'
 import { findCurrentEvent } from './currentEvent'
 import type { MarkSource } from './chartMarks'
-import type { FormatNumber } from './useNumberFormat'
+import { formatNumber } from './formatNumber'
 
 /** What a series has at the selected time */
 export type LegendValue =
@@ -38,7 +38,6 @@ export interface LegendValueContext {
   /** The bars that are drawn for a mark; undefined for another mark */
   getBars: (markId: string) => BarRows | undefined
   getDigits: (axisIndex: number) => number
-  formatNumber: FormatNumber
 }
 
 const MISSING: LegendValue = { state: 'missing' }
@@ -118,7 +117,6 @@ function getBarValue(
   bars: BarRows,
   time: number,
   digits: number,
-  formatNumber: FormatNumber,
 ): LegendValue | undefined {
   const row = findBarRow(bars, time)
   const y = row === undefined ? Number.NaN : bars.y[row]
@@ -170,7 +168,6 @@ function getDataValue(
   source: MarkSource,
   time: number,
   digits: number,
-  formatNumber: FormatNumber,
 ): LegendValue | undefined {
   const data = getLoadedData(source)
   if (data.length === 0) return undefined
@@ -196,10 +193,12 @@ function getDataValue(
   }
 }
 
-function toLegendValue(
-  { state, x, y, value }: CrossSectionSample,
-  formatNumber: FormatNumber,
-): LegendValue {
+function toLegendValue({
+  state,
+  x,
+  y,
+  value,
+}: CrossSectionSample): LegendValue {
   if (state === 'value')
     return { state, text: value ?? formatNumber(Number(y)) }
   return state === 'gap' || x === undefined
@@ -213,14 +212,14 @@ function getMarkValue(
 ): LegendValue | undefined {
   const { time, samples } = context
   const sample = samples?.get(markId)
-  if (sample) return toLegendValue(sample, context.formatNumber)
+  if (sample) return toLegendValue(sample)
   const source = context.getSource(markId)
   // The plot says nothing about a hidden line
   if (!source || (samples && source.isLine)) return undefined
   const digits = context.getDigits(source.item.options.y.axisIndex)
   const bars = context.getBars(markId)
   if (bars) {
-    const value = getBarValue(bars, time, digits, context.formatNumber)
+    const value = getBarValue(bars, time, digits)
     // At the selected time all values have the decimals of the labels
     return samples && value?.state === 'value'
       ? { state: 'value', text: value.text }
@@ -228,7 +227,7 @@ function getMarkValue(
   }
   return samples
     ? getSpreadState(source, time)
-    : getDataValue(source, time, digits, context.formatNumber)
+    : getDataValue(source, time, digits)
 }
 
 /** The value of a legend item, which can be for more than one mark */
@@ -265,11 +264,7 @@ export function getLegendValue(
 }
 
 /** Any number in between has as many digits at most */
-function getWidestTexts(
-  data: SeriesData[][],
-  digits: number,
-  formatNumber: FormatNumber,
-): string[] {
+function getWidestTexts(data: SeriesData[][], digits: number): string[] {
   const all = data.map(getExtent)
   const lowest = Math.min(...all.map((values) => values.min))
   const highest = Math.max(...all.map((values) => values.max))
@@ -290,11 +285,7 @@ export type ValueRoom = string[][]
  */
 export function getValueRoom(
   markIds: string[],
-  {
-    getSource,
-    getDigits,
-    formatNumber,
-  }: Pick<LegendValueContext, 'getSource' | 'getDigits' | 'formatNumber'>,
+  { getSource, getDigits }: Pick<LegendValueContext, 'getSource' | 'getDigits'>,
   hasRanges = false,
 ): ValueRoom {
   const parts = new Map<SeriesData[], string[]>()
@@ -306,11 +297,7 @@ export function getValueRoom(
     const data = single ?? loaded[0]
     if (!data) continue
     const digits = getDigits(source.item.options.y.axisIndex)
-    const texts = getWidestTexts(
-      single ? [single] : loaded,
-      digits,
-      formatNumber,
-    )
+    const texts = getWidestTexts(single ? [single] : loaded, digits)
     if (single) {
       parts.set(data, [...new Set(['–', ...texts])])
     } else {

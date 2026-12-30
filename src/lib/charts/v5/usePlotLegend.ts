@@ -8,7 +8,6 @@ import { computed, shallowRef, watch, type ShallowRef } from 'vue'
 import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import { useLegendValueText } from './useLegendValueText'
-import { useNumberFormat } from './useNumberFormat'
 import { getDrawnBars } from './barRows'
 import { findMarkSource, getMarkUnit, type MarkSource } from './chartMarks'
 import { getDataAlong } from './currentEvent'
@@ -44,7 +43,6 @@ export function usePlotLegend(
   options: PlotLegendOptions,
 ) {
   const formatValue = useLegendValueText()
-  const formatNumber = useNumberFormat()
   const entries = shallowRef<readonly LegendEntry[]>([])
   const samples = shallowRef<readonly CrossSectionSample[]>([])
   const digits = shallowRef<Record<string, number>>({})
@@ -160,7 +158,6 @@ export function usePlotLegend(
       getSource,
       getBars,
       getDigits,
-      formatNumber,
     })
   })
 
@@ -185,7 +182,6 @@ export function usePlotLegend(
       getSource: getReadSource,
       getBars,
       getDigits: getReadDigits,
-      formatNumber,
     })
     if (options.readingAxis() === 'time') return result
     // Before and after the values are words for time, and a value has no time
@@ -212,7 +208,7 @@ export function usePlotLegend(
       new Map(
         legend.value.items.map(({ id, markIds }) => [
           id,
-          getValueRoom(markIds, { getSource, getDigits, formatNumber }),
+          getValueRoom(markIds, { getSource, getDigits }),
         ]),
       ),
   )
@@ -224,11 +220,7 @@ export function usePlotLegend(
           id,
           getValueRoom(
             markIds,
-            {
-              getSource: getReadSource,
-              getDigits: getReadDigits,
-              formatNumber,
-            },
+            { getSource: getReadSource, getDigits: getReadDigits },
             true,
           ),
         ]),

@@ -5,7 +5,6 @@ import type {
   TooltipMoreFormatter,
 } from '@deltares/fews-web-oc-charts'
 import { formatBarEntry, getBarTime } from './barTooltip'
-import type { FormatNumber } from './useNumberFormat'
 
 type Translate = (
   key: string,
@@ -64,7 +63,6 @@ function getMissingRows({ values, withValues, empty }: RowCounts): MissingRows {
 export function createTooltipFormatters(
   t: Translate,
   d: FormatDate,
-  formatNumber: FormatNumber,
   refresh: (formatMissing: TooltipMissingFormatter) => void = () => undefined,
   getUnit: (markId: string) => string = () => '',
 ) {
@@ -106,7 +104,7 @@ export function createTooltipFormatters(
 
   // Ensembles describe a distribution and keep their own details
   const formatEntry: TooltipEntryFormatter = (entry, context) => {
-    const bar = formatBarEntry(context, getUnit, formatNumber)
+    const bar = formatBarEntry(context, getUnit)
     if (bar === null) return null
     getCounts().values++
     const { kind, mark, hit, ownX } = context

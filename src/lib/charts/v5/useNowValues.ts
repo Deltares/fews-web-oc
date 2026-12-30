@@ -9,7 +9,6 @@ import {
   type LegendValueContext,
 } from './legendValues'
 import { getNowValue } from './nowValues'
-import { useNumberFormat } from './useNumberFormat'
 
 export interface NowValuesOptions extends Pick<
   LegendValueContext,
@@ -30,7 +29,6 @@ export interface NowValue {
 /** By legend item, what it has now; undefined while that is not shown */
 export function useNowValues(options: NowValuesOptions) {
   const { d } = useDisplayDateFormat()
-  const formatNumber = useNumberFormat()
 
   return computed(() => {
     const now = options.now()
@@ -41,7 +39,6 @@ export function useNowValues(options: NowValuesOptions) {
       getBars: options.getBars,
       getDigits: options.getDigits,
       getUnit: (id: string) => getMarkUnit(options.getSource(id)),
-      formatNumber,
       isLoaded: ({ item }: { item: { dataResources: string[] } }) =>
         item.dataResources.every(
           (key) => options.getLoadState(key) === 'loaded',

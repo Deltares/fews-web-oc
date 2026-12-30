@@ -47,7 +47,6 @@ function getValueAt(now: number, ...series: TestSeries[]) {
       getSource: (id) => sources[Number(id)],
       getBars: () => undefined,
       getDigits: () => 1,
-      formatNumber: (value, digits) => value.toFixed(digits),
       getUnit: (id) => series[Number(id)].unit ?? 'm',
       isLoaded: (source) => !series[sources.indexOf(source as never)].isLoading,
       isSameDay: (a, b) => Math.floor(a / DAY) === Math.floor(b / DAY),

@@ -4,7 +4,7 @@ import type {
   TooltipMark,
 } from '@deltares/fews-web-oc-charts'
 import { bisectLeft } from 'd3'
-import type { FormatNumber } from './useNumberFormat'
+import { formatNumber } from './formatNumber'
 
 /**
  * What the rows of a store are of. There can be more than one for a bar, as the
@@ -35,7 +35,6 @@ const getSources = (mark: TooltipMark) =>
 export function formatBarEntry(
   { kind, mark, hit, markLabel }: TooltipEntryContext,
   getUnit: (markId: string) => string,
-  formatNumber: FormatNumber,
 ): TooltipEntryOverride | null | undefined {
   const source = getSources(mark)
   if (!source) return undefined
