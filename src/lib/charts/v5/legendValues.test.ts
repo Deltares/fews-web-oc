@@ -49,6 +49,20 @@ const sources: Record<string, MarkSource> = {
   bar: source([resource(bars)], 'bar'),
   emptyBar: source([resource([[10, null]])], 'bar'),
   area: source([resource(level), resource(level)], 'area'),
+  spread: {
+    ...source([
+      resource(bars, member),
+      resource(
+        [
+          [10, 1],
+          [20, 7],
+        ],
+        member,
+      ),
+    ]),
+    isLine: false,
+  },
+  openArea: source([resource(level), resource(bars)], 'area'),
   ensemble: {
     ...source([resource(bars, member), resource(bars, member)]),
     isLine: false,
@@ -146,6 +160,95 @@ describe('getLegendValue', () => {
   })
 })
 
+describe('getLegendValue of the data, without what the plot has', () => {
+  const read = (ids: string[], time: number) =>
+    getLegendValue(ids, { time, getSource, getBars, getDigits })
+
+  it('has the values of lines and bars', () => {
+    expect(read(['level'], 9)).toEqual({ state: 'notStarted', time: 10 })
+    expect(read(['level'], 12)).toEqual({
+      state: 'value',
+      text: '1.2',
+      fullText: '1.234',
+    })
+    expect(read(['level'], 31)).toEqual({ state: 'ended', time: 30 })
+    expect(read(['bar'], 11)).toEqual({
+      state: 'value',
+      text: '2.0',
+      fullText: '2',
+    })
+    expect(read(['empty'], 11)).toEqual({ state: 'missing' })
+    expect(read(['level', 'late'], 25)).toEqual({
+      state: 'value',
+      text: '-10.5 / 7.0',
+      fullText: '-10.5 / 7',
+    })
+    expect(read(['unknown'], 11)).toBeUndefined()
+  })
+
+  it('has the time of a value of another minute', () => {
+    const minute = 60_000
+    const sparse: Values = [
+      [0, 1.25],
+      [60 * minute, 2],
+      [120 * minute, 3],
+    ]
+    const own: Record<string, MarkSource> = {
+      line: source([resource(sparse)]),
+      bar: source([resource(sparse)], 'bar'),
+      ensemble: source([resource(sparse, member), resource(sparse, member)]),
+    }
+    const readAt = (ids: string[], minutes: number) =>
+      getLegendValue(ids, {
+        time: minutes * minute,
+        getSource: (id) => own[id],
+        getBars: (id) =>
+          id === 'bar'
+            ? getBarRows(
+                { ...own.bar.item, dataResources: ['0'] },
+                { 0: own.bar.resources[0] },
+              )
+            : undefined,
+        getDigits,
+      })
+    const two = { state: 'value', text: '2.0', fullText: '2' }
+    expect(readAt(['line'], 60.5)).toEqual(two)
+    expect(readAt(['line'], 70)).toEqual({ ...two, time: 60 * minute })
+    // The value of a bar is that of its end
+    expect(readAt(['bar'], 10)).toEqual({ ...two, time: 60 * minute })
+    expect(readAt(['line', 'bar'], 50)).toEqual({ ...two, time: 60 * minute })
+    // One time would not be that of both values
+    expect(readAt(['line', 'bar'], 70)).toEqual({
+      state: 'value',
+      text: '2.0 / 3.0',
+      fullText: '2 / 3',
+    })
+    expect(readAt(['ensemble'], 70)).toEqual(two)
+  })
+
+  it('has the lowest and highest value of an area and an ensemble', () => {
+    expect(read(['spread'], 20)).toEqual({
+      state: 'value',
+      text: '2.0 – 7.0',
+      fullText: '2 – 7',
+    })
+    expect(read(['spread'], 40)).toEqual({
+      state: 'value',
+      text: '4.0',
+      fullText: '4',
+    })
+    // One side of the area has no value
+    expect(read(['openArea'], 20)).toEqual({
+      state: 'value',
+      text: '-10.5 – 2.0',
+      fullText: '-10.5 – 2',
+    })
+    expect(read(['openArea'], 30)).toEqual({ state: 'missing' })
+    expect(read(['openArea'], 41)).toEqual({ state: 'ended', time: 40 })
+    expect(read(['ensemble'], 30)).toEqual({ state: 'missing' })
+  })
+})
+
 describe('getValueRoom', () => {
   const room = (ids: string[]) => getValueRoom(ids, { getSource, getDigits })
 
@@ -154,6 +257,12 @@ describe('getValueRoom', () => {
     expect(room(['empty'])).toEqual([['–']])
     expect(room(['unknown'])).toEqual([])
     expect(room(['ensemble'])).toEqual([['–']])
+  })
+
+  it('has room for a range, only when it can be read', () => {
+    const digits = { getSource, getDigits }
+    expect(getValueRoom(['spread'], digits)).toEqual([['–']])
+    expect(getValueRoom(['spread'], digits, true)).toEqual([['–', '0.0 – 0.0']])
   })
 
   it('has room for the values of all marks of an item', () => {

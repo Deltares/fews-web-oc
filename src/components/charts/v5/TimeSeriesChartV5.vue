@@ -29,11 +29,13 @@
         :class="{ 'chart-controls': isLegendOverlay }"
         :style="isLegendOverlay ? legendOverlayStyle : undefined"
         :legend="legend"
-        :values="legendValues"
-        :value-rooms="valueRooms"
-        :reserve-values="showLegendValues"
-        :show-values="isTimeInView"
-        :time="highlightMs"
+        :values="readingValues ?? legendValues"
+        :value-rooms="readingValues ? readingRooms : valueRooms"
+        :reserve-values="showLegendValues || isReading"
+        :show-values="isTimeInView || isReading"
+        :time-text="legendTime"
+        :reading="isReading"
+        :reading-text="readingText"
         :max-rows="legendRows"
         :width="width"
         :overlay="isLegendOverlay"
@@ -95,6 +97,7 @@
       <div
         ref="chartContainer"
         class="chart-container"
+        :class="{ reading: isReading }"
         v-bind="imageAttributes"
       ></div>
       <div
@@ -117,6 +120,7 @@
             <ResetZoomButton
               :period="visiblePeriod"
               :compact="compact"
+              :touch="isZoomedByTouch"
               @click="resetZoom"
             />
           </template>
@@ -129,6 +133,7 @@
         :style="resetZoomStyle"
         :period="visiblePeriod"
         :compact="isResetZoomCompact"
+        :touch="isZoomedByTouch"
         @click="resetZoom"
       />
     </div>
@@ -154,7 +159,7 @@ import {
   watch,
   type CSSProperties,
 } from 'vue'
-import { useResizeObserver } from '@vueuse/core'
+import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import {
   ModifierKey,
@@ -168,6 +173,7 @@ import {
   pan,
   timeMarkers,
   tooltip,
+  touchGestures,
   zoom,
 } from '@deltares/fews-web-oc-charts'
 import { getFullButtonWidth } from '@/components/charts/fittedButton'
@@ -197,6 +203,11 @@ import { isThresholdEntry } from '@/lib/charts/v5/thresholds'
 import { findLegendLevels, useThresholds } from '@/lib/charts/v5/useThresholds'
 import { getLevelReport } from '@/lib/charts/v5/levelReport'
 import { useLoadedPeriods } from '@/lib/charts/v5/useLoadedPeriods'
+import { useTouchReading } from '@/lib/charts/v5/useTouchReading'
+import { useTouchTooltip } from '@/lib/charts/v5/useTouchTooltip'
+import { useTouchZoom } from '@/lib/charts/v5/useTouchZoom'
+import { getValueDigits } from '@/lib/charts/v5/legendValues'
+import { isSameTimeRange } from '@/lib/charts/zoom'
 import { usePlotLegend } from '@/lib/charts/v5/usePlotLegend'
 import type {
   TimeSeriesChartProps,
@@ -211,6 +222,7 @@ import { useChartInWords } from '@/lib/charts/v5/useChartInWords'
 import { LONG_PERIOD } from '@/lib/charts/v5/chartInWords'
 import { createChosenTimeFormat } from '@/lib/charts/v5/chosenTimeLabel'
 import { useFittedAxisTitles } from '@/lib/charts/v5/useFittedAxisTitles'
+import { useCoveredChosenTime } from '@/lib/charts/v5/useCoveredChosenTime'
 import { useCoveredTimeLabels } from '@/lib/charts/v5/useCoveredTimeLabels'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useRunLabels } from '@/lib/charts/v5/useRunLabels'
@@ -430,6 +442,8 @@ const tooltipInteraction = tooltip({
   ...createTooltipRows(t),
   ...getTooltipOptions(),
   crosshair: crosshairInteraction,
+  // Set below: only when the legend does not have the values at the line
+  pinned: false,
   formatValue: (value, context) =>
     isTimeAxis.value && context.axis === 'x' && typeof value === 'number'
       ? d(value, 'dateTimeSeconds')
@@ -439,7 +453,11 @@ const tooltipInteraction = tooltip({
     return axis === valueAxis && mark.id ? getUnit(mark.id) : ''
   },
 })
+const touchInteraction = touchGestures({
+  axis: props.verticalProfile ? 'y' : 'x',
+})
 const baseInteractions = [
+  touchInteraction,
   zoomInteraction,
   panInteraction,
   crosshairInteraction,
@@ -447,6 +465,7 @@ const baseInteractions = [
   crossSectionInteraction,
 ]
 const timeInteractions = [
+  touchInteraction,
   zoomInteraction,
   panInteraction,
   crosshairInteraction,
@@ -458,6 +477,7 @@ const timeInteractions = [
 // computer, so there is no Now line
 const timeInteractionsWithNow = [...timeInteractions, currentTimeInteraction]
 const valueInteractions = [
+  touchInteraction,
   zoomInteraction,
   panInteraction,
   crosshairInteraction,
@@ -636,12 +656,10 @@ const resetZoomStyle = computed<CSSProperties>(() => {
   }
 })
 
-const isZoomed = ref(false)
-const showResetZoom = computed(
-  () => isTimeAxis.value && (domain.value !== undefined || isZoomed.value),
-)
 const visiblePeriod = computed(() =>
-  domain.value ? formatVisiblePeriod(...domain.value) : undefined,
+  isTimeAxis.value && domain.value
+    ? formatVisiblePeriod(...domain.value)
+    : undefined,
 )
 const resetZoomText = computed(
   () => visiblePeriod.value ?? t('charts.resetZoom'),
@@ -759,6 +777,36 @@ function getPlotConfig() {
   )
 }
 const { plot, error: plotError } = usePlot(chartContainer, getPlotConfig)
+const { isZoomed, isZoomedByTouch } = useTouchZoom(
+  chartContainer,
+  plot,
+  zoomInteraction,
+  {
+    touched: chartGroup.v5?.touchedScales ?? new Set(),
+    // Without a zoom by the user, e.g. in a chart that was not there yet
+    otherZoomed: () => (isTimeAxis.value && domain.value ? ['x'] : []),
+  },
+)
+const showResetZoom = computed(() =>
+  isTimeAxis.value
+    ? domain.value !== undefined || isZoomed.value
+    : // A double click resets it, but a double tap reads two values
+      isZoomed.value && isZoomedByTouch.value,
+)
+const { position: readingPosition, view: readingView } = useTouchReading(
+  plot,
+  touchInteraction,
+  {
+    root: () => root.value,
+    scale: () =>
+      props.verticalProfile ? { id: 'y0', axis: 'y' } : { id: 'x', axis: 'x' },
+    pointer: () =>
+      props.verticalProfile
+        ? chartGroup.v5?.elevationPointer
+        : chartGroup.v5?.pointer,
+    chartId: () => props.config.id,
+  },
+)
 // The image with a name is the container, not one without a name in it
 watch(plot, (current) => current?.element.removeAttribute('role'), {
   flush: 'sync',
@@ -771,6 +819,8 @@ const {
   legend,
   values: legendValues,
   valueRooms,
+  readingValues,
+  readingRooms,
   isTimeInView,
   labelCount,
   getValueText,
@@ -782,7 +832,41 @@ const {
   time: () => highlightMs.value,
   getThresholdItems,
   selection: crossSectionInteraction,
+  reading: () =>
+    readingPosition.value !== undefined && isTimeAxis.value
+      ? Math.round(readingPosition.value)
+      : readingPosition.value,
+  readingAxis: () => {
+    if (isTimeAxis.value) return 'time'
+    return props.verticalProfile ? 'y' : 'x'
+  },
 })
+const isReading = computed(() => readingValues.value !== undefined)
+
+/** The place of the reading line on an axis without time */
+function formatPosition(position: number) {
+  const { yAxis } = props.config
+  const axis = props.verticalProfile
+    ? yAxis?.find(({ position = 'left' }) =>
+        ['left', 'right'].includes(position),
+      )
+    : getXAxis()
+  const text = position.toFixed(getValueDigits(readingView.value ?? [0, 1]))
+  return axis?.unit ? `${text} ${axis.unit}` : text
+}
+
+/** What the values in the list of all series are of */
+const legendTime = computed(() => {
+  const position = readingPosition.value ?? highlightMs.value
+  if (position === undefined) return undefined
+  return isTimeAxis.value ? d(position, 'dateTime') : formatPosition(position)
+})
+/** For the legend, only when the selected time is in view as well */
+const readingText = computed(() =>
+  isTimeAxis.value && readingPosition.value !== undefined && isTimeInView.value
+    ? d(readingPosition.value, 'shortDateTime')
+    : undefined,
+)
 // Only of bars, as those next to a hidden one get its room
 watch(
   () =>
@@ -948,11 +1032,19 @@ const legendOverlayStyle = computed<CSSProperties>(() => {
     margin: `${messageHeight + top + legendTop.value}px ${right + LEGEND_GAP}px ${bottom + LEGEND_GAP}px ${left + LEGEND_GAP}px`,
     justifySelf: placement.includes('right') ? 'end' : 'start',
     alignSelf: placement.includes('lower') ? 'end' : 'start',
+    // The values make it wider; then the names give way, not the plot
+    ...(isReading.value && {
+      maxWidth: `calc(100% - ${left + right + 2 * LEGEND_GAP}px)`,
+    }),
   }
 })
 useFittedAxisTitles(
   () => plot.value?.element,
   () => cornerActions.value,
+)
+useCoveredChosenTime(
+  () => plot.value?.element,
+  () => isReading.value,
 )
 useCoveredTimeLabels(
   () => plot.value?.element,
@@ -970,6 +1062,14 @@ watch(
   },
   { immediate: true },
 )
+const hasAllSeriesInLegend = computed(() =>
+  props.config.series.every(
+    (item) =>
+      item.visibleInLegend !== false ||
+      item.visibleInPlot === false ||
+      item.type === 'dummy',
+  ),
+)
 // The values are at one place: in the legend when the plot is too small for the
 // labels, else at the lines. A series that is not in the legend keeps its label.
 // A legend that is only a button has them in its popover, which is still better
@@ -980,18 +1080,27 @@ const showLegendValues = computed(
     highlightMs.value !== undefined &&
     !message.value &&
     legendRows.value > 0 &&
-    props.config.series.every(
-      (item) =>
-        item.visibleInLegend !== false ||
-        item.visibleInPlot === false ||
-        item.type === 'dummy',
-    ),
+    hasAllSeriesInLegend.value,
 )
 watch(
   showLegendValues,
   (inLegend) => crossSectionInteraction.update({ showLabels: !inLegend }),
   { immediate: true },
 )
+
+// Else nothing shows the values at the reading line of a finger
+watch(
+  () =>
+    legendRows.value > 0 &&
+    legend.value.items.length > 0 &&
+    !isLegendCollapsed.value &&
+    hasAllSeriesInLegend.value,
+  (hasValues) => tooltipInteraction.update({ pinned: !hasValues }),
+  { immediate: true },
+)
+useTouchTooltip(chartContainer, plot, tooltipInteraction, {
+  mousePosition: () => (props.verticalProfile ? 'top' : 'right'),
+})
 
 watch(
   [locale, getAxisTimeZone],
@@ -1053,10 +1162,7 @@ watch(
         : chartGroup.v5?.pointer,
       labels: verticalProfile ? { y: 'y0' } : { x: 'x' },
     })
-    tooltipInteraction.update({
-      axis: verticalProfile ? 'y' : 'x',
-      position: verticalProfile ? 'top' : 'right',
-    })
+    tooltipInteraction.update({ axis: verticalProfile ? 'y' : 'x' })
   },
 )
 
@@ -1077,6 +1183,19 @@ watch(
   () => props.highlightTime,
   (highlightTime) => crossSectionInteraction.setValue(highlightTime?.getTime()),
 )
+
+// When the browser scrolls the page instead, the plot goes back to where it was.
+// It does not say that as a change by the user, as it is none.
+useEventListener(chartContainer, 'pointercancel', ({ pointerType }) => {
+  const scale = chartGroup.v5?.timeScale
+  if (pointerType !== 'touch' || !isTimeAxis.value || !scale) return
+  const previous = scale.options.get().explicit.domain?.map(Number)
+  if (!previous) {
+    domain.value = undefined
+  } else if (!isSameTimeRange(domain.value?.map(Number), previous)) {
+    domain.value = [new Date(previous[0]), new Date(previous[1])]
+  }
+})
 
 /** The period that is in view */
 const isLongPeriod = computed(() => {
@@ -1123,19 +1242,11 @@ watch(
 watch(
   plot,
   (currentPlot, _previousPlot, onCleanup) => {
-    if (!currentPlot) {
-      isZoomed.value = false
-      return
-    }
+    if (!currentPlot) return
 
     const controller = new AbortController()
     onCleanup(() => controller.abort())
 
-    currentPlot.subscribe(
-      zoomInteraction.state,
-      ({ zoomed }) => (isZoomed.value = zoomed),
-      { signal: controller.signal, immediate: true },
-    )
     currentPlot.on(
       'domainchange',
       ({ scale, domain: nextDomain, source, explicit }) => {
@@ -1339,6 +1450,26 @@ defineExpose({ getSvgElement, getImage })
 .fews-chart-tooltip [data-tooltip-header] {
   white-space: pre-line !important;
 }
+
+/*
+ * The edge that nobody sees is part of the size with which the tooltip is
+ * placed, so on all sides it stays clear of the finger.
+ */
+.fews-chart-tooltip[data-touch] {
+  border: 20px solid transparent;
+  background-clip: padding-box;
+  box-shadow: none !important;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 35%));
+
+  [data-tooltip-arrow] {
+    display: none;
+  }
+
+  /* Always above or below the finger there, so the names get this room */
+  @media (max-width: 600px) {
+    border-inline-width: 0;
+  }
+}
 </style>
 
 <style scoped>
@@ -1536,6 +1667,19 @@ defineExpose({ getSvgElement, getImage })
   min-width: 0;
   /* Clip the plot's pixel-sized SVG until it re-renders at the new size. */
   overflow: hidden;
+}
+
+/* The line that a finger leaves behind, next to that of the selected time */
+.reading :deep([data-crosshair-axis]) {
+  stroke: var(--ui-primary);
+  stroke-dasharray: none;
+  stroke-opacity: 1;
+  stroke-width: 1.5;
+}
+
+.reading :deep([data-crosshair-label] rect) {
+  stroke: var(--ui-primary);
+  stroke-opacity: 1;
 }
 
 .brush-container {

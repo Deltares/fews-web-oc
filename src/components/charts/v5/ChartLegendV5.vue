@@ -7,6 +7,7 @@
       overlay
         ? 'overlay tw:border tw:border-solid tw:border-(--ui-border) tw:bg-surface tw:rounded-control'
         : 'tw:relative tw:px-2 tw:py-0.5',
+      timeBeside ? 'tw:relative tw:flex tw:items-start tw:gap-2' : '',
       isTitleBeside ? 'tw:flex tw:items-center tw:gap-2' : '',
     ]"
     :style="cornerWidth ? { paddingInlineEnd: `${cornerWidth}px` } : undefined"
@@ -14,11 +15,17 @@
     <div
       v-if="legend.title && !collapsed"
       class="chart-legend-title tw:flex tw:min-w-0 tw:whitespace-pre tw:font-bold tw:leading-normal"
-      :class="{ 'tw:px-2': overlay, 'tw:shrink-0': isTitleBeside }"
+      :class="{ 'tw:px-2': overlay, 'tw:shrink-0': isTitleBeside && !kept }"
       :title="legend.title"
     >
       <span class="tw:truncate">{{ title.start }}</span
-      ><span v-if="title.end" class="tw:shrink-0">{{ ` ${title.end}` }}</span>
+      ><span v-if="title.end" class="tw:shrink-0">{{ ` ${title.end}` }}</span
+      ><span
+        v-if="readingText"
+        class="tw:shrink-0 tw:ps-2 tw:font-normal tw:tabular-nums tw:text-muted"
+        data-legend-time
+        >{{ readingText }}</span
+      >
     </div>
     <UiToolbarItems
       ref="list"
@@ -26,9 +33,10 @@
       :orientation="overlay ? 'vertical' : 'horizontal'"
       class="tw:flex! tw:min-w-0 tw:gap-1!"
       :class="[
-        overlay ? 'tw:items-start! tw:gap-0!' : 'tw:flex-wrap',
-        isTitleBeside ? 'tw:flex-1' : '',
+        overlay ? 'tw:items-start! tw:gap-0!' : 'tw:flex-wrap tw:content-start',
+        timeBeside || isTitleBeside ? 'tw:flex-1' : '',
       ]"
+      :style="keptStyle"
     >
       <ChartLegendEntry
         v-for="item in shownItems"
@@ -85,7 +93,7 @@
         <ChartLegendList
           :items="legend.items"
           :values="values"
-          :time="time"
+          :time-text="timeText"
           :touch="isTouch"
           :get-level-report="hasLevels ? getLevelReport : undefined"
           @toggle="emit('toggle', $event)"
@@ -93,6 +101,18 @@
         />
       </UiPopover>
     </UiToolbarItems>
+    <!-- Without a title the time is on the row of the first entries, or on that
+         of the button in a legend on the plot -->
+    <span
+      v-if="timeBeside"
+      class="tw:shrink-0 tw:text-muted tw:leading-(--ui-control-height-sm)"
+      :class="{
+        'tw:pe-2': overlay,
+        'tw:absolute tw:end-0 tw:bottom-0': overlay && hasMore,
+      }"
+      data-legend-time
+      >{{ readingText }}</span
+    >
     <!-- The entries that are not shown whole, only to know how wide they are -->
     <div v-if="!overlay" ref="measure" class="measure" aria-hidden="true">
       <ChartLegendEntry
@@ -110,7 +130,13 @@
         v-if="titleBeside && legend.title"
         class="tw:whitespace-pre tw:font-bold"
         data-legend-title-size
-        >{{ legend.title }}</span
+        >{{ legend.title
+        }}<span
+          v-if="readingText"
+          class="tw:ps-2 tw:font-normal tw:tabular-nums"
+          data-legend-time-size
+          >{{ readingText }}</span
+        ></span
       >
     </div>
   </div>
@@ -138,6 +164,7 @@ import { UiToolbarButton, UiToolbarItems } from '@/components/ui/toolbar'
 import {
   fitEntries,
   shortenAtWord,
+  shortenUnit,
   splitName,
   type ChartLegendModel,
   type LegendItem,
@@ -160,7 +187,12 @@ const props = defineProps<{
   reserveValues?: boolean
   /** Whether the selected time is in view; else that room is empty */
   showValues?: boolean
-  time?: number
+  /** What the values are of */
+  timeText?: string
+  /** The values are of a place that is read with a finger, for a short time */
+  reading?: boolean
+  /** Which time that is, when the plot has another one as well */
+  readingText?: string
   maxRows: number
   /** Changes with the width of the legend */
   width: number
@@ -216,6 +248,11 @@ const shownItems = computed(() => {
     (_, index) => index < count || index >= items.length - pinned,
   )
 })
+/** On the button for the legend there is no room for it; its list has it */
+const timeBeside = computed(
+  () =>
+    !!props.readingText && props.legend.title === undefined && !props.collapsed,
+)
 /** Changes only when other entries are shown */
 const shownIds = computed(() =>
   JSON.stringify(shownItems.value.map(({ id }) => id)),
@@ -244,11 +281,13 @@ function getRoom(item: LegendItem, unit: string): ValueRoom | undefined {
 function entryProps(item: LegendItem) {
   // The title has the unit when there is one
   const unit = props.legend.title === undefined ? item.unit : ''
+  const shortUnit = shortenUnit(unit, props.width)
   return {
     item,
     value: props.showValues ? props.values?.get(item.id) : undefined,
     unit,
-    room: getRoom(item, unit),
+    shortUnit,
+    room: getRoom(item, shortUnit),
   }
 }
 
@@ -322,13 +361,14 @@ function getMinWidth(entry: HTMLElement) {
 
 /**
  * The width of an entry that gets less than its own, and how its name fits in
- * it: with its start shortened and its end whole, or, when the end does not
- * fit, cut off at the end so that the start stays
+ * it: with its start shortened and its end whole, or, when that leaves less
+ * than the first letters, cut off at the end so that the start stays
  */
 function shorten(entry: HTMLElement, maxWidth: number) {
   const width = Math.max(maxWidth, getMinWidth(entry))
   const { name, end, besideName, measureText } = measureName(entry)
-  if (end && measureText(`…${end}`) > width - besideName) {
+  const least = `${name.textContent.slice(0, 2)}…${end}`
+  if (end && measureText(least) > width - besideName) {
     return { maxWidth: width, isCutAtEnd: true }
   }
   const rest = getWidth(entry) - getWidth(name)
@@ -352,24 +392,67 @@ function getContentWidth(element: HTMLElement) {
 /** Between the title and the entries, in rem as in the template */
 const TITLE_GAP = 0.5
 
-/** One row of whole entries next to the whole title, if there is room */
+/**
+ * One row of whole entries next to the whole title, if there is room. While a
+ * finger reads it stays as it was, and the name in the title gives way.
+ */
 function fitBesideTitle(
   widths: number[],
   options: Parameters<typeof fitEntries>[1],
 ) {
   const title = measure.value?.querySelector('[data-legend-title-size]')
   if (!props.titleBeside || !title) return undefined
+  if (kept.value && !kept.value.isBeside) return undefined
   const { fontSize } = getComputedStyle(document.documentElement)
   const gap = TITLE_GAP * Number.parseFloat(fontSize)
-  const available = options.available - getWidth(title) - gap
+  let available = options.available - getWidth(title) - gap
   const needsMore = options.alwaysMore || widths.length > 1
   const least = widths[0] + (needsMore ? options.gap + options.moreWidth : 0)
-  if (least > available) return undefined
+  if (least > available) {
+    if (!kept.value) return undefined
+    const time = title.querySelector('[data-legend-time-size]')
+    const room = options.available - (time ? getWidth(time) : 0) - gap
+    available = Math.max(available, Math.min(least, room))
+  }
   return {
     available,
     fitting: fitEntries(widths, { ...options, available, maxRows: 1 }),
   }
 }
+
+/** How the legend was, so the plot does not move under the finger that reads */
+const kept = ref<{ height: number; rows: number; isBeside: boolean }>()
+/** What the entries have next to a title that gives way */
+const besideWidth = ref<number>()
+const keptStyle = computed(() => {
+  if (!kept.value) return undefined
+  const minWidth = besideWidth.value
+  return {
+    minHeight: `${kept.value.height}px`,
+    minWidth: minWidth === undefined ? undefined : `${minWidth}px`,
+  }
+})
+
+watch(
+  () => props.reading,
+  (reading) => {
+    const list = root.value?.querySelector<HTMLElement>('[role="toolbar"]')
+    kept.value = undefined
+    if (!reading || !list || props.overlay) return
+    const tops = [
+      ...list.querySelectorAll<HTMLElement>(
+        '[data-legend-entry], [data-legend-more]',
+      ),
+    ].map((element) => element.getBoundingClientRect().top)
+    if (tops.length === 0) return
+    kept.value = {
+      height: list.getBoundingClientRect().height,
+      rows: new Set(tops.map(Math.round)).size,
+      isBeside: isTitleBeside.value,
+    }
+  },
+  { flush: 'pre' },
+)
 
 function fit() {
   const list = root.value?.querySelector<HTMLElement>('[role="toolbar"]')
@@ -379,8 +462,9 @@ function fit() {
   const gap = Number.parseFloat(style.columnGap) || 0
   const listPadding = Number.parseFloat(style.paddingInlineEnd)
   // Not that of the list, which is narrower next to the title
+  const hasTitleBeside = props.titleBeside && props.legend.title !== undefined
   const available =
-    (props.titleBeside ? getContentWidth(root.value!) : getWidth(list)) -
+    (hasTitleBeside ? getContentWidth(root.value!) : getWidth(list)) -
     listPadding
   // Not laid out, e.g. next to a maximized chart
   if (available <= 0) return
@@ -403,13 +487,14 @@ function fit() {
     moreWidth: getWidth(more),
     gap,
     available,
-    maxRows: props.maxRows,
+    maxRows: Math.min(props.maxRows, kept.value?.rows ?? Infinity),
     alwaysMore: alwaysMore.value,
     pinned: pinnable,
     minWidths: measured.map(getMinWidth),
   }
   const beside = fitBesideTitle(widths, options)
   isTitleBeside.value = !!beside
+  besideWidth.value = beside?.available
   const { count, pinned, maxWidth } =
     beside?.fitting ?? fitEntries(widths, options)
   fitting.value = { count, pinned }
@@ -449,6 +534,10 @@ watch(
     ]),
     ...[...props.valueRooms.values()].flat(2),
     props.reserveValues,
+    props.reading,
+    timeBeside.value,
+    // Its digits all have the same width
+    props.readingText?.replaceAll(/\d/g, '0'),
     props.maxRows,
     props.width,
     props.cornerWidth,

@@ -24,6 +24,8 @@ export interface V5ChartGroup {
   align: AlignGroup
   selection: SharedSelection
   clock: SharedClock
+  /** The scales that a finger has zoomed or moved, until that is reset */
+  touchedScales: Set<ScaleHandle>
   timeScaleInitialized: boolean
   brushTimeScaleInitialized: boolean
   elevationScaleInitialized: boolean

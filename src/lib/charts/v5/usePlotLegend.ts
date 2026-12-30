@@ -9,7 +9,8 @@ import type { ChartConfig } from '@/lib/charts/types/ChartConfig'
 import type { Series } from '@/lib/timeseries/timeSeries'
 import { useLegendValueText } from './useLegendValueText'
 import { getDrawnBars } from './barRows'
-import { findMarkSource, getMarkUnit } from './chartMarks'
+import { findMarkSource, getMarkUnit, type MarkSource } from './chartMarks'
+import { getDataAlong } from './currentEvent'
 import { getChartLegend, type LegendItem } from './legend'
 import { isThresholdEntry } from './thresholds'
 import {
@@ -17,6 +18,7 @@ import {
   getValueDigits,
   getValueRoom,
   type LegendValue,
+  type LegendValueContext,
 } from './legendValues'
 
 export interface PlotLegendOptions {
@@ -29,6 +31,10 @@ export interface PlotLegendOptions {
   getThresholdItems: (entries: readonly LegendEntry[]) => LegendItem[]
   /** Shows that time in the plot */
   selection: CrossSectionSelectHandle
+  /** Where the reading line of a finger is, along the axis below */
+  reading: () => number | undefined
+  /** Not `time` in e.g. a vertical profile, which is read along its y axis */
+  readingAxis: () => 'time' | 'x' | 'y'
 }
 
 /** The legend of a plot, with the values at the selected time */
@@ -59,12 +65,10 @@ export function usePlotLegend(
         const period = current.scales.x?.scale.domain.get().map(Number)
         visiblePeriod.value = period && [period[0], period[1]]
         const next = Object.fromEntries(
-          Object.entries(current.scales)
-            .filter(([id]) => id.startsWith('y'))
-            .map(([id, { scale }]) => {
-              const [start, end] = scale.domain.get()
-              return [id, getValueDigits([Number(start), Number(end)])]
-            }),
+          Object.entries(current.scales).map(([id, { scale }]) => {
+            const [start, end] = scale.domain.get()
+            return [id, getValueDigits([Number(start), Number(end)])]
+          }),
         )
         const isSame = Object.entries(next).every(
           ([id, count]) => digits.value[id] === count,
@@ -90,6 +94,8 @@ export function usePlotLegend(
   const getSource = (markId: string) =>
     findMarkSource(markId, options.config(), options.series())
   const getDigits = (axisIndex: number) => digits.value[`y${axisIndex}`] ?? 2
+  const getReadDigits = (axisIndex: number) =>
+    options.readingAxis() === 'y' ? (digits.value.x ?? 2) : getDigits(axisIndex)
 
   const legend = computed(() => {
     const model = getChartLegend(
@@ -131,27 +137,62 @@ export function usePlotLegend(
         .flatMap(({ id }) => labelledMarks.value.get(id) ?? []).length,
   )
 
-  /** By item; undefined without a selected time */
-  const values = computed(() => {
-    const time = options.time()
-    if (time === undefined) return undefined
-    const samplesById = new Map(
-      samples.value.map((sample) => [sample.id, sample]),
-    )
+  function getValues(context: LegendValueContext) {
     const result = new Map<string, LegendValue>()
     for (const { id, markIds, hidden } of legend.value.items) {
       // The plot does not say what a hidden series has
       if (hidden) continue
-      const value = getLegendValue(markIds, {
-        time,
-        samples: samplesById,
-        getSource,
-        getBars,
-        getDigits,
-      })
+      const value = getLegendValue(markIds, context)
       if (value) result.set(id, value)
     }
     return result
+  }
+
+  /** By item; undefined without a selected time */
+  const values = computed(() => {
+    const time = options.time()
+    if (time === undefined) return undefined
+    return getValues({
+      time,
+      samples: new Map(samples.value.map((sample) => [sample.id, sample])),
+      getSource,
+      getBars,
+      getDigits,
+    })
+  })
+
+  /** The source of a mark, with its data along the axis that is read */
+  function getReadSource(markId: string): MarkSource | undefined {
+    const source = getSource(markId)
+    const axis = options.readingAxis()
+    if (!source || axis === 'time') return source
+    const resources = source.resources.map((resource) => ({
+      ...resource,
+      data: resource.data && getDataAlong(resource.data, axis),
+    }))
+    return { ...source, resources: resources as Series[] }
+  }
+
+  /** By item, at the reading line; undefined without one */
+  const readingValues = computed(() => {
+    const time = options.reading()
+    if (time === undefined) return undefined
+    const result = getValues({
+      time,
+      getSource: getReadSource,
+      getBars,
+      getDigits: getReadDigits,
+    })
+    if (options.readingAxis() === 'time') return result
+    // Before and after the values are words for time, and a value has no time
+    return new Map(
+      [...result].map(([id, value]): [string, LegendValue] => [
+        id,
+        value.state === 'value'
+          ? { ...value, time: undefined }
+          : { state: 'missing' },
+      ]),
+    )
   })
 
   /** Else the plot shows neither the selected time nor its values */
@@ -172,6 +213,20 @@ export function usePlotLegend(
       ),
   )
 
+  const readingRooms = computed(
+    () =>
+      new Map(
+        legend.value.items.map(({ id, markIds }) => [
+          id,
+          getValueRoom(
+            markIds,
+            { getSource: getReadSource, getDigits: getReadDigits },
+            true,
+          ),
+        ]),
+      ),
+  )
+
   /** The value of an item or why it has none, unless it has a label for that */
   function getValueText(id: string, hasLabels: boolean): string | undefined {
     const item = legend.value.items.find((candidate) => candidate.id === id)
@@ -185,6 +240,8 @@ export function usePlotLegend(
     legend,
     values,
     valueRooms,
+    readingValues,
+    readingRooms,
     isTimeInView,
     labelCount,
     getValueText,

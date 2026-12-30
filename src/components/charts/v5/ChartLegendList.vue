@@ -1,9 +1,9 @@
 <template>
   <div
-    v-if="time !== undefined || sharedUnit"
+    v-if="timeText !== undefined || sharedUnit"
     class="tw:mb-1 tw:flex tw:justify-between tw:gap-4 tw:px-2 tw:text-muted"
   >
-    <span>{{ time === undefined ? '' : d(time, 'dateTime') }}</span>
+    <span data-legend-list-time>{{ timeText }}</span>
     <span>{{ sharedUnit }}</span>
   </div>
   <UiToolbarItems
@@ -45,7 +45,13 @@
             v-if="row.text"
             class="tw:shrink-0 tw:text-end tw:tabular-nums"
             :class="row.isValue ? 'tw:font-bold' : 'tw:text-muted'"
-            >{{ row.text }}</span
+            >{{ row.text
+            }}<span
+              v-if="row.ownTime"
+              class="tw:block tw:font-normal tw:text-muted"
+              data-legend-own-time
+              >{{ row.ownTime }}</span
+            ></span
           >
         </UiToolbarButtonBase>
         <UiToolbarButton
@@ -76,7 +82,6 @@ import {
   UiToolbarItems,
 } from '@/components/ui/toolbar'
 import { focusRingClasses } from '@/components/ui/button/variants'
-import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 import type { LegendItem } from '@/lib/charts/v5/legend'
 import type { LegendValue } from '@/lib/charts/v5/legendValues'
 import type { LevelReport } from '@/lib/charts/v5/levelReport'
@@ -84,12 +89,13 @@ import ChartLevelPassages from './ChartLevelPassages.vue'
 import SeriesSwatch from './SeriesSwatch.vue'
 import { useLegendActions } from './useLegendActions'
 import { useLegendValueText } from '@/lib/charts/v5/useLegendValueText'
+import { useDisplayDateFormat } from '@/services/useDisplayDateFormat'
 
 const props = defineProps<{
   items: LegendItem[]
   values?: Map<string, LegendValue>
-  /** The selected time in milliseconds */
-  time?: number
+  /** What the values are of: the selected time, or the place of a finger */
+  timeText?: string
   /** A finger has no Alt key, so each series gets a button instead */
   touch?: boolean
   /** When the series are above the levels; only called while this is open */
@@ -113,6 +119,8 @@ interface Row extends Pick<LegendItem, 'id' | 'name' | 'symbol' | 'hidden'> {
   interactive: boolean
   text?: string
   isValue?: boolean
+  /** Of a value that is of another time than the others */
+  ownTime?: string
   /** One of the thresholds, below the row for all of them */
   isLevel?: boolean
   /** Above the first one: the group of these thresholds */
@@ -124,8 +132,12 @@ const rows = computed(() =>
     const value = props.values?.get(item.id)
     const row = {
       ...item,
-      text: value && getText(value, sharedUnit.value ? '' : item.unit),
-      isValue: value?.state === 'value',
+      text: value && getText(value, sharedUnit.value ? '' : item.unit, true),
+      ...(value?.state === 'value' && {
+        isValue: true,
+        ownTime:
+          value.time === undefined ? undefined : d(value.time, 'shortDateTime'),
+      }),
     }
     const levels = item.levels?.map(({ value: text, ...level }, index) => ({
       ...level,

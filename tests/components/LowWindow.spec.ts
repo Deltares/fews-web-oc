@@ -254,6 +254,8 @@ test.describe('a chart follows the height of the window', () => {
       .locator('.chart-v5')
       .nth(index)
       .evaluate((chart) => {
+        // A plot out of view is not drawn again before it is in view
+        chart.scrollIntoView()
         const view = chart.parentElement!.clientHeight
         const svg = chart.querySelector('.chart-container svg')!
         return {

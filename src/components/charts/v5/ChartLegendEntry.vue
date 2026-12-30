@@ -47,6 +47,8 @@ const props = defineProps<{
   value?: LegendValue
   /** The unit after the value, when the title does not have it */
   unit?: string
+  /** What there is room for of the unit */
+  shortUnit?: string
   /** The room to keep for the value; without it no value is shown */
   room?: ValueRoom
   overlay?: boolean
@@ -91,7 +93,7 @@ const label = computed(() => {
 const content = computed(() => ({
   item: props.item,
   value: props.value,
-  unit: props.unit,
+  unit: props.shortUnit ?? props.unit,
   room: props.room,
   shortened: props.shortened,
   isCutAtEnd: props.isCutAtEnd,

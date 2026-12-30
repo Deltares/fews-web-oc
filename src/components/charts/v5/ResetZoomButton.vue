@@ -2,6 +2,7 @@
   <UiButton
     variant="outlined"
     size="sm"
+    :style="touch ? { '--ui-target-size': '2.75rem' } : undefined"
     prepend-icon="mdi-magnify"
     append-icon="mdi-close"
     :aria-label="name"
@@ -23,7 +24,12 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '@/components/ui/button/UiButton.vue'
 
-const props = defineProps<{ period?: string; compact?: boolean }>()
+const props = defineProps<{
+  period?: string
+  compact?: boolean
+  /** Has an area of 44px to tap, also with the density for a mouse */
+  touch?: boolean
+}>()
 
 const { t } = useI18n()
 

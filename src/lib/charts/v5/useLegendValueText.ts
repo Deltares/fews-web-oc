@@ -7,10 +7,12 @@ export function useLegendValueText() {
   const { t } = useI18n()
   const { d } = useDisplayDateFormat()
 
-  return (value: LegendValue, unit?: string): string => {
+  return (value: LegendValue, unit?: string, isFull = false): string => {
     switch (value.state) {
-      case 'value':
-        return unit ? `${value.text} ${unit}` : value.text
+      case 'value': {
+        const text = (isFull && value.fullText) || value.text
+        return unit ? `${text} ${unit}` : text
+      }
       case 'ended':
         return t('charts.endedAt', { time: d(value.time, 'shortDateTime') })
       case 'notStarted':

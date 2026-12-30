@@ -1,3 +1,4 @@
+import { shallowReactive } from 'vue'
 import { getAxisTimeZone } from '@/lib/charts/timeZone'
 import { i18n } from '@/plugins/i18n'
 import { systemTimeAuthority } from '@/services/system-time'
@@ -27,6 +28,7 @@ export function createV5ChartGroup(): V5ChartGroup {
     align: alignGroup(),
     selection: sharedSelection(),
     clock: sharedClock({ now: () => systemTimeAuthority.now().getTime() }),
+    touchedScales: shallowReactive(new Set()),
     timeScaleInitialized: false,
     brushTimeScaleInitialized: false,
     elevationScaleInitialized: false,
