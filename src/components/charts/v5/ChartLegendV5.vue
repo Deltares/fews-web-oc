@@ -828,14 +828,10 @@ watch(
   translate: none;
 }
 
-/* The rows of a list have nothing between them */
-.chart-legend.overlay :deep([data-legend-entry]::before) {
-  --beside: 0px;
-}
-
 .overlay {
   max-width: 100%;
-  overflow: hidden;
+  /* Not below it, where the touch area of the last row goes on over the plot */
+  overflow-x: clip;
   /* Inside the buttons, else it is cut off */
   --ui-ring-offset: calc(-1 * var(--ui-ring-width));
 }
