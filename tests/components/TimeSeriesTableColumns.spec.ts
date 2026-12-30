@@ -225,6 +225,23 @@ test.describe('columns of the time series table', () => {
     ).toBeLessThan(2)
   })
 
+  test('without the buttons, in read-only mode, the names end at one height', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/ReadOnlyMode')
+    const names = component.locator('thead .table-column-header')
+    await expect(names).toHaveCount(2)
+    await expect(
+      component.locator('thead .ui-table__actions button'),
+    ).toHaveCount(0)
+    const boxes = await names.evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().toJSON()),
+    )
+    // One takes more lines than the other
+    expect(Math.abs(boxes[0].height - boxes[1].height)).toBeGreaterThan(10)
+    expect(Math.abs(boxes[0].bottom - boxes[1].bottom)).toBeLessThan(1)
+  })
+
   test('two groups never show the same header, however narrow', async ({
     mount,
     page,

@@ -173,66 +173,64 @@
         </UiTooltip>
       </template>
       <template
-        v-for="column in editableHeaders"
+        v-for="column in readOnlyMode ? [] : editableHeaders"
         :key="column.key"
         #[`header-actions-${column.key}`]
       >
-        <template v-if="!readOnlyMode">
-          <template v-if="isEditingTimeSeries(column.key)">
-            <span
-              v-if="unsavedCounts.get(column.key)"
-              class="table-unsaved-count"
-              data-testid="unsaved-count"
-              >{{
-                t('timeSeriesTable.notSaved', {
-                  count: unsavedCounts.get(column.key),
-                })
-              }}</span
-            >
-            <output
-              v-if="rowsWithoutValue.get(column.key)"
-              class="table-unsaved-count"
-              data-testid="rows-without-value"
-              >{{
-                t(
-                  'timeSeriesTable.rowsWithoutValue',
-                  rowsWithoutValue.get(column.key) ?? 0,
-                )
-              }}</output
-            >
-            <output
-              v-if="invalidCounts.get(column.key)"
-              class="table-unsaved-count"
-              data-testid="values-not-number"
-              >{{
-                t(
-                  'timeSeriesTable.valuesNotNumber',
-                  invalidCounts.get(column.key) ?? 0,
-                )
-              }}</output
-            >
-            <UiButton
-              @click="save(column.key)"
-              :disabled="!canSaveTimeSeries(column.key)"
-              :loading="isSavingTimeSeries(column.key)"
-              variant="filled"
-              >Save</UiButton
-            >
-            <UiButton
-              :disabled="isSavingTimeSeries(column.key)"
-              @click="stopEditTimeSeries(column.key)"
-              >Cancel</UiButton
-            >
-          </template>
-          <UiButton
-            v-else
-            @click="toggleEditTimeSeries(column.key)"
-            :aria-label="`Edit ${column.fullName ?? column.title}`"
+        <template v-if="isEditingTimeSeries(column.key)">
+          <span
+            v-if="unsavedCounts.get(column.key)"
+            class="table-unsaved-count"
+            data-testid="unsaved-count"
+            >{{
+              t('timeSeriesTable.notSaved', {
+                count: unsavedCounts.get(column.key),
+              })
+            }}</span
           >
-            <UiIcon name="mdi-pencil-outline" aria-hidden="true" />
-            Edit
-          </UiButton>
+          <output
+            v-if="rowsWithoutValue.get(column.key)"
+            class="table-unsaved-count"
+            data-testid="rows-without-value"
+            >{{
+              t(
+                'timeSeriesTable.rowsWithoutValue',
+                rowsWithoutValue.get(column.key) ?? 0,
+              )
+            }}</output
+          >
+          <output
+            v-if="invalidCounts.get(column.key)"
+            class="table-unsaved-count"
+            data-testid="values-not-number"
+            >{{
+              t(
+                'timeSeriesTable.valuesNotNumber',
+                invalidCounts.get(column.key) ?? 0,
+              )
+            }}</output
+          >
+          <UiButton
+            @click="save(column.key)"
+            :disabled="!canSaveTimeSeries(column.key)"
+            :loading="isSavingTimeSeries(column.key)"
+            variant="filled"
+            >Save</UiButton
+          >
+          <UiButton
+            :disabled="isSavingTimeSeries(column.key)"
+            @click="stopEditTimeSeries(column.key)"
+            >Cancel</UiButton
+          >
         </template>
+        <UiButton
+          v-else
+          @click="toggleEditTimeSeries(column.key)"
+          :aria-label="`Edit ${column.fullName ?? column.title}`"
+        >
+          <UiIcon name="mdi-pencil-outline" aria-hidden="true" />
+          Edit
+        </UiButton>
       </template>
       <template
         v-for="id in editedSeriesIds"
