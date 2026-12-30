@@ -21,10 +21,10 @@
       <span class="tw:truncate">{{ title.start }}</span
       ><span v-if="title.end" class="tw:shrink-0">{{ ` ${title.end}` }}</span
       ><span
-        v-if="readingText"
+        v-if="shownReadingText"
         class="tw:shrink-0 tw:ps-2 tw:font-normal tw:tabular-nums tw:text-muted"
         data-legend-time
-        >{{ readingText }}</span
+        >{{ shownReadingText }}</span
       >
     </div>
     <UiToolbarItems
@@ -43,7 +43,7 @@
         :key="item.id"
         v-bind="{
           ...entryProps(item),
-          ...(overlay ? {} : shortened.get(item.id)),
+          ...(overlay ? cutOnPlot(item) : shortened.get(item.id)),
         }"
         :overlay="overlay"
         @toggle="emit('toggle', item.id)"
@@ -111,7 +111,7 @@
         'tw:absolute tw:end-0 tw:bottom-0': overlay && hasMore,
       }"
       data-legend-time
-      >{{ readingText }}</span
+      >{{ shownReadingText }}</span
     >
     <!-- The entries that are not shown whole, only to know how wide they are -->
     <div v-if="!overlay" ref="measure" class="measure" aria-hidden="true">
@@ -211,7 +211,12 @@ const props = defineProps<{
   getLevelReport?: () => LevelReport | undefined
 }>()
 
-const emit = defineEmits<{ toggle: [id: string]; isolate: [id: string] }>()
+const emit = defineEmits<{
+  toggle: [id: string]
+  isolate: [id: string]
+  /** On the plot, the names have no room next to the values of a finger */
+  crowded: [isCrowded: boolean]
+}>()
 
 const { t } = useI18n()
 const { name: density, isTouch: isTouchDensity } = useDensity()
@@ -228,6 +233,12 @@ const shortened = ref(
     string,
     { maxWidth: number; shortened?: string; isCutAtEnd?: boolean }
   >(),
+)
+
+/** Then the entries are as without a finger, and the tooltip has the values */
+const isCrowded = ref(false)
+const shownReadingText = computed(() =>
+  isCrowded.value ? undefined : props.readingText,
 )
 
 const isTouch = computed(() => isTouchDensity.value || coarsePointer.value)
@@ -251,7 +262,9 @@ const shownItems = computed(() => {
 /** On the button for the legend there is no room for it; its list has it */
 const timeBeside = computed(
   () =>
-    !!props.readingText && props.legend.title === undefined && !props.collapsed,
+    !!shownReadingText.value &&
+    props.legend.title === undefined &&
+    !props.collapsed,
 )
 /** Changes only when other entries are shown */
 const shownIds = computed(() =>
@@ -282,13 +295,34 @@ function entryProps(item: LegendItem) {
   // The title has the unit when there is one
   const unit = props.legend.title === undefined ? item.unit : ''
   const shortUnit = shortenUnit(unit, props.width)
+  const hasValue = props.showValues && !isCrowded.value
   return {
     item,
-    value: props.showValues ? props.values?.get(item.id) : undefined,
+    value: hasValue ? props.values?.get(item.id) : undefined,
     unit,
     shortUnit,
-    room: getRoom(item, shortUnit),
+    room: isCrowded.value ? undefined : getRoom(item, shortUnit),
   }
+}
+
+/** An end that another entry has as well does not tell them apart */
+function sharesEnd({ id, shortName }: LegendItem) {
+  const { end } = splitName(shortName)
+  return (
+    !!end &&
+    props.legend.items.some(
+      (other) => other.id !== id && splitName(other.shortName).end === end,
+    )
+  )
+}
+
+/**
+ * On the plot the values take room from the names. Then the names that end
+ * alike are cut off at their end, so that their starts stay.
+ */
+function cutOnPlot(item: LegendItem) {
+  const hasRoomForValues = props.reserveValues && !isCrowded.value
+  return { isCutAtEnd: hasRoomForValues && sharesEnd(item) }
 }
 
 /** To the same series, else to the button for all series, else to any entry */
@@ -361,13 +395,15 @@ function getMinWidth(entry: HTMLElement) {
 
 /**
  * The width of an entry that gets less than its own, and how its name fits in
- * it: with its start shortened and its end whole, or, when that leaves less
- * than the first letters, cut off at the end so that the start stays
+ * it: with its start shortened and its end whole, or, when that does not fit,
+ * cut off at the end so that the start stays. Of an end that another entry has
+ * too, this is already so without room for the first letters before it.
  */
-function shorten(entry: HTMLElement, maxWidth: number) {
+function shorten(entry: HTMLElement, item: LegendItem, maxWidth: number) {
   const width = Math.max(maxWidth, getMinWidth(entry))
   const { name, end, besideName, measureText } = measureName(entry)
-  const least = `${name.textContent.slice(0, 2)}…${end}`
+  const firstLetters = sharesEnd(item) ? name.textContent.slice(0, 2) : ''
+  const least = `${firstLetters}…${end}`
   if (end && measureText(least) > width - besideName) {
     return { maxWidth: width, isCutAtEnd: true }
   }
@@ -454,6 +490,63 @@ watch(
   { flush: 'pre' },
 )
 
+// In another width the legend has other rows, e.g. after turning a phone
+watch(
+  () => [props.width, props.titleBeside],
+  () => (kept.value = undefined),
+  { flush: 'pre' },
+)
+
+/** Fewer letters of a name than this do not tell what it is */
+const FEW_LETTERS = 4
+
+function cutsNamesTooShort() {
+  const entries = root.value?.querySelectorAll<HTMLElement>(
+    '[role="toolbar"] [data-legend-entry]',
+  )
+  return [...(entries ?? [])].some((entry) => {
+    const { name, whole, measureText } = measureName(entry)
+    const least = Math.min(
+      measureText(whole),
+      measureText(`${whole.slice(0, FEW_LETTERS)}…`),
+    )
+    // A part of a pixel less is no letter less
+    return getWidth(name.parentElement!) < least - 1
+  })
+}
+
+// Also when it is as it was here: the chart can have another legend before
+function setCrowded(value: boolean) {
+  isCrowded.value = value
+  emit('crowded', value)
+}
+
+// As a string, so it is not done again for each value under the finger
+watch(
+  () =>
+    JSON.stringify([
+      props.overlay,
+      props.collapsed,
+      props.reading,
+      props.width,
+      props.legend.items.map(({ id, shortName, unit }) => [
+        id,
+        shortName,
+        unit,
+      ]),
+      [...props.valueRooms.values()],
+      density.value,
+    ]),
+  async () => {
+    setCrowded(false)
+    if (!props.overlay || !props.reading) return
+    // With the values, and no wider than the plot
+    await nextTick()
+    setCrowded(cutsNamesTooShort())
+  },
+  { immediate: true, flush: 'post' },
+)
+
 function fit() {
   const list = root.value?.querySelector<HTMLElement>('[role="toolbar"]')
   const more = measure.value?.querySelector('[data-legend-more-size]')
@@ -509,7 +602,7 @@ function fit() {
           ? [
               [
                 props.legend.items[index].id,
-                shorten(measured[index], maxWidth),
+                shorten(measured[index], props.legend.items[index], maxWidth),
               ] as const,
             ]
           : [],
