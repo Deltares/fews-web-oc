@@ -94,21 +94,6 @@ export function useHighestLabels(
       : []
   })
 
-  /** The lines of a series, also from and to a value just out of view */
-  function getSegments(
-    data: SeriesData[],
-    project: (event: SeriesData & { y: number }) => { x: number; y: number },
-    { x: left, width }: Box,
-  ): Segment[] {
-    return data.flatMap((event, index): Segment[] => {
-      const previous = data[index - 1]
-      if (!previous || !isValue(event) || !isValue(previous)) return []
-      const segment: Segment = [project(previous), project(event)]
-      const isInView = segment[1].x >= left && segment[0].x <= left + width
-      return isInView ? [segment] : []
-    })
-  }
-
   /** All that is drawn from the values of the series */
   function getDrawn(
     current: Plot,
@@ -265,6 +250,21 @@ const getAllData = (item: ChartSeries, resources: Record<string, Series>) =>
   item.dataResources.flatMap((key) =>
     getResources(key, resources).flatMap(({ data }) => (data ? [data] : [])),
   )
+
+/** The lines of a series, also from and to a value just out of view */
+function getSegments(
+  data: SeriesData[],
+  project: (event: SeriesData & { y: number }) => { x: number; y: number },
+  { x: left, width }: Box,
+): Segment[] {
+  return data.flatMap((event, index): Segment[] => {
+    const previous = data[index - 1]
+    if (!previous || !isValue(event) || !isValue(previous)) return []
+    const segment: Segment = [project(previous), project(event)]
+    const isInView = segment[1].x >= left && segment[0].x <= left + width
+    return isInView ? [segment] : []
+  })
+}
 
 /** From zero to the value, in the time step that ends at its time */
 function getBarBoxes(
