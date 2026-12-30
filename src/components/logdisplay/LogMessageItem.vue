@@ -91,7 +91,7 @@
           size="1.25em"
           :color="logToColor(log)"
           :label="levelToTitle(logToLevel(log), t)"
-          :style="isAcknowledged ? { opacity: 0.38 } : undefined"
+          :style="isAcknowledged ? { opacity: 0.7 } : undefined"
         />
       </template>
     </UiCard>

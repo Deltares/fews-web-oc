@@ -53,12 +53,17 @@ export const wrappingBarClasses =
 const hover =
   'tw:hover:not-data-disabled:not-data-pressed:not-data-active:bg-(--ui-hover)'
 
+// On its tint the text is mixed as --ui-active-text is, also when it has a colour
+// of its own
+const outlinedOpenText =
+  'tw:data-open:text-[color-mix(in_srgb,var(--ui-button-outlined-text)_80%,var(--ui-contrast))]'
+
 const variants: Record<UiButtonVariant, string> = {
   filled:
     'tw:border-transparent tw:bg-(--ui-button-filled-bg) tw:text-(--ui-button-filled-text) tw:hover:not-data-disabled:bg-(--ui-button-filled-hover-bg) tw:hover:not-data-disabled:brightness-(--ui-button-filled-hover-brightness)',
   tonal:
     'tw:border-transparent tw:bg-(--ui-button-tonal-bg) tw:text-(--ui-button-tonal-text) tw:hover:not-data-disabled:brightness-95 tw:dark:hover:not-data-disabled:brightness-125',
-  outlined: `tw:bg-transparent tw:text-(--ui-button-outlined-text) tw:border-(--ui-button-outlined-border) ${hover} tw:data-open:bg-(--ui-active) tw:data-active:bg-(--ui-active) tw:data-active:text-(--ui-active-text)`,
+  outlined: `tw:bg-transparent tw:text-(--ui-button-outlined-text) tw:border-(--ui-button-outlined-border) ${hover} tw:data-open:bg-(--ui-active) ${outlinedOpenText} tw:data-active:bg-(--ui-active) tw:data-active:text-(--ui-active-text)`,
   text: `tw:border-transparent tw:bg-transparent tw:text-(--ui-button-text-text) ${hover} tw:data-open:bg-(--ui-active) tw:data-active:bg-(--ui-active)`,
 }
 

@@ -238,6 +238,15 @@ function pairs(tokens: Tokens): [string, number][] {
     color('toggle-pressed-text'),
     onSurface('toggle-pressed-bg'),
   )
+  // Text without a fill of its own
+  for (const background of ['surface', 'surface-raised']) {
+    add(`error text on ${background}`, color('error'), color(background))
+  }
+  add(
+    'open outlined button',
+    mix(color('button-outlined-text'), color('contrast'), 0.8),
+    onSurface('active'),
+  )
   add('tonal button', color('button-tonal-text'), onSurface('button-tonal-bg'))
   add('tooltip', color('on-surface-variant'), color('surface-variant'))
 
