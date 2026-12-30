@@ -9,13 +9,19 @@ import { postProduct } from '@/lib/products/requests'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import type { ProductMetaDataType } from '@/services/useProducts/types'
 
+const push = vi.hoisted(() => vi.fn())
 const replace = vi.hoisted(() => vi.fn())
 const addSaved = vi.hoisted(() => vi.fn())
 const products = shallowRef<ProductMetaDataType[]>([])
 
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ name: 'documents', params: {} }),
-  useRouter: () => ({ push: vi.fn(), replace }),
+  useRoute: () => ({
+    name: 'documents',
+    params: {},
+    query: { time: '2026-02-03T09:00:00Z' },
+    hash: '#legend',
+  }),
+  useRouter: () => ({ push, replace }),
   onBeforeRouteUpdate: vi.fn(),
   onBeforeRouteLeave: vi.fn(),
 }))
@@ -421,3 +427,18 @@ test.each([true, false])(
     expect(await lastBlob().text()).toBe('<p>Report A</p>')
   },
 )
+
+test('keeps the address when it goes to the first product', async () => {
+  mount(() => h(ProductView))
+  products.value = [product(['report.html'])]
+
+  await vi.waitFor(() =>
+    expect(push).toHaveBeenCalledWith({
+      name: 'documents',
+      params: { productKey: 'bulletin' },
+      query: { time: '2026-02-03T09:00:00Z' },
+      hash: '#legend',
+    }),
+  )
+})
+

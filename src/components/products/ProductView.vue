@@ -209,6 +209,8 @@ watch(
         ...route.params,
         productKey: firstProductMetaData.key,
       },
+      query: route.query,
+      hash: route.hash,
     })
   },
 )

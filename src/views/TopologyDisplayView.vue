@@ -71,6 +71,7 @@ import type { WebOcTopologyDisplayConfig } from '@/lib/fews-config/types'
 import { computed, onUnmounted, watch, watchEffect } from 'vue'
 import {
   onBeforeRouteUpdate,
+  RouteLocationNamedRaw,
   RouteLocationNormalized,
   useRoute,
   useRouter,
@@ -112,7 +113,7 @@ const props = withDefaults(defineProps<Props>(), {
 const route = useRoute()
 const router = useRouter()
 
-// Read before the initial reroute, which does not preserve the query.
+// Read before the side panel writes its own state to the address.
 const initialSidePanel = route.query.sidePanel?.toString()
 
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
@@ -362,17 +363,26 @@ function getFirstSubNodeId() {
     : undefined
 }
 
+/** The address goes along: it has the chosen time and period */
 async function reroute(
   to: RouteLocationNormalized,
   from?: RouteLocationNormalized,
 ) {
+  const target = await defaultDisplayOf(to, from)
+  return target && { ...target, query: to.query, hash: to.hash }
+}
+
+async function defaultDisplayOf(
+  to: RouteLocationNormalized,
+  from?: RouteLocationNormalized,
+): Promise<RouteLocationNamedRaw | undefined> {
   if (
     !to.params.nodeId ||
     (Array.isArray(to.params.nodeId) && to.params.nodeId.length === 0)
   ) {
     const firstSubNodeId = getFirstSubNodeId()
     if (firstSubNodeId) {
-      return reroute(
+      return defaultDisplayOf(
         { ...to, params: { ...to.params, nodeId: firstSubNodeId } },
         from,
       )
@@ -410,6 +420,7 @@ async function reroute(
         },
       }
     } else {
+      // A button of a node of this topology, not a link to elsewhere
       return nodesStore.getRouteTarget(
         nodeButtonItems(
           node,
@@ -417,7 +428,7 @@ async function reroute(
           thresholds.value,
           showActiveThresholdCrossingsForFilters.value,
         ),
-      )
+      ) as RouteLocationNamedRaw | undefined
     }
   }
 
