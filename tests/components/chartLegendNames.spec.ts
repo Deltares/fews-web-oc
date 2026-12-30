@@ -444,6 +444,35 @@ test('after a turn the legend is kept as it is in the new window', async ({
   }
 })
 
+test('wider and then narrower keeps the plot under a reading line', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, [
+    ['Water level observed'],
+    ['Water level forecast'],
+    ['Rain', 'mm'],
+  ])
+  await page.setViewportSize({ width: 480, height: 844 })
+  await mount(story, {
+    items,
+    width: '100%',
+    height: '300px',
+    density: 'touch',
+  })
+  await read(page)
+  await page.setViewportSize({ width: 780, height: 844 })
+  const plot = await settle(page)
+  for (const width of [765, 780, 765]) {
+    await page.setViewportSize({ width, height: 844 })
+    const { y, height } = await settle(page)
+    expect({ y, height }, `at ${width}`).toEqual({
+      y: plot.y,
+      height: plot.height,
+    })
+  }
+})
+
 test('turning with a reading line puts the title beside the series', async ({
   mount,
   page,

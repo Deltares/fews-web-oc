@@ -549,11 +549,17 @@ watch(
 )
 
 // A narrower legend stays as it was, e.g. next to a scroll bar. A wider one can
-// do with fewer rows, as on a phone that is turned, but not with more.
+// do with fewer rows, as on a phone that is turned, but not with more. It is
+// then kept as that one, so a somewhat narrower one does not go back.
 watch(
   () => props.width,
-  (width, before) => {
-    if (kept.value && width > before) kept.value = { ...kept.value, height: 0 }
+  async (width, before) => {
+    if (!kept.value || width <= before) return
+    kept.value = { ...kept.value, height: 0 }
+    // Once the wider one is laid out
+    await nextTick()
+    // Not when it is laid out anew, see below
+    if (kept.value) keep()
   },
   { flush: 'pre' },
 )
