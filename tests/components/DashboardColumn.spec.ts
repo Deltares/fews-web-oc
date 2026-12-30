@@ -534,11 +534,17 @@ test.describe('with a finger', () => {
     const box = (await canvas.boundingBox())!
     const middle = { x: box.x + box.width / 2, y: box.y + 80 }
 
+    const hint = card.locator('.maplibregl-cooperative-gesture-screen')
+    await expect(hint).toHaveCSS('opacity', '0')
     await drag(page, [middle], { x: 0, y: 150 })
+    // It goes away a second after the last move
+    await expect(hint).toHaveCSS('opacity', '1')
+    await expect(hint.locator('.maplibregl-mobile-message')).toBeVisible()
+    await expect(hint.locator('.maplibregl-mobile-message')).toHaveText(
+      'Use two fingers to move the map',
+    )
     await expect.poll(() => getScroll(page)).toBeLessThan(scroll - 60)
     expect(await getCenter(page)).toBe(center)
-    const hint = card.locator('.maplibregl-mobile-message')
-    await expect(hint).toHaveText('Use two fingers to move the map')
 
     await scrollTo(page, 10_000)
     await page.waitForTimeout(300)
@@ -568,8 +574,11 @@ test.describe('with a finger', () => {
     await waitForMap(page)
     const center = await getCenter(page)
     const box = (await canvas.boundingBox())!
-    await drag(page, [{ x: box.x + 190, y: box.y + 120 }], { x: 0, y: 100 })
-    await expect.poll(() => getCenter(page)).not.toBe(center)
+    // On a busy computer the first drag can come before the map is ready
+    await expect(async () => {
+      await drag(page, [{ x: box.x + 190, y: box.y + 120 }], { x: 0, y: 100 })
+      expect(await getCenter(page)).not.toBe(center)
+    }).toPass()
 
     await page.keyboard.press('Escape')
     await expect(

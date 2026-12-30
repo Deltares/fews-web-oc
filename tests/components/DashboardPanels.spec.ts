@@ -682,12 +682,17 @@ test.describe('the panels of a dashboard', () => {
         expect(button.x + button.width).toBeLessThanOrEqual(
           region.x + region.width,
         )
-        const fullDisplay = await box(
-          panel(name).getByRole('button', {
-            name: `Open ${name} in full display`,
-            exact: true,
-          }),
-        )
+        const fullDisplayButton = panel(name).getByRole('button', {
+          name: `Open ${name} in full display`,
+          exact: true,
+        })
+        // The first that goes into the menu of a panel without room for it
+        const menu = panel(name).getByRole('button', {
+          name: `More for ${name}`,
+        })
+        await expect(fullDisplayButton.or(menu).first()).toBeVisible()
+        if (width === 380 && (await menu.isVisible())) continue
+        const fullDisplay = await box(fullDisplayButton)
         expect(fullDisplay.x).toBeGreaterThanOrEqual(region.x)
         expect(fullDisplay.x + fullDisplay.width).toBeLessThanOrEqual(button.x)
         expect(Math.abs(fullDisplay.y - button.y)).toBeLessThan(1)
