@@ -1,8 +1,9 @@
 <template>
   <UiMenu>
+    <!-- Both marks on the side away from the button before this one -->
     <UiMenuTrigger
       icon
-      class="tw:[&_[data-name=ui-count-badge]]:-end-1 tw:[&_[data-name=ui-count-badge]]:top-0"
+      class="tw:[&_[data-name=ui-count-badge]]:-end-1 tw:[&_[data-name=ui-count-badge]]:top-0 tw:[&_[data-testid=status-unavailable]]:start-auto tw:[&_[data-testid=status-unavailable]]:-end-1"
       :aria-label="t('layout.more')"
       :title="t('layout.more')"
       :aria-description="status?.description"

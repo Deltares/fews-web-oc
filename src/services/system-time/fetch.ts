@@ -1,17 +1,18 @@
 import { createTransformRequestFn } from '@/lib/requests/transformRequest'
 import { configManager } from '@/services/application-config'
 import { PiWebserviceProvider } from '@deltares/fews-pi-requests'
-import { ANSWER_LIMIT_MS } from './model'
+import { RESYNC_INTERVAL_MS } from './model'
 
 /**
- * A request for the time of FEWS that failed. `unanswered`: it was sent and
- * nothing came back. `answered`: something did, such as an error status.
- * `unsent`: it never left, such as without a token.
+ * A request for the time of FEWS that failed. `failed`: it was sent and no
+ * answer can come anymore. `timedOut`: none came within the limit of the app.
+ * `answered`: something did, such as an error status. `unsent`: it never left,
+ * such as without a token.
  */
 export class SystemTimeError extends Error {
   constructor(
     message: string,
-    readonly failure: 'unanswered' | 'answered' | 'unsent',
+    readonly failure: 'failed' | 'timedOut' | 'answered' | 'unsent',
   ) {
     super(message)
     this.name = 'SystemTimeError'
@@ -31,15 +32,16 @@ export async function fetchFewsIsoTimestamp({
 }: FetchSystemTimeOptions = {}): Promise<Date> {
   const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 
-  // The limit also covers the wait for the headers of the request, such as a
-  // token
+  // Given up when the next one is asked, so requests without an answer do not
+  // pile up and take the connections to FEWS. The limit also covers the wait
+  // for the headers of the request, such as a token.
   const controller = new AbortController()
   let giveUp: ReturnType<typeof setTimeout> | undefined
   const tooLate = new Promise<never>((_, reject) => {
     giveUp = setTimeout(() => {
       controller.abort()
       reject(new Error('No answer'))
-    }, ANSWER_LIMIT_MS)
+    }, RESYNC_INTERVAL_MS)
   })
   let isSent = false
   try {
@@ -66,9 +68,8 @@ export async function fetchFewsIsoTimestamp({
 // `fetch` itself rejects with a TypeError when no answer comes. An error status
 // is thrown with its response.
 function failureOf(error: unknown, signal: AbortSignal) {
-  return signal.aborted || error instanceof TypeError
-    ? 'unanswered'
-    : 'answered'
+  if (signal.aborted) return 'timedOut'
+  return error instanceof TypeError ? 'failed' : 'answered'
 }
 
 function parseSystemTimePayload(rawPayload: string): string {

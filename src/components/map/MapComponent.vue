@@ -64,6 +64,7 @@ import type {
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { transformStyle } from '@/lib/map'
+import { noteFewsRequest } from '@/lib/requests/fewsRequests'
 import { getRequestHeaders } from '@/lib/requests/transformRequest'
 import { useLayerOrder } from '@/services/useLayerOrder'
 import CoordinatesDisplay from '@/components/map/CoordinatesDisplay.vue'
@@ -149,6 +150,7 @@ async function transformRequest(
 ): Promise<RequestParameters> {
   if (resourceType === 'Image' && url.includes('GetMap')) {
     const requestAuthHeaders = await getRequestHeaders()
+    noteFewsRequest(url)
     return {
       url,
       headers: requestAuthHeaders,

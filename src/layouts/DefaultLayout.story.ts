@@ -27,6 +27,8 @@ import WindowTitle from '@/components/general/WindowTitle.vue'
 import TopologySidePanel from '@/components/topology/TopologySidePanel.vue'
 import { i18n, setI18nLanguage } from '@/plugins/i18n'
 import { useIsEmbedded } from '@/services/useIsEmbedded'
+import { createTransformRequestFn } from '@/lib/requests/transformRequest'
+import { configManager } from '@/services/application-config'
 import { usePageAnnouncement } from '@/services/usePageAnnouncement'
 import { usePageMetadata } from '@/services/usePageMetadata'
 import { usePageName } from '@/services/usePageName'
@@ -176,8 +178,23 @@ export const Page = defineComponent({
     theme: { type: String as PropType<ThemeName>, default: 'light' },
     /** The names of the nodes arrive when the button is used */
     late: { type: Boolean, default: false },
+    /** A FEWS of the test, for the time and the requests of the button */
+    fews: { type: String, default: undefined },
   },
   setup(props) {
+    if (props.fews) {
+      configManager.update({ VITE_FEWS_WEBSERVICES_URL: props.fews })
+    }
+    // As the providers send theirs
+    const loadImages = async () => {
+      const transform = createTransformRequestFn()
+      for (let i = 0; i < 8; i++) {
+        const request = new Request(`${props.fews}/slow?image=${i}`)
+        void transform(request)
+          .then(fetch)
+          .catch(() => {})
+      }
+    }
     useTheme().setSetting(props.theme)
     provideHostWebserviceContext({
       getBaseUrl: () => storyServiceUrl,
@@ -244,6 +261,7 @@ export const Page = defineComponent({
           router.currentRoute.value.fullPath,
         ),
         h('button', { onClick: loadNodes, 'data-testid': 'load' }),
+        h('button', { onClick: loadImages, 'data-testid': 'images' }),
         h('button', {
           onClick: go('/topology/t/node/inland/map/rain?time=2026-12-25'),
           'data-testid': 'time',

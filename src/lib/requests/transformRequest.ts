@@ -1,3 +1,4 @@
+import { noteFewsRequest } from '@/lib/requests/fewsRequests'
 import { authenticationManager } from '@/services/authentication/AuthenticationManager.ts'
 import { usePermissionsStore } from '@/stores/permissions'
 
@@ -14,6 +15,7 @@ export function createTransformRequestFn(
       disablePermissionExcludes: options?.disablePermissionExcludes,
     })
     const headers = mergeHeaders(request.headers, additionalHeaders)
+    noteFewsRequest(request.url)
     return new Request(request, {
       headers,
       signal: options?.controller?.signal,

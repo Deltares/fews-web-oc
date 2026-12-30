@@ -38,7 +38,7 @@ const failure = () =>
 
 test('tells a request without an answer from one with an error', async () => {
   fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
-  expect(await failure()).toBe('unanswered')
+  expect(await failure()).toBe('failed')
 
   fetchMock.mockResolvedValue(new Response('', { status: 503 }))
   expect(await failure()).toBe('answered')
@@ -50,21 +50,35 @@ test('tells a request without an answer from one with an error', async () => {
   expect(await failure()).toBe('time')
 })
 
-test('gives up after 30 s without an answer', async () => {
+test('gives up after 60 s without an answer', async () => {
   fetchMock.mockReturnValue(new Promise(() => {}))
   const result = failure()
 
-  await vi.advanceTimersByTimeAsync(30_000)
+  await vi.advanceTimersByTimeAsync(60_000)
 
-  expect(await result).toBe('unanswered')
+  expect(await result).toBe('timedOut')
   expect(fetchMock.mock.calls[0][0].signal.aborted).toBe(true)
+})
+
+test('takes an answer after 40 s', async () => {
+  fetchMock.mockImplementation(
+    () =>
+      new Promise((resolve) =>
+        setTimeout(() => resolve(new Response('2026-10-29T12:00:00Z')), 40_000),
+      ),
+  )
+  const result = failure()
+
+  await vi.advanceTimersByTimeAsync(40_000)
+
+  expect(await result).toBe('time')
 })
 
 test('knows when the request never left', async () => {
   headers.get = () => new Promise(() => {})
   const result = failure()
 
-  await vi.advanceTimersByTimeAsync(30_000)
+  await vi.advanceTimersByTimeAsync(60_000)
 
   expect(await result).toBe('unsent')
   expect(fetchMock).not.toHaveBeenCalled()

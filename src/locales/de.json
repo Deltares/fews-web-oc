@@ -96,6 +96,7 @@
   },
   "connection": {
     "lost": "Keine Verbindung seit {time}",
+    "unreachable": "FEWS ist seit {time} nicht erreichbar",
     "explanation": "FEWS antwortet nicht. Angezeigt wird der zuletzt empfangene Stand.",
     "retry": "Erneut versuchen",
     "restored": "Verbindung zu FEWS wiederhergestellt"

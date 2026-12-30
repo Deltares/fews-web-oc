@@ -32,14 +32,18 @@ async function recordAnnouncements(page: Page) {
 }
 
 /** The requests to FEWS, of which the network can be taken away */
-async function mockFews(page: Page, { failedImports = false } = {}) {
-  const network = { isDown: false }
-  await page.clock.install({ time: new Date(LAST_ANSWER) })
+async function mockFews(
+  page: Page,
+  { failedImports = false, now = LAST_ANSWER } = {},
+) {
+  const network = { isDown: false, timeAnswers: 0 }
+  await page.clock.install({ time: new Date(now) })
   await page.route('**/test-fews/**', (route) => {
     const url = route.request().url().toLowerCase()
     if (network.isDown) return route.abort('internetdisconnected')
     if (url.includes('systemtime')) {
-      return route.fulfill({ body: LAST_ANSWER })
+      network.timeAnswers++
+      return route.fulfill({ body: now })
     }
     if (failedImports && url.includes('import')) {
       const importStatus = [
@@ -54,11 +58,17 @@ async function mockFews(page: Page, { failedImports = false } = {}) {
   return network
 }
 
-/** A request for the time without an answer, and another one 5 s later */
-async function loseConnection(page: Page, network: { isDown: boolean }) {
+/** A request for the time without an answer, and another one some 5 s later */
+async function loseConnection(
+  page: Page,
+  network: Awaited<ReturnType<typeof mockFews>>,
+) {
+  // Without a first answer there is no mark
+  await expect.poll(() => network.timeAnswers).toBeGreaterThan(0)
+  await page.waitForTimeout(100)
   network.isDown = true
   await page.clock.runFor(60_000)
-  await page.clock.runFor(5_000)
+  await page.clock.runFor(6_000)
 }
 
 test('marks the header when FEWS gives no answer, until it does', async ({
@@ -74,10 +84,10 @@ test('marks the header when FEWS gives no answer, until it does', async ({
   network.isDown = true
   await page.clock.runFor(60_000)
   await expect(mark(page)).toHaveCount(0)
-  await page.clock.runFor(5_000)
+  await page.clock.runFor(6_000)
 
   await expect(mark(page)).toHaveAccessibleName('No connection since 23:10')
-  await expect(mark(page).getByText('No connection since 23:10')).toBeVisible()
+  await expect(mark(page).locator('[aria-hidden]').last()).toBeVisible()
   await expectNoViolations(page, 'header [data-testid=connection-mark]')
 
   // Said once, also after more requests without an answer
@@ -166,6 +176,39 @@ test.describe('the button of the menu on a phone', () => {
     })
   }
 
+  for (const width of [390, 320]) {
+    test(`keeps its marks off the icon next to it at ${width} px`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 640 })
+      const network = await mockFews(page, { failedImports: true })
+      await mount(story)
+      await expect(
+        more(page).locator('[data-name="ui-count-badge"]'),
+      ).toHaveCount(1)
+      await loseConnection(page, network)
+      await expect(mark(page)).toBeVisible()
+      await page.clock.runFor(60_000)
+      const unknown = more(page).getByTestId('status-unavailable')
+      await expect(unknown).toBeVisible()
+
+      const icon = (await mark(page)
+        .locator('[data-name="connection-mark-content"]')
+        .boundingBox())!
+      const button = (await more(page).boundingBox())!
+      for (const sign of [
+        more(page).locator('[data-name="ui-count-badge"]'),
+        unknown,
+      ]) {
+        const box = (await sign.boundingBox())!
+        expect(box.x).toBeGreaterThan(button.x + button.width / 2)
+        expect(box.x).toBeGreaterThan(icon.x + icon.width)
+        expect(box.x + box.width).toBeLessThanOrEqual(width)
+      }
+    })
+  }
+
   test('says that a status is not known, without announcing it', async ({
     mount,
     page,
@@ -187,4 +230,70 @@ test.describe('the button of the menu on a phone', () => {
     )
     expect((await said()).join()).not.toContain('Import status')
   })
+})
+
+for (const [color, rgb] of [
+  ['#ffffff', 'rgb(255, 255, 255)'],
+  ['#ffcc00', 'rgb(255, 204, 0)'],
+  ['#ff8c00', 'rgb(255, 140, 0)'],
+]) {
+  test(`is readable on an app bar of ${color}`, async ({ mount, page }) => {
+    await page.setViewportSize(desktop)
+    // As a custom style sheet does. Constructed, as the policy of the page
+    // does not allow a style element
+    await page.addInitScript((bar) => {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(`:root { --weboc-app-bar-bg-color: ${bar} !important }`)
+      document.adoptedStyleSheets = [sheet]
+    }, color)
+    const network = await mockFews(page)
+    await mount(story)
+    await expect(page.getByRole('banner')).toHaveCSS('background-color', rgb)
+    await loseConnection(page, network)
+
+    await expect(mark(page)).toHaveAccessibleName('No connection since 23:10')
+    const content = mark(page).locator('[data-name="connection-mark-content"]')
+    await expectNoViolations(page, 'header [data-testid=connection-mark]')
+    // The pill has the colour of the text of the bar, and on it that of the bar
+    await expect(content).toHaveCSS('color', rgb)
+    await expect(content.locator('..')).not.toHaveCSS('background-color', rgb)
+  })
+}
+
+test.describe('the classic layout on a touch screen, in German', () => {
+  test.use({ hasTouch: true, isMobile: true })
+
+  for (const width of [1024, 1180, 1366, 1920]) {
+    test(`keeps the views clear of the mark at ${width} px`, async ({
+      mount,
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 })
+      // Before midnight in Amsterdam, so the mark says the date too
+      const network = await mockFews(page, { now: '2026-12-29T22:59:30Z' })
+      await mount(story, { layout: 'classic' })
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        'Inland – Map',
+      )
+      await page.getByTestId('german').dispatchEvent('click')
+      await loseConnection(page, network)
+      await expect(mark(page)).toHaveAccessibleName(/29 Dec/)
+
+      const views = page.locator('.app-bar-node-controls')
+      await expect
+        .poll(() => views.evaluate((e) => e.scrollWidth - e.clientWidth))
+        .toBeLessThanOrEqual(0)
+      const left = (await mark(page).boundingBox())!.x
+      for (const link of await views.getByRole('link').all()) {
+        const box = (await link.boundingBox())!
+        expect(box.x + box.width).toBeLessThanOrEqual(left)
+      }
+      const words = mark(page)
+        .getByText(/^Keine Verbindung/)
+        .first()
+      // With room the whole text, else the icon only
+      if (width === 1920) await expect(words).toBeVisible()
+      await page.screenshot({ path: test.info().outputPath('bar.png') })
+    })
+  }
 })
