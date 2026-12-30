@@ -205,6 +205,26 @@ test.describe('columns of the time series table', () => {
     expect(spread(names)).toBeLessThan(1)
   })
 
+  test('in a header with buttons, a column name stays centred beside its button', async ({
+    mount,
+  }) => {
+    const component = await mount('table/TimeSeriesTable/NonEquidistantRows')
+    const middle = async (locator: Locator) => {
+      const box = (await locator.boundingBox())!
+      return box.y + box.height / 2
+    }
+    const cell = component
+      .getByRole('columnheader')
+      .filter({ hasText: 'Editable series 1' })
+    const button = await middle(cell.getByRole('button', { name: /^Edit / }))
+    const text = await middle(cell.locator('.table-column-header'))
+    expect(Math.abs(text - button)).toBeLessThan(2)
+    const date = component.getByRole('columnheader', { name: 'Date' })
+    expect(
+      Math.abs((await middle(date.getByRole('button'))) - button),
+    ).toBeLessThan(2)
+  })
+
   test('two groups never show the same header, however narrow', async ({
     mount,
     page,

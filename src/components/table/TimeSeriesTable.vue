@@ -3150,14 +3150,20 @@ function handleTableScroll() {
 
 /*
  * The names of the columns are at the bottom, so those with one line and with
- * more, and the colours of the series under them, end at the same height.
+ * more, and the colours of the series under them, end at the same height. Not
+ * in a row with buttons: the names are centred beside those, and the tooltips
+ * of the buttons stay clear of the first row of values.
  */
-.table-view :deep(thead tr:last-child th) {
+.table-view :deep(thead tr:last-child:not(:has(.ui-table__actions)) th) {
   vertical-align: bottom;
 }
 
-.table-view :deep(thead tr:last-child .ui-table__header-main),
-.table-view :deep(thead tr:last-child .ui-table__sort-button) {
+.table-view
+  :deep(
+    thead
+      tr:last-child:not(:has(.ui-table__actions))
+      :is(.ui-table__header-main, .ui-table__sort-button)
+  ) {
   align-items: flex-end;
 }
 
