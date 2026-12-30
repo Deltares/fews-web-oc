@@ -98,8 +98,7 @@ afterEach(() => {
 
 const query = 'time=2026-02-03T09:00:00Z&period=P1D'
 const address = (node: string) => `/topology/t/node/${node}?${query}#legend`
-const display = (node: string) =>
-  `/topology/t/node/${node}/map?${query}#legend`
+const display = (node: string) => `/topology/t/node/${node}/map?${query}#legend`
 
 async function open(path: string) {
   const router = createRouter({

@@ -110,25 +110,22 @@ test('sends the time of a new product as the server gave it', async () => {
 test.each([
   ['the server answers with an error page', async () => errorPage()],
   ['the server is not reached', async () => Promise.reject(new TypeError())],
-])(
-  'saves no new product when %s for the template',
-  async (_, answer) => {
-    await setI18nLanguage(i18n, 'en')
-    vi.stubGlobal('fetch', answer)
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    const root = mountTable()
-    root
-      .querySelector<HTMLButtonElement>('[aria-label="Create new product"]')!
-      .click()
+])('saves no new product when %s for the template', async (_, answer) => {
+  await setI18nLanguage(i18n, 'en')
+  vi.stubGlobal('fetch', answer)
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const root = mountTable()
+  root
+    .querySelector<HTMLButtonElement>('[aria-label="Create new product"]')!
+    .click()
 
-    await vi.waitFor(() =>
-      expect(useAlertsStore().alerts).toMatchObject([
-        { type: 'error', message: 'The new product could not be created.' },
-      ]),
-    )
-    expect(postProduct).not.toHaveBeenCalled()
-  },
-)
+  await vi.waitFor(() =>
+    expect(useAlertsStore().alerts).toMatchObject([
+      { type: 'error', message: 'The new product could not be created.' },
+    ]),
+  )
+  expect(postProduct).not.toHaveBeenCalled()
+})
 
 function errorPage() {
   return new Response('<html><h1>HTTP Status 500</h1></html>', { status: 500 })

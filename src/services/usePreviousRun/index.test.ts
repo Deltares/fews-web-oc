@@ -118,10 +118,7 @@ describe('usePreviousRun', () => {
 
   it('is on again after a reload, for the series it was pressed for', async () => {
     mocks.find.mockResolvedValue(run('before-level'))
-    const items = [
-      series('flow', 'now'),
-      series('level', 'now-level'),
-    ] as const
+    const items = [series('flow', 'now'), series('level', 'now-level')] as const
     const first = setup()
     first.setSeries(...items)
     first.choice.value = 'north|level|0'
