@@ -76,6 +76,7 @@
             :state-title="getStateTitle(subplot)"
             :can-show-table="canShowTable(subplot)"
             @toggle-maximize="toggleMaximizeSubplot('chart', subplot.id)"
+            @height-around-plot="heightsAroundPlot.set(subplot.id, $event)"
             @show-table="tab = DisplayType.TimeSeriesTable"
             image-actions
             :image-title="getChartImageTitle(subplot, subplots, config.title)"
@@ -245,6 +246,7 @@ import {
   computed,
   onUnmounted,
   ref,
+  shallowReactive,
   useTemplateRef,
   watch,
   type ComponentPublicInstance,
@@ -683,6 +685,7 @@ const {
 // In a dashboard of one column the panel gets the height that its charts need
 const panel = useDashboardPanel()
 const chartsWindow = useTemplateRef<ComponentPublicInstance>('chartsWindow')
+const heightsAroundPlot = shallowReactive(new Map<string, number>())
 usePanelContent(
   'charts',
   () => chartsWindow.value?.$el as HTMLElement | undefined,
@@ -690,6 +693,14 @@ usePanelContent(
     tab.value === DisplayType.TimeSeriesChart && shownSubplots.value.length > 0
       ? shownSubplots.value.length * COLUMN_CHART_PX
       : undefined,
+  undefined,
+  () => {
+    const heights = shownSubplots.value.map(({ id }) =>
+      heightsAroundPlot.get(id),
+    )
+    const known = heights.filter((height) => height !== undefined)
+    return known.length > 0 ? Math.ceil(Math.max(...known)) : undefined
+  },
 )
 
 const { charts: runCharts } = useRunStyles({

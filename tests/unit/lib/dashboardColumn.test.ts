@@ -67,6 +67,8 @@ describe('isGridTooLow', () => {
       [picture(0), other(254)],
       false,
     ],
+    // Only its borders: its height comes from what is in it
+    ['an empty panel above a row', 254, [picture(2), picture(248)], false],
     ['no panels', 254, [], false],
   ])('%s', (_, height, panels, expected) => {
     expect(isGridTooLow(height, panels)).toBe(expected)
@@ -79,6 +81,15 @@ describe('isGridTooLow', () => {
     // The second row is out of reach
     expect(isGridTooLow(254, [picture(300)], grid(false))).toBe(true)
   })
+})
+
+it('keeps a grid longer after a small change of the height', () => {
+  const panels = (height: number) => [{ height, hasPicture: true }]
+  const isTooLow = (height: number, isKept: boolean) =>
+    isGridTooLow(340, panels(height), undefined, isKept)
+  expect(isTooLow(170, false)).toBe(true)
+  expect(isTooLow(170, true)).toBe(false)
+  expect(isTooLow(156, true)).toBe(true)
 })
 
 describe('getColumnHeights', () => {
@@ -134,11 +145,29 @@ describe('getColumnHeights', () => {
       expect(heights([charts(count), half], 254)[0]).toBe(92 + 254 - 48)
       // Not lower than a chart is drawn
       expect(heights([charts(count), half], 200)[0]).toBe(92 + 196)
-      // Nor higher than it needs
-      expect(heights([charts(count), half], 360)[0]).toBe(92 + 272)
     }
-    // Also when it ends just at the bottom
-    expect(heights([charts(1), half], 330)[0]).toBe(92 + 272)
+  })
+
+  it('shows a whole chart, its toolbar and the next panel where these fit', () => {
+    const chart = (aroundPlot?: number): ColumnContent => ({
+      kind: 'charts',
+      height: 92 + 272,
+      rest: 92,
+      aroundPlot,
+    })
+    const height = (area: number, aroundPlot?: number) =>
+      heights([chart(aroundPlot), half], area)[0]
+    // 92 and 196, a gap and 16 px of the next panel
+    expect(height(308)).toBe(288)
+    expect(height(307)).toBe(92 + 307 - 48)
+    // The whole piece, once there is room
+    expect(height(354)).toBe(354 - 48)
+    // With a legend of more rows a whole chart is higher
+    expect(height(354, 96)).toBe(92 + 272)
+    expect(height(368, 96)).toBe(92 + 256)
+    expect(height(700, 96)).toBe(92 + 272)
+    // It is not higher than it needs, however long the legend is
+    expect(height(254, 400)).toBe(92 + 272)
   })
 })
 

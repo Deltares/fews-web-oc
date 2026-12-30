@@ -183,7 +183,8 @@ function createDashboardPanels(
       if (
         content?.kind === former?.kind &&
         content?.height === former?.height &&
-        content?.rest === former?.rest
+        content?.rest === former?.rest &&
+        content?.aroundPlot === former?.aroundPlot
       ) {
         return
       }

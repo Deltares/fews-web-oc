@@ -13,12 +13,19 @@ const MIN_PANEL_WIDTH_PX = 320
  */
 const MIN_PANEL_HEIGHT_IN_GRID_PX = 200
 /**
+ * After a small change of the height, such as by the bars of the browser, a
+ * grid stays as it is, until a panel is so much too low
+ */
+const MIN_PANEL_HEIGHT_IN_KEPT_GRID_PX = 160
+/** Only its borders: the height comes from content that is not known */
+const EMPTY_PANEL_PX = 4
+/**
  * A panel that nearly has the width of the dashboard would not get wider in
  * a column, as in the phone rules of an organisation at 320 px. The same for
  * the height: a single row that fills the dashboard
  */
 const FULL_SHARE = 0.8
-/** A panel without a chart or a map that is so much lower than the highest one */
+/** A panel without a picture that is so much lower than the highest one */
 const LOW_ON_PURPOSE_SHARE = 1 / 3
 /** With so little out of view, such as by a padding, all can still be read */
 const CUT_OFF_PX = 16
@@ -27,6 +34,8 @@ const CUT_OFF_PX = 16
 const GAP_PX = 4
 /** What the next panel shows at the bottom, so that one sees there is more */
 const PIECE_PX = 48
+/** The least that still says so, next to a whole chart */
+const MIN_PIECE_PX = 16
 /** The least height of a panel */
 const MIN_PANEL_HEIGHT_PX = 240
 /**
@@ -36,8 +45,10 @@ const MIN_PANEL_HEIGHT_PX = 240
 const MIN_PANEL_HEIGHT_IN_LOW_AREA_PX = MIN_PANEL_HEIGHT_IN_GRID_PX
 /** A chart with a plot of 200 px, its axes and its legend */
 export const COLUMN_CHART_PX = 272
-/** The least a chart draws in: 160 px with its axes, below a row of 36 px */
-const MIN_CHART_PX = 196
+/** The least that a chart draws in, with its axes */
+const MIN_PLOT_PX = 160
+/** Its title and its legend, on one row */
+const LEGEND_PX = 36
 
 /**
  * What a panel of the column has: a chart or a map, charts that say how much
@@ -51,6 +62,8 @@ export interface ColumnContent {
   height?: number
   /** The toolbar and what else is around the content, in that height */
   rest?: number
+  /** Of a chart: its title, its legend and such, which can take several rows */
+  aroundPlot?: number
   /** The style sheet does not show it, so it takes no place */
   isHidden?: boolean
 }
@@ -84,7 +97,7 @@ export function isGridTooNarrow(
 export interface GridPanel {
   /** In px; a panel that the style sheet hides has none */
   height: number
-  /** It can show a chart or a map, of which nothing is left when it is low */
+  /** Such as a chart or a map, of which nothing is left when it is low */
   hasPicture: boolean
 }
 
@@ -93,28 +106,31 @@ export interface GridPanel {
  * column would help.
  *
  * A row of buttons, a title or a short status is low in any window, and says
- * nothing about the others. So a panel without a chart or a map does not count
- * when it is less than a third as high as the highest one. When all are low they
- * all count, and a chart or a map always does.
+ * nothing about the others. So a panel without a picture does not count when it
+ * is less than a third as high as the highest one. When all are low they all
+ * count, and a picture always does.
  *
  * @param height of the dashboard
+ * @param isKept the grid was high enough, and the height has changed a little
  * @param grid how high all of it is, as with `isGridTooNarrow`
  */
 export function isGridTooLow(
   height: number,
   panels: GridPanel[],
   grid?: { height: number; canScroll: boolean },
+  isKept?: boolean,
 ): boolean {
   const gridHeight = grid?.height ?? height
   if (!grid?.canScroll && gridHeight > height + CUT_OFF_PX) return true
+  const least = isKept
+    ? MIN_PANEL_HEIGHT_IN_KEPT_GRID_PX
+    : MIN_PANEL_HEIGHT_IN_GRID_PX
   const limit =
-    gridHeight <= height
-      ? Math.min(MIN_PANEL_HEIGHT_IN_GRID_PX, FULL_SHARE * height)
-      : MIN_PANEL_HEIGHT_IN_GRID_PX
+    gridHeight <= height ? Math.min(least, FULL_SHARE * height) : least
   const highest = Math.max(0, ...panels.map((panel) => panel.height))
   return panels.some(
     (panel) =>
-      panel.height > 0 &&
+      panel.height > EMPTY_PANEL_PX &&
       panel.height < limit &&
       (panel.hasPicture || panel.height >= LOW_ON_PURPOSE_SHARE * highest),
   )
@@ -129,8 +145,9 @@ export function isGridTooLow(
  * - Charts get what they need and a text its own height.
  * - No panel is higher than the area without the piece of the next panel,
  *   but for the least height. What needs more scrolls in its panel.
- * - In a low area the toolbar and a chart don't fit together. The panel is
- *   higher then: below the toolbar one sees a whole chart and that piece.
+ * - A whole chart is seen together with its toolbar and a piece of the next
+ *   panel. In a low area these don't fit. The panel is higher then: below the
+ *   toolbar one sees a whole chart, and that piece where it fits.
  * - A panel that is not shown has no height.
  */
 export function getColumnHeights(
@@ -162,7 +179,17 @@ export function getColumnHeights(
   return heights.map(Math.round)
 }
 
-function getLimits({ kind, rest }: ColumnContent, areaHeight: number) {
+function getChartHeight(rest: number, aroundPlot: number, areaHeight: number) {
+  const least = Math.min(aroundPlot + MIN_PLOT_PX, COLUMN_CHART_PX)
+  const room = areaHeight - PIECE_PX
+  const fits = rest + least + GAP_PX + MIN_PIECE_PX <= areaHeight
+  return clamp(fits ? room - rest : room, least, COLUMN_CHART_PX)
+}
+
+function getLimits(
+  { kind, rest, aroundPlot = LEGEND_PX }: ColumnContent,
+  areaHeight: number,
+) {
   const room = areaHeight - PIECE_PX
   const panel = clamp(
     room,
@@ -171,7 +198,7 @@ function getLimits({ kind, rest }: ColumnContent, areaHeight: number) {
   )
   const chart =
     kind === 'charts' && rest !== undefined
-      ? rest + clamp(room, MIN_CHART_PX, COLUMN_CHART_PX)
+      ? rest + getChartHeight(rest, aroundPlot, areaHeight)
       : 0
   const least = Math.max(panel, chart)
   return { least, most: Math.max(least, room) }

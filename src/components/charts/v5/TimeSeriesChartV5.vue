@@ -266,6 +266,8 @@ const USER_DOMAIN_SOURCES = new Set<DomainChangeSource>([
 const emit = defineEmits<{
   'toggle-maximize': []
   'show-table': []
+  /** Of the title, the legend and the overview around the plot, not on it */
+  'height-around-plot': [height: number]
 }>()
 const domain = defineModel<[Date, Date]>('domain')
 const isLow = useLowLayout()
@@ -1000,6 +1002,14 @@ const isLegendOverlay = computed(
   () =>
     !message.value &&
     !['above chart', 'under chart'].includes(props.settings.legend.placement),
+)
+watch(
+  () =>
+    brushContainerHeight.value +
+    (legendContainer.value && !isLegendOverlay.value
+      ? legendContainerHeight.value
+      : 0),
+  (height) => emit('height-around-plot', height),
 )
 const runLabels = useRunLabels(plot, {
   config: () => props.config,

@@ -33,10 +33,11 @@ interface ColumnOptions {
   container: ElementRef
   /**
    * A grid with the same places and without content, that is there while
-   * `isMeasured`
+   * `isMeasured`. What is around it has the height that the area has with the
+   * time slider, also before that is there.
    */
   probe: ElementRef
-  /** For each panel whether it can show a chart or a map */
+  /** For each panel whether it can show a picture, see `GridPanel` */
   pictures: MaybeRefOrGetter<boolean[]>
   /** The style sheet with the grid is there */
   hasGrid: MaybeRefOrGetter<boolean>
@@ -86,14 +87,14 @@ export function useDashboardColumn(options: ColumnOptions) {
   )
   const isTooNarrow = ref(false)
   const isTooLow = ref(false)
-  /** For which window `isTooLow` was decided */
+  /** For which window `isTooLow` was decided, or else confirmed */
   let decidedFor: { height: number; about: unknown[] } | undefined
   /**
-   * Whether the heights are looked at again. Not when only the bars of the
-   * browser or the keyboard have changed the height: the layout would go back
-   * and forth, also around the height from which a window is not low.
+   * Whether the layout is kept, as only the bars of the browser or the keyboard
+   * have changed the height: it would go back and forth, also around the height
+   * from which a window is not low.
    */
-  function isHeightDecided(): boolean {
+  function isHeightKept(): boolean {
     const about = [
       width.value,
       toValue(options.panels),
@@ -111,6 +112,16 @@ export function useDashboardColumn(options: ColumnOptions) {
     decidedFor = { height: windowHeight.value, about }
     return false
   }
+  /** @param isLowAt whether the grid is too low, see `isGridTooLow` */
+  function decideHeight(isLowAt: (isKept: boolean) => boolean) {
+    if (!isHeightKept()) {
+      isTooLow.value = isLowAt(false)
+    } else if (!isTooLow.value && !isTyping() && isLowAt(true)) {
+      // It stays a column when the bars go away again
+      isTooLow.value = true
+      decidedFor!.height = windowHeight.value
+    }
+  }
   /** Which panels the style sheet does not show, one for each of them */
   const hiddenPanels = ref<boolean[]>([])
   const probePanels = shallowRef<HTMLElement[]>([])
@@ -119,7 +130,7 @@ export function useDashboardColumn(options: ColumnOptions) {
     measureArea()
     if (!isMeasured.value) {
       isTooNarrow.value = false
-      if (!isHeightDecided()) isTooLow.value = false
+      decideHeight(() => false)
       if (!isTooLow.value) hiddenPanels.value = []
       return
     }
@@ -145,12 +156,12 @@ export function useDashboardColumn(options: ColumnOptions) {
         canScroll: canScroll('overflowX'),
       },
     )
-    if (!isHeightDecided()) {
-      const pictures = toValue(options.pictures)
-      isTooLow.value =
+    const pictures = toValue(options.pictures)
+    decideHeight(
+      (isKept) =>
         isLowForFinger.value &&
         isGridTooLow(
-          height.value,
+          grid.parentElement!.clientHeight,
           boxes.map((box, index) => ({
             height: box.height,
             hasPicture: pictures[index] ?? false,
@@ -159,8 +170,9 @@ export function useDashboardColumn(options: ColumnOptions) {
             height: Math.max(grid.scrollHeight, grid.clientHeight),
             canScroll: canScroll('overflowY'),
           },
-        )
-    }
+          isKept,
+        ),
+    )
     hiddenPanels.value = probePanels.value.map(
       (panel) => getComputedStyle(panel).display === 'none',
     )

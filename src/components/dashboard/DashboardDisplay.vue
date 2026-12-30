@@ -39,26 +39,33 @@
         />
       </div>
       <!-- The grid of the style sheet with empty panels, only to measure. It
-           looks the same to its rules: the area, the grid and the panels -->
+           looks the same to its rules: the area, the grid and the panels. Of
+           their content only the toolbar, for rows with the height of that -->
       <div
         v-if="isMeasured"
         class="dashboard-area dashboard-probe"
+        :class="{ 'dashboard-probe--without-slider': !hasSlider }"
         aria-hidden="true"
         inert
       >
         <div ref="probe" class="dashboard-container tw:flex-1 tw:gap-1">
           <UiCard
-            v-for="{ id, gridArea } in places"
+            v-for="{ id, gridArea, hasToolbar } in places"
             :key="id"
             :style="{ gridArea }"
             class="dashboard-panel tw:flex tw:flex-col"
             variant="outlined"
-          />
+          >
+            <div
+              v-if="hasToolbar"
+              class="tw:h-(--ui-toolbar-height) tw:shrink-0"
+            />
+          </UiCard>
         </div>
       </div>
     </div>
     <UiCard
-      v-if="sliderEnabled && combinedDates.length > 0"
+      v-if="hasSlider"
       class="tw:flex-none tw:overflow-visible! tw:rounded-none!"
       variant="flat"
     >
@@ -135,13 +142,16 @@ const {
 } = useDisplayTime(true)
 const { combinedDates } = setupDates()
 const sliderEnabled = true
+const hasSlider = computed(
+  () => sliderEnabled && combinedDates.value.length > 0,
+)
 
 // Provide date data only when the date slider is enabled
 function setupDates() {
   // TODO: Enable the slider based on the dashboard backend
   if (!sliderEnabled) {
     return {
-      combinedDates: [],
+      combinedDates: ref<Date[]>([]),
     }
   }
 
@@ -182,14 +192,27 @@ const { enlargedPanelId, contents, restore } = provideDashboardPanels(
 
 // On a phone the grid of an organisation can make its panels too narrow, or
 // too low when it is on its side
+const pictureTypes = new Set<string>([
+  'charts',
+  'map',
+  'schematic-status-display',
+  'embed-url',
+])
+const toolbarTypes = new Set<string>([
+  'charts',
+  'map',
+  'report',
+  'dynamic-report-display',
+])
 const places = computed(() =>
   (groups.value ?? []).flatMap((group, groupIndex) =>
     (group.elements ?? []).map((element, index) => ({
       id: getPanelId(groupIndex, index),
       gridArea: element.gridTemplateArea,
       hasPicture: (element.items ?? []).some(({ component }) =>
-        ['charts', 'map'].includes(component),
+        pictureTypes.has(component),
       ),
+      hasToolbar: toolbarTypes.has(element.items?.[0]?.component ?? ''),
     })),
   ),
 )
@@ -251,6 +274,15 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   z-index: -1;
   visibility: hidden;
   contain: strict;
+}
+
+/* The dates of the time slider come later than the grid, or not at all. The
+   layout must not change by that, so the grid always counts with the slider:
+   the height of DateTimeSlider and the gap above it */
+.dashboard-probe--without-slider {
+  inset-block-end: calc(
+    var(--ui-control-height) + 34px + max(6px, env(safe-area-inset-bottom, 0px))
+  );
 }
 
 /* Not for a style sheet that is there at once: it would only flash */

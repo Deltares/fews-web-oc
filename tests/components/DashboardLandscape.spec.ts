@@ -94,6 +94,23 @@ async function expectSettled(page: Page) {
   }).toPass()
 }
 
+/** Records in every frame whether the panels are in a grid or in a column */
+const watchLayouts = (page: Page) =>
+  page.addInitScript(() => {
+    const seen = new Set<string>()
+    Object.assign(window, { seen })
+    const look = () => {
+      const element = document.querySelector(
+        '.dashboard-area:not(.dashboard-probe) > .dashboard-container',
+      )
+      if (element) seen.add(getComputedStyle(element).display)
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+const getLayouts = (page: Page) =>
+  page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])
+
 const grid = (columns: number, rows: string, areas: string, more = '') =>
   `.dashboard-container {
     grid-template: ${rows} / repeat(${columns}, 1fr);
@@ -187,6 +204,16 @@ test.describe('with a finger', () => {
       grid(3, '44px 1fr', "'a a a' 'b c d'"),
       true,
     ],
+    [
+      'with a row by its content above another does not',
+      grid(3, 'auto 1fr', "'b b b' 'a c d'"),
+      true,
+    ],
+    [
+      'with a row of the least content above another does not',
+      grid(3, 'min-content 1fr', "'b b b' 'a c d'"),
+      true,
+    ],
   ] as const) {
     test(`a grid ${name}`, async ({ mount, page }) => {
       await mockDashboardWebService(page, { css })
@@ -195,6 +222,97 @@ test.describe('with a finger', () => {
       expect(await isColumn(page)).toBe(expected)
     })
   }
+
+  for (const [name, props] of [
+    ['schematic', { schematic: true }],
+    ['web page', {}],
+  ] as const) {
+    test(`a grid with a low ${name} above a row does not stay`, async ({
+      mount,
+      page,
+    }) => {
+      await mockDashboardWebService(page, {
+        css: grid(3, '44px 1fr', "'d d d' 'a b c'"),
+      })
+      await open(mount, page, [844, 390], { map: false, ...props })
+      await expect.poll(() => isColumn(page)).toBe(true)
+    })
+  }
+
+  const titleAboveRow = grid(3, '44px 1fr', "'b b b' 'a c d'")
+  const twoByTwo = grid(2, '1fr 1fr', "'a b' 'c d'")
+  const slider = (page: Page) =>
+    page.getByRole('button', { name: 'Next time step' })
+
+  // Between the two limits: high enough only as long as there is no slider
+  for (const [css, size] of [
+    [titleAboveRow, [844, 375]],
+    [titleAboveRow, [844, 340]],
+    [titleAboveRow, [932, 370]],
+    [twoByTwo, [900, 490]],
+  ] as const) {
+    test(`a time slider that comes late changes no layout at ${size.join('x')}`, async ({
+      mount,
+      page,
+    }) => {
+      await watchLayouts(page)
+      await mockDashboardWebService(page, { css, slowLayer: 'currents' })
+      await open(mount, page, size)
+      await expect.poll(async () => (await getLayouts(page)).length).toBe(1)
+      await expect(slider(page)).toHaveCount(0)
+      await expectSettled(page)
+      expect(await isColumn(page)).toBe(true)
+      expect(await getLayouts(page)).toEqual(['flex'])
+    })
+  }
+
+  test('a dashboard without a time slider has the layout of one with it', async ({
+    mount,
+    page,
+  }) => {
+    await watchLayouts(page)
+    await mockDashboardWebService(page, { css: twoByTwo })
+    await open(mount, page, [900, 490], { map: false })
+    await page.waitForTimeout(1000)
+    await expect(slider(page)).toHaveCount(0)
+    expect(await getLayouts(page)).toEqual(['flex'])
+  })
+
+  test('the height is measured as the time slider has it', async ({
+    mount,
+    page,
+  }) => {
+    await mockDashboardWebService(page, {
+      css: twoByTwo,
+      slowLayer: 'currents',
+    })
+    await open(mount, page, [844, 390])
+    const probe = page.locator('.dashboard-probe')
+    await expect(slider(page)).toHaveCount(0)
+    const before = (await probe.boundingBox())!.height
+    await expect(slider(page)).toBeVisible()
+    expect((await probe.boundingBox())!.height).toBeCloseTo(before, 0)
+  })
+
+  test('a lower window before the time slider comes is not forgotten', async ({
+    mount,
+    page,
+  }) => {
+    await mockDashboardWebService(page, {
+      css: titleAboveRow,
+      slowLayer: 'currents',
+    })
+    const { resize } = await open(mount, page, [844, 390])
+    await expect(slider(page)).toHaveCount(0)
+    expect(await isColumn(page)).toBe(false)
+    await resize([844, 340])
+    await expectSettled(page)
+    expect(await isColumn(page)).toBe(true)
+    // And it does not go back with the bars of the browser
+    await resize([844, 390])
+    await page.waitForTimeout(150)
+    expect(await isColumn(page)).toBe(true)
+  })
 
   test('a tablet keeps its grid, also with its keyboard open', async ({
     mount,
@@ -267,18 +385,7 @@ test.describe('with a finger', () => {
     mount,
     page,
   }) => {
-    await page.addInitScript(() => {
-      const seen = new Set<string>()
-      Object.assign(window, { seen })
-      const look = () => {
-        const element = document.querySelector(
-          '.dashboard-area:not(.dashboard-probe) > .dashboard-container',
-        )
-        if (element) seen.add(getComputedStyle(element).display)
-        requestAnimationFrame(look)
-      }
-      requestAnimationFrame(look)
-    })
+    await watchLayouts(page)
     await page.reload()
     await mockDashboardWebService(page)
     const { resize } = await open(mount, page, [844, 390])
@@ -297,11 +404,7 @@ test.describe('with a finger', () => {
     // The map is still the same one
     await expect(canvas).toHaveCount(1)
     await expect(canvas).toHaveAttribute('data-same')
-    expect(
-      await page.evaluate(() => [
-        ...(window as unknown as { seen: Set<string> }).seen,
-      ]),
-    ).toEqual(['flex'])
+    expect(await getLayouts(page)).toEqual(['flex'])
   })
 
   test('the same panel is at the top after the phone is turned both ways', async ({
@@ -345,6 +448,7 @@ test.describe('with a finger', () => {
     await mockDashboardWebService(page, { charts: { charts: 1 } })
     const { component } = await open(mount, page, [844, 390])
     await expectSettled(page)
+    expect(await isColumn(page)).toBe(true)
     for (const [index, top] of [
       [0, 40],
       [3, 700],
@@ -355,6 +459,7 @@ test.describe('with a finger', () => {
       const enlarge = cards(page)
         .nth(index)
         .getByRole('button', { name: /^Enlarge / })
+      expect(scroll).toBeGreaterThan(0)
       await enlarge.dispatchEvent('click')
       const large = component.locator('.dashboard-panel--enlarged')
       await expect(large).toHaveCount(1)
@@ -366,6 +471,42 @@ test.describe('with a finger', () => {
       await expect(large).toHaveCount(0)
       await expect.poll(() => getScroll(page)).toBe(scroll)
     }
+  })
+
+  test('a whole chart and the next panel are seen at once where they fit', async ({
+    mount,
+    page,
+  }) => {
+    await mockDashboardWebService(page, { charts: { charts: 1 } })
+    await open(mount, page, [900, 490])
+    await expectSettled(page)
+    const chart = cards(page).first().locator('.chart-v5')
+    await expect(chart).toHaveCount(1)
+    await expectSettled(page)
+    const area = (await dashboard(page).boundingBox())!
+    const box = (await chart.boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(196)
+    expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height)
+    expect((await getBoxes(page))[1].top).toBeLessThanOrEqual(area.height - 16)
+  })
+
+  test('a chart with a legend of more rows is whole below its toolbar', async ({
+    mount,
+    page,
+  }) => {
+    await mockDashboardWebService(page, { charts: { charts: 1 } })
+    await open(mount, page, [390, 460])
+    await expectSettled(page)
+    const chart = cards(page).first().locator('.chart-v5')
+    await expect(chart).toHaveCount(1)
+    await expectSettled(page)
+    // Nothing of it scrolls in its panel, and it fits in the dashboard
+    const area = (await dashboard(page).boundingBox())!
+    const overflow = await chart.evaluate(
+      ({ parentElement: view }) => view!.scrollHeight - view!.clientHeight,
+    )
+    expect(overflow).toBeLessThanOrEqual(1)
+    expect((await chart.boundingBox())!.height).toBeLessThan(area.height)
   })
 
   for (const size of phones) {
