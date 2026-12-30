@@ -3,7 +3,8 @@ import { findCurrentEvent, getDataAlong } from './currentEvent'
 
 type Values = [position: number, value: number | null][]
 
-const events = (values: Values) => values.map(([x, y]) => ({ x, y, flag: '0' }))
+const events = (values: Values) =>
+  values.map(([x, y]) => ({ x, y, flag: '0' as const }))
 const regular: Values = [
   [0, 1],
   [10, 2],
