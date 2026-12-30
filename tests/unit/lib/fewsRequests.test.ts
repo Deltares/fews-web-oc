@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, test } from 'vite-plus/test'
+import { beforeEach, expect, test, vi } from 'vite-plus/test'
 import {
-  isFewsOnOtherOrigin,
-  isFewsRequestWaitingSince,
-  isFewsUrl,
-  noteFewsRequest,
+  fewsRequestTimes,
   forgetFewsRequest,
+  isFewsOnOtherOrigin,
+  isFewsUrl,
+  isHeldBackBy,
+  noteFewsRequest,
 } from '@/lib/requests/fewsRequests'
 import { configManager } from '@/services/application-config'
 
@@ -28,12 +29,35 @@ test('knows the addresses of FEWS', () => {
 test('knows what still waits, but not the request for the time', () => {
   noteFewsRequest('/FewsWebServices/rest/v1/systemtime')
   noteFewsRequest('https://tiles.example.com/1.png')
-  expect(isFewsRequestWaitingSince(Date.now())).toBe(false)
+  expect(fewsRequestTimes()).toEqual([])
 
   noteFewsRequest('/FewsWebServices/wms')
-  expect(isFewsRequestWaitingSince(Date.now())).toBe(true)
-  expect(isFewsRequestWaitingSince(Date.now() - 60_000)).toBe(false)
+  expect(fewsRequestTimes()).toHaveLength(1)
 
   forgetFewsRequest('http://localhost:3000/FewsWebServices/wms')
-  expect(isFewsRequestWaitingSince(Date.now())).toBe(false)
+  expect(fewsRequestTimes()).toEqual([])
+})
+
+test('forgets an aborted request, not a later one of the same URL', () => {
+  vi.useFakeTimers()
+  const forget = noteFewsRequest('/FewsWebServices/wms')
+  vi.advanceTimersByTime(10)
+  const forgetLater = noteFewsRequest('/FewsWebServices/wms')
+
+  forget()
+  expect(fewsRequestTimes()).toHaveLength(1)
+  forgetLater()
+  expect(fewsRequestTimes()).toEqual([])
+  vi.useRealTimers()
+})
+
+test.each([
+  ['nothing', [], false],
+  ['a request of a moment ago', [1], true],
+  ['one of 3 minutes ago', [180], false],
+  ['as many as fill the connections', [180, 180, 180, 180, 180, 180], true],
+  ['as many that are too old', [400, 400, 400, 400, 400, 400], false],
+])('can be held back by %s', (_, secondsAgo, expected) => {
+  const sentTimes = secondsAgo.map((seconds) => Date.now() - seconds * 1000)
+  expect(isHeldBackBy(sentTimes)).toBe(expected)
 })

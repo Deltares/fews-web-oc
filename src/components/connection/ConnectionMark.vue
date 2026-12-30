@@ -1,12 +1,12 @@
 <template>
   <!-- The mark goes with the focus in it, so look before it does -->
   <div v-if="since" ref="mark" class="tw:flex tw:items-center">
-    <UiPopover :title="fullText" align="end" max-width="18rem">
+    <UiPopover :title="text" align="end" max-width="18rem">
       <template #activator="{ props: activatorProps }">
         <UiButton
           v-bind="activatorProps"
           class="tw:px-1!"
-          :title="fullText"
+          :title="text"
           data-testid="connection-mark"
         >
           <!-- Two elements: where the bar gives the warning the colour of its
@@ -23,9 +23,9 @@
                 aria-hidden="true"
                 class="tw:tabular-nums tw:max-lg:hidden"
                 :class="isShort && 'tw:hidden'"
-                >{{ barText }}</span
+                >{{ text }}</span
               >
-              <span class="tw:sr-only">{{ fullText }}</span>
+              <span class="tw:sr-only">{{ text }}</span>
             </span>
           </span>
         </UiButton>
@@ -72,16 +72,13 @@ const time = computed(() => {
   )
   return d(since.value, isSameDay ? 'time' : 'shortDateTime')
 })
-const barText = computed(() => t('connection.lost', { time: time.value }))
-/**
- * For another origin the browser does not tell a lost connection from a
- * refused request, such as with an expired login, unless the network is gone
- */
-const fullText = computed(() =>
-  isOnline.value && isFewsOnOtherOrigin()
-    ? t('connection.unreachable', { time: time.value })
-    : barText.value,
-)
+// For another origin the browser does not tell a lost connection from a
+// refused request, such as with an expired login, unless the network is gone
+const text = computed(() => {
+  const isUnsure = isOnline.value && isFewsOnOtherOrigin()
+  const key = isUnsure ? 'connection.unreachable' : 'connection.lost'
+  return t(key, { time: time.value })
+})
 
 // The text is only in the bar while the whole bar fits with it
 const isShort = ref(false)
@@ -89,7 +86,8 @@ const mark = useTemplateRef('mark')
 const bar = () => mark.value?.closest('header')
 
 function isClipped(element: Element) {
-  return element.scrollWidth > element.clientWidth
+  // Both are rounded, so they can differ by 1 px when all fits
+  return element.scrollWidth - element.clientWidth > 1
 }
 
 async function fitText() {
@@ -102,7 +100,7 @@ async function fitText() {
 }
 
 const { width } = useBreakpoints()
-watch([barText, width], fitText, { flush: 'post' })
+watch([text, width], fitText, { flush: 'post' })
 // What else is in the bar changes too, such as the views and the period
 useMutationObserver(bar, fitText, {
   childList: true,
@@ -115,7 +113,7 @@ prepareAnnouncements(document)
 watch(
   () => !!since.value,
   (isLost) => {
-    announce(isLost ? fullText.value : t('connection.restored'))
+    announce(isLost ? text.value : t('connection.restored'))
     if (!isLost && mark.value?.contains(document.activeElement)) {
       const main = document.getElementById('main')
       main?.setAttribute('tabindex', '-1')

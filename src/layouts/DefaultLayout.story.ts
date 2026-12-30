@@ -180,15 +180,17 @@ export const Page = defineComponent({
     late: { type: Boolean, default: false },
     /** A FEWS of the test, for the time and the requests of the button */
     fews: { type: String, default: undefined },
+    /** How many slow requests the button sends */
+    images: { type: Number, default: 8 },
   },
   setup(props) {
     if (props.fews) {
       configManager.update({ VITE_FEWS_WEBSERVICES_URL: props.fews })
     }
     // As the providers send theirs
-    const loadImages = async () => {
+    const loadImages = () => {
       const transform = createTransformRequestFn()
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < props.images; i++) {
         const request = new Request(`${props.fews}/slow?image=${i}`)
         void transform(request)
           .then(fetch)

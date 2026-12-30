@@ -18,11 +18,12 @@ export interface Silence {
  * request got one meanwhile.
  *
  * @param retry asks FEWS again, without following a redirect
- * @param isWaitingSince whether a request of then still waits for an answer
+ * @param isHeldBackSince whether requests of then, which still wait, can be why
+ * a later one has no answer
  */
 export function createConnectionState(
   retry: () => Promise<unknown>,
-  isWaitingSince: (time: number) => boolean,
+  isHeldBackSince: (time: number) => boolean,
 ) {
   const isLost = ref(false)
   /** When FEWS last answered any request, on the clock of this computer */
@@ -32,6 +33,8 @@ export function createConnectionState(
     | undefined
   let retries = 0
   let timer: ReturnType<typeof setTimeout> | undefined
+  // Then a request that was on its way does not start the retries again
+  let isStopped = false
 
   function reset() {
     clearTimeout(timer)
@@ -57,6 +60,7 @@ export function createConnectionState(
   }
 
   function unanswered({ askedAt, hasFailed, isRetry }: Silence) {
+    if (isStopped) return
     // FEWS answered something else since it was asked
     if (lastContact.value !== undefined && lastContact.value > askedAt) return
     if (!silence) {
@@ -70,10 +74,19 @@ export function createConnectionState(
     if (!isRetry || askedAt < silence.gaveUpAt) return
     // Requests from before the silence that still wait may be what holds up the
     // request for the time, when it was the app that gave it up
-    if (silence.hasFailed || !isWaitingSince(silence.askedAt)) {
+    if (silence.hasFailed || !isHeldBackSince(silence.askedAt)) {
       isLost.value = true
     }
   }
 
-  return { isLost, lastContact, contact, unanswered, stop: reset }
+  function start() {
+    isStopped = false
+  }
+
+  function stop() {
+    isStopped = true
+    reset()
+  }
+
+  return { isLost, lastContact, contact, unanswered, start, stop }
 }

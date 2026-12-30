@@ -25,15 +25,18 @@ export interface FetchSystemTimeOptions {
    * server, and following that there fails as if there is no connection.
    */
   keepRedirect?: boolean
+  /** How long the answer may take */
+  limitMs?: number
 }
 
 export async function fetchFewsIsoTimestamp({
   keepRedirect = false,
+  limitMs = RESYNC_INTERVAL_MS,
 }: FetchSystemTimeOptions = {}): Promise<Date> {
   const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 
-  // Given up when the next one is asked, so requests without an answer do not
-  // pile up and take the connections to FEWS. The limit also covers the wait
+  // Given up when the next one is asked at the latest, so requests without an
+  // answer do not pile up and take the connections to FEWS. The limit also covers the wait
   // for the headers of the request, such as a token.
   const controller = new AbortController()
   let giveUp: ReturnType<typeof setTimeout> | undefined
@@ -41,7 +44,7 @@ export async function fetchFewsIsoTimestamp({
     giveUp = setTimeout(() => {
       controller.abort()
       reject(new Error('No answer'))
-    }, RESYNC_INTERVAL_MS)
+    }, limitMs)
   })
   let isSent = false
   try {

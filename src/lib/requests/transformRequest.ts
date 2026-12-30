@@ -15,11 +15,16 @@ export function createTransformRequestFn(
       disablePermissionExcludes: options?.disablePermissionExcludes,
     })
     const headers = mergeHeaders(request.headers, additionalHeaders)
-    noteFewsRequest(request.url)
-    return new Request(request, {
+    const sent = new Request(request, {
       headers,
       signal: options?.controller?.signal,
     })
+    // Not one that was aborted while the headers were asked, which never leaves
+    if (!sent.signal.aborted) {
+      const forget = noteFewsRequest(sent.url)
+      sent.signal.addEventListener('abort', forget, { once: true })
+    }
+    return sent
   }
 }
 

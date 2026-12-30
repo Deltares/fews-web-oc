@@ -7,6 +7,10 @@ import { configManager } from '@/services/application-config'
 
 /** Longer than a browser waits for an answer, so it is not coming */
 const WAIT_LIMIT_MS = 5 * 60_000
+/** How long a few requests that wait can say that FEWS may just be slow */
+const HOLD_LIMIT_MS = 2 * 60_000
+/** How many requests a browser sends to one server at once, over HTTP/1.1 */
+const CONNECTIONS = 6
 
 /** When each request without an answer was sent, by URL */
 const sent = new Map<string, number>()
@@ -40,12 +44,22 @@ function forgetOld() {
   }
 }
 
-/** A request is about to be sent */
-export function noteFewsRequest(url: string) {
-  if (!isFewsUrl(url) || isTimeRequest(url)) return
+/**
+ * A request is about to be sent.
+ *
+ * @returns forgets it again, for one that is aborted
+ */
+export function noteFewsRequest(url: string): () => void {
+  if (!isFewsUrl(url) || isTimeRequest(url)) return () => {}
   forgetOld()
+  const href = new URL(url, location.href).href
   // oxlint-disable-next-line weboc/no-computer-clock -- how long a request waits, not a time of the data
-  sent.set(new URL(url, location.href).href, Date.now())
+  const sentAt = Date.now()
+  sent.set(href, sentAt)
+  return () => {
+    // Not one of the same URL that was sent later
+    if (sent.get(href) === sentAt) sent.delete(href)
+  }
 }
 
 /** It was answered, or it failed */
@@ -53,8 +67,22 @@ export function forgetFewsRequest(url: string) {
   sent.delete(url)
 }
 
-/** Whether a request sent at or before `time` still waits for its answer */
-export function isFewsRequestWaitingSince(time: number): boolean {
+/** When the requests that still wait for their answer were sent */
+export function fewsRequestTimes(): number[] {
   forgetOld()
-  return [...sent.values()].some((sentAt) => sentAt <= time)
+  return [...sent.values()]
+}
+
+/**
+ * Whether requests that wait, sent at `sentTimes`, can be why a later request
+ * has no answer. As many as fill the connections of the browser keep it from
+ * being sent. A few only say that FEWS may be slow, and not for ever.
+ */
+export function isHeldBackBy(sentTimes: readonly number[]): boolean {
+  // oxlint-disable-next-line weboc/no-computer-clock -- how long a request waits, not a time of the data
+  const now = Date.now()
+  const waits = sentTimes.map((sentAt) => now - sentAt)
+  const waiting = waits.filter((wait) => wait <= WAIT_LIMIT_MS)
+  if (waiting.length >= CONNECTIONS) return true
+  return waiting.some((wait) => wait < HOLD_LIMIT_MS)
 }

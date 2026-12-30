@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { announcer, recordAnnouncements } from './announcements'
 import { expectNoViolations } from './axe'
 
 const story = 'layouts/DefaultLayout/Page'
@@ -13,23 +14,6 @@ test.use({ timezoneId: 'Europe/Amsterdam', locale: 'en-GB' })
 const mark = (page: Page) => page.getByTestId('connection-mark')
 const more = (page: Page) =>
   page.getByRole('button', { name: 'More', exact: true })
-const announcer = (page: Page) =>
-  page.locator('[data-ui-sdk-announcer][aria-live="polite"]')
-
-/** Every text the live region has had, as a screen reader says it */
-async function recordAnnouncements(page: Page) {
-  await expect(announcer(page)).toBeAttached()
-  await page.evaluate(() => {
-    const said: string[] = []
-    Object.assign(window, { said })
-    const region = document.querySelector('[data-ui-sdk-announcer=""]')!
-    new MutationObserver(() => {
-      if (region.textContent) said.push(region.textContent)
-    }).observe(region, { childList: true, characterData: true, subtree: true })
-  })
-  return () =>
-    page.evaluate(() => (window as unknown as { said: string[] }).said)
-}
 
 /** The requests to FEWS, of which the network can be taken away */
 async function mockFews(
@@ -136,6 +120,21 @@ test('is an icon on a narrow header, with the rest behind a tap', async ({
   await expect(popover.getByRole('button', { name: 'Try again' })).toBeVisible()
 })
 
+test('shows that it is busy while it tries again', async ({ mount, page }) => {
+  await page.setViewportSize(desktop)
+  const network = await mockFews(page)
+  await mount(story)
+  await loseConnection(page, network)
+  await mark(page).click()
+  const retry = page.getByRole('dialog').getByRole('button')
+  // No answer comes
+  await page.route('**/systemtime*', () => {})
+
+  await retry.click()
+
+  await expect(retry).toHaveAttribute('aria-busy', 'true')
+})
+
 test('says it in German too', async ({ mount, page }) => {
   await page.setViewportSize(desktop)
   const network = await mockFews(page)
@@ -209,6 +208,23 @@ test.describe('the button of the menu on a phone', () => {
     })
   }
 
+  test('shows the mark of the thresholds on a light phone', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize(phone)
+    await mockFews(page)
+    await mount(story)
+
+    const dot = page.locator('header [data-mark]')
+    await expect(dot).toBeVisible()
+    const [text, background] = await dot.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return [style.color, style.backgroundColor]
+    })
+    expect(text).not.toBe(background)
+  })
+
   test('says that a status is not known, without announcing it', async ({
     mount,
     page,
@@ -263,7 +279,8 @@ for (const [color, rgb] of [
 test.describe('the classic layout on a touch screen, in German', () => {
   test.use({ hasTouch: true, isMobile: true })
 
-  for (const width of [1024, 1180, 1366, 1920]) {
+  // At 1150 px the rounded widths of the views differ by 1 px while all fits
+  for (const width of [1024, 1150, 1180, 1366, 1920]) {
     test(`keeps the views clear of the mark at ${width} px`, async ({
       mount,
       page,
@@ -282,7 +299,7 @@ test.describe('the classic layout on a touch screen, in German', () => {
       const views = page.locator('.app-bar-node-controls')
       await expect
         .poll(() => views.evaluate((e) => e.scrollWidth - e.clientWidth))
-        .toBeLessThanOrEqual(0)
+        .toBeLessThanOrEqual(1)
       const left = (await mark(page).boundingBox())!.x
       for (const link of await views.getByRole('link').all()) {
         const box = (await link.boundingBox())!

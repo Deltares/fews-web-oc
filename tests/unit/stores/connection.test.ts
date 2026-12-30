@@ -12,19 +12,18 @@ type Answer = 'time' | SystemTimeError['failure'] | 'hangs'
 let answer: Answer = 'time'
 /** How a check that does not follow redirects is answered, when not as `answer` */
 let retryAnswer: Answer | undefined
-/** What is asked and has no answer yet */
-let pending: ((error: Error) => void)[] = []
+/** Gives what is asked and hangs its answer */
+let answers: (() => void)[] = []
 const asked = vi.fn()
 
 vi.mock('@/services/system-time', () => ({
   systemTimeAuthority: {
-    syncFromBackend: async (options?: { keepRedirect: boolean }) => {
+    syncFromBackend: async (options?: { keepRedirect?: boolean }) => {
       asked(options)
       const given = (options?.keepRedirect && retryAnswer) || answer
       if (given === 'hangs') {
-        await new Promise((_, reject) => pending.push(reject))
-      }
-      if (given !== 'time') {
+        await new Promise<void>((resolve) => answers.push(resolve))
+      } else if (given !== 'time') {
         throw new SystemTimeError('failed', given as 'failed')
       }
       return { systemTime: new Date(), fetchedAtClientMs: Date.now() }
@@ -42,6 +41,10 @@ vi.mock('@deltares/fews-web-oc-composables', () => ({
 }))
 
 const fews = 'http://localhost:3000/fews'
+/** What a retry asks: less time than a request in turn */
+const retry = { keepRedirect: true, limitMs: 30_000 }
+/** An answer of another origin without Timing-Allow-Origin */
+const noSizes = { transferSize: 0, encodedBodySize: 0 }
 let observers: PerformanceObserverCallback[] = []
 
 class FakeObserver {
@@ -121,7 +124,7 @@ describe('no connection with FEWS', () => {
     retryAnswer = undefined
     shared.value = []
     observers = []
-    pending = []
+    answers = []
     asked.mockClear()
     pinia = createPinia()
     setActivePinia(pinia)
@@ -148,7 +151,7 @@ describe('no connection with FEWS', () => {
     await advance(4_999)
     expect(asked).toHaveBeenCalledTimes(2)
     await advance(1)
-    expect(asked).toHaveBeenLastCalledWith({ keepRedirect: true })
+    expect(asked).toHaveBeenLastCalledWith(retry)
     // The time of the last answer, not of the failure
     expect(store.noConnectionSince).toEqual(start)
   })
@@ -196,7 +199,7 @@ describe('no connection with FEWS', () => {
     await advance(4_999)
     expect(asked).not.toHaveBeenCalled()
     await advance(1)
-    expect(asked).toHaveBeenCalledWith({ keepRedirect: true })
+    expect(asked).toHaveBeenCalledWith(retry)
     expect(store.noConnectionSince).toEqual(start)
   })
 
@@ -248,7 +251,6 @@ describe('no connection with FEWS', () => {
   it.each([
     ['an error status', { responseStatus: 503 }],
     ['an answer that WebKit lists', { responseStatus: undefined }],
-    ['an answer of another origin', { transferSize: 0, encodedBodySize: 0 }],
   ])('takes %s to another request as contact', async (_, entry) => {
     const store = await connectedStore()
     answer = 'failed'
@@ -274,6 +276,62 @@ describe('no connection with FEWS', () => {
     ended(url, entry)
 
     expect(store.noConnectionSince).toEqual(start)
+  })
+
+  it('takes an answer without sizes as contact before the mark', async () => {
+    const store = await connectedStore()
+    answer = 'timedOut'
+    for (let i = 0; i < 40; i++) {
+      await advance(4_000)
+      ended(`${fews}/wms?i=${i}`, noSizes)
+      expect(store.noConnectionSince).toBeUndefined()
+    }
+  })
+
+  it('only asks for the time after an unclear answer, with the mark', async () => {
+    const store = await connectedStore()
+    answer = 'failed'
+    await advance(72_000)
+    asked.mockClear()
+
+    // It may be the cache of the browser
+    ended(`${fews}/wms`, noSizes)
+    await advance(0)
+    expect(asked).toHaveBeenCalledTimes(1)
+    expect(store.noConnectionSince).toEqual(start)
+
+    // Not for each of them
+    ended(`${fews}/wms`, noSizes)
+    expect(asked).toHaveBeenCalledTimes(1)
+
+    answer = 'time'
+    await advance(5_000)
+    ended(`${fews}/wms`, noSizes)
+    await advance(0)
+    expect(store.noConnectionSince).toBeUndefined()
+  })
+
+  it('gives a retry more time when FEWS is slow to answer', async () => {
+    const store = await connectedStore()
+    await advance(65_000)
+    answer = 'hangs'
+    // An answer that takes 40 s
+    void store.checkConnection()
+    await advance(40_000)
+    answer = 'time'
+    for (const resolve of answers.splice(0)) resolve()
+    await advance(0)
+    answer = 'failed'
+    window.dispatchEvent(new Event('offline'))
+    await advance(0)
+    asked.mockClear()
+
+    await advance(5_000)
+
+    expect(asked).toHaveBeenCalledWith({
+      keepRedirect: true,
+      limitMs: 60_000,
+    })
   })
 
   it('says since the last contact, and asks the time when it is back', async () => {
@@ -325,14 +383,27 @@ describe('no connection with FEWS', () => {
       expect(store.noConnectionSince).toBeDefined()
     })
 
-    it('is not lost while a request of the composables waits', async () => {
+    it('waits for a few requests for 2 minutes at most', async () => {
       const store = await connectedStore()
       shared.value = [{ startedAt: Date.now() }]
       answer = 'timedOut'
 
-      await advance(200_000)
-
+      await advance(115_000)
       expect(store.noConnectionSince).toBeUndefined()
+      await advance(30_000)
+      expect(store.noConnectionSince).toBeDefined()
+    })
+
+    it('waits for longer when they fill the connections', async () => {
+      const store = await connectedStore()
+      shared.value = [{ startedAt: Date.now() }]
+      for (let i = 0; i < 5; i++) noteFewsRequest(`${map}&i=${i}`)
+      answer = 'timedOut'
+
+      await advance(295_000)
+      expect(store.noConnectionSince).toBeUndefined()
+      await advance(60_000)
+      expect(store.noConnectionSince).toBeDefined()
     })
 
     it('does not wait for a request that was sent later', async () => {
@@ -355,18 +426,6 @@ describe('no connection with FEWS', () => {
 
       await advance(65_000)
 
-      expect(store.noConnectionSince).toBeDefined()
-    })
-
-    it('gives up on a request that waits for more than 5 minutes', async () => {
-      const store = await connectedStore()
-      noteFewsRequest(map)
-      await advance(10)
-      answer = 'timedOut'
-
-      await advance(299_000)
-      expect(store.noConnectionSince).toBeUndefined()
-      await advance(60_000)
       expect(store.noConnectionSince).toBeDefined()
     })
   })
@@ -441,7 +500,7 @@ describe('no connection with FEWS', () => {
     setVisibility('visible')
     await advance(0)
     expect(asked).toHaveBeenCalledTimes(2)
-    expect(asked).toHaveBeenLastCalledWith({ keepRedirect: false })
+    expect(asked).toHaveBeenLastCalledWith({})
 
     // Not again for a short look elsewhere
     setVisibility('visible')

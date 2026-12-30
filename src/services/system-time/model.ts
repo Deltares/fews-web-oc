@@ -2,6 +2,8 @@
 export const RESYNC_INTERVAL_MS = 60_000
 /** How long after a request without an answer FEWS is asked again */
 export const RETRY_MS = 5_000
+/** How long the answer to a retry may take */
+export const RETRY_LIMIT_MS = 30_000
 /** And after each following one; the last stays */
 export const RETRY_STEPS_MS = [RETRY_MS, 10_000, 20_000, 30_000]
 /** Over how long the pages spread what they ask after a lost connection */
