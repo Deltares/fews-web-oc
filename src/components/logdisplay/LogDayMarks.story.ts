@@ -1,9 +1,18 @@
-import type { LogsDisplay } from '@deltares/fews-pi-requests'
+import type {
+  ForecasterNoteGroup,
+  LogsDisplay,
+} from '@deltares/fews-pi-requests'
 import { defineComponent, h, type Component } from 'vue'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 import LogDisplayComponent from './LogDisplayComponent.vue'
 import LogSidePanelComponent from './LogSidePanelComponent.vue'
 import { mockFewsRequests } from '@/components/general/storyRequests'
+
+declare global {
+  interface Window {
+    acknowledgeErrors?: () => void
+  }
+}
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000
 
@@ -75,6 +84,86 @@ export const LevelsSidePanel = storyOf(
   'flex-direction: column; width: 320px; height: 640px',
   levelLogs,
 )
+
+/** Its errors are acknowledged once the test asks, shown after a refresh */
+export const RefreshSidePanel = defineComponent({
+  props: frameProps,
+  setup(props) {
+    let acknowledged = false
+    window.acknowledgeErrors = () => (acknowledged = true)
+    mockFewsRequests(() => ({
+      logs: levelLogs.map((log) => ({
+        ...log,
+        eventAcknowledged: acknowledged && log.level === 'ERROR',
+      })),
+      taskRuns: [],
+      workflows: [],
+    }))
+    return () =>
+      frame(props as FrameProps, () =>
+        h(
+          'div',
+          {
+            style:
+              'display: flex; flex-direction: column; width: 320px; height: 640px',
+          },
+          [
+            h(LogSidePanelComponent, {
+              logDisplay,
+              noteGroup: undefined,
+              taskRunId: undefined,
+            }),
+          ],
+        ),
+      )
+  },
+})
+
+/** Manual messages, of which the newest errors are acknowledged */
+export const Acknowledged = defineComponent({
+  props: frameProps,
+  setup(props) {
+    // Today's error and warning and one of yesterday are acknowledged
+    const messages = logs.slice(0, 24).map((log, i) => ({
+      ...log,
+      user: 'Forecaster',
+      level: [1, 10, 18].includes(i) ? 'ERROR' : i === 3 ? 'WARN' : 'INFO',
+      eventAcknowledged: [1, 3, 10].includes(i),
+    }))
+    mockFewsRequests(() => ({ logs: messages, taskRuns: [], workflows: [] }))
+    const manual = {
+      id: 'logs',
+      name: 'Logs',
+      manualLog: { noteGroupId: 'notes' },
+    } as unknown as LogsDisplay
+    const noteGroup = {
+      id: 'notes',
+      name: 'Notes',
+      note: {
+        eventCodeId: 'note',
+        maxNumberOfLines: 5,
+        maxNumberOfCharactersInLine: 80,
+      },
+    } as unknown as ForecasterNoteGroup
+    return () =>
+      frame(props as FrameProps, () =>
+        h(
+          'div',
+          {
+            style:
+              'display: flex; flex-direction: column; width: 320px; height: 640px',
+          },
+          [
+            h(LogSidePanelComponent, {
+              logDisplay: manual,
+              noteGroup,
+              taskRunId: undefined,
+            }),
+          ],
+        ),
+      )
+  },
+})
 
 /** One day that fits few rows: marks only for its critical message */
 export const OneDay = storyOf(

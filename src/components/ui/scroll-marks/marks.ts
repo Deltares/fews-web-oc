@@ -17,8 +17,8 @@ export interface UiScrollSection {
   /** The colour token of the mark, such as `warning` or `error` @default 'muted' */
   color?: UiIconColor
   /**
-   * Longer and thicker than the other marks, also while it is not pointed
-   * at: for a section to look at, so that not only its colour tells
+   * Longer than the other marks, also while it is not pointed at, and for a
+   * section thicker too: for one to look at, so that not only its colour tells
    */
   strong?: boolean
   /**
@@ -28,15 +28,16 @@ export interface UiScrollSection {
   long?: boolean
   /**
    * Set for a mark of a place within a section, such as a message to look at,
-   * rather than the start of one. The previous and next buttons and the name
-   * of the section on touch skip it.
+   * rather than the start of one. Its line is thin, also when it is strong.
+   * The previous and next buttons and the name of the section on touch skip it.
    */
   place?: {
     /** How many rows it covers, from `index` */
     rows: number
     /**
-     * When not all marks fit, these go before the sections, all of them or
-     * none; other places go after the sections, from the start of the list
+     * When not all marks fit but all of these do, they go before the sections,
+     * else after them; other places go last. Of places that do not all fit,
+     * those at the start of the list are taken.
      */
     first?: boolean
   }
@@ -57,30 +58,29 @@ export interface UiScrollMarksList {
 
 /**
  * At most `max` of the sections and places, in the order of the list. The one
- * with the id `keep` is always among them. Places that go first come next, all
- * of them or, without room for all, none of any place. Then the sections with
- * a higher priority; of a priority that does not fit as a whole, an even
- * spread is taken. Room that is left goes to the other places.
- *
- * Set `leftOut` when the places that go first were left out before: they come
- * back only with room for one more, so that the choice does not go back and
- * forth while a list at the limit gets new rows and drops old ones.
+ * with the id `keep` is always among them. When not all fit: the places that
+ * go first if there is room for all of them; then the sections with a higher
+ * priority, and of a priority that does not fit as a whole an even spread;
+ * then places from the start of the list, those that go first before others.
  */
 export function pickMarks(
   sections: readonly UiScrollSection[],
   max: number,
   keep?: string | null,
-  leftOut = false,
 ): UiScrollSection[] {
-  const first = sections.filter(({ place }) => place?.first)
-  const spare = leftOut && first.length > 0 ? 1 : 0
-  if (sections.length <= max && spare === 0) return [...sections]
+  if (sections.length <= max) return [...sections]
   const kept = sections.filter(({ id }) => id === keep)
   const marks = new Set(kept.slice(0, Math.max(max, 0)))
   const room = () => Math.max(max - marks.size, 0)
   const isNew = (section: UiScrollSection) => !marks.has(section)
-  const firstFit = first.filter(isNew).length + spare <= room()
-  if (firstFit) for (const section of first) marks.add(section)
+  const takeFromStart = (candidates: UiScrollSection[]) => {
+    for (const section of candidates.filter(isNew).slice(0, room())) {
+      marks.add(section)
+    }
+  }
+
+  const first = sections.filter(({ place }) => place?.first)
+  if (first.filter(isNew).length <= room()) takeFromStart(first)
 
   const starts = sections.filter((s) => !s.place && isNew(s))
   const priorities = new Set(starts.map(({ priority }) => priority ?? 0))
@@ -92,10 +92,9 @@ export function pickMarks(
     }
   }
 
-  if (firstFit) {
-    const rest = sections.filter((s) => s.place && !s.place.first && isNew(s))
-    for (const section of rest.slice(0, room())) marks.add(section)
-  }
+  // Those that did not all fit fill the room, so then no others follow
+  takeFromStart(first)
+  takeFromStart(sections.filter((s) => s.place && !s.place.first))
   return sections.filter((section) => marks.has(section))
 }
 

@@ -42,7 +42,8 @@
           :data-strong="mark.strong ? '' : undefined"
           :class="[
             lineClasses,
-            mark.strong ? 'tw:h-1 tw:opacity-100' : 'tw:h-0.5 tw:opacity-40',
+            mark.strong && !mark.place ? 'tw:h-1' : 'tw:h-0.5',
+            mark.strong ? 'tw:opacity-100' : 'tw:opacity-40',
             lineWidth(position, mark),
           ]"
           :style="{ background: markColor(mark) }"
@@ -108,9 +109,11 @@
  */
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   ref,
   useTemplateRef,
+  watch,
   watchEffect,
 } from 'vue'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
@@ -199,8 +202,6 @@ const height = computed(() =>
 
 /** The mark with focus stays while others change: focus must not be lost */
 const focused = ref<string | null>(null)
-/** Whether the places that go first had no room, the last time */
-let leftOut = false
 const marks = computed<UiScrollSection[]>((previous) => {
   // A list that is hidden has no height: its marks stay for when it is shown
   if (props.list && scrollerHeight.value <= 0 && previous) return previous
@@ -209,10 +210,18 @@ const marks = computed<UiScrollSection[]>((previous) => {
     return []
   if (props.sections.length < 2) return []
   const max = Math.floor((height.value - 2 * stepHeight) / markHeight)
-  const picked = pickMarks(props.sections, max, focused.value, leftOut)
-  const chosen = new Set(picked)
-  leftOut = props.sections.some((s) => s.place?.first && !chosen.has(s))
-  return picked
+  return pickMarks(props.sections, Math.max(max, 0), focused.value)
+})
+
+// The mark with focus can go, such as that of messages that are no longer
+// listed: the nearest one gets the focus, else it would drop to the page
+watch(marks, async (now, before) => {
+  const gone = before.find(({ id }) => id === focused.value)
+  if (!gone || now.length === 0 || now.some(({ id }) => id === gone.id)) return
+  const distance = ({ index }: UiScrollSection) => Math.abs(index - gone.index)
+  const nearest = now.reduce((a, b) => (distance(b) < distance(a) ? b : a))
+  await nextTick()
+  markButtons()[now.indexOf(nearest)]?.focus()
 })
 
 watchEffect(() => {
@@ -398,7 +407,11 @@ function onKeydown(event: KeyboardEvent) {
   const position = rovingIndex(tabStop.value, marks.value.length, event.key)
   if (position === null) return
   event.preventDefault()
-  root.value?.querySelectorAll<HTMLElement>('[data-mark]')[position]?.focus()
+  markButtons()[position]?.focus()
+}
+
+function markButtons(): HTMLElement[] {
+  return [...(root.value?.querySelectorAll<HTMLElement>('[data-mark]') ?? [])]
 }
 
 // The marks lie over the scroller, not in it. A wheel may count in lines or

@@ -41,9 +41,11 @@ function colorOf(levels: LevelCounts): MarkColor | undefined {
   return worst && (levelToColor(worst) as MarkColor)
 }
 
+/** The marked levels of messages; an acknowledged one asks for no look */
 function levelsOf(logs: readonly LogMessage[]): LevelCounts {
   const levels = noLevels()
   for (const log of logs) {
+    if (log.eventAcknowledged) continue
     const level = logToLevel(log)
     if ((markedLevels as readonly string[]).includes(level)) {
       levels[level as MarkedLevel]++
@@ -121,8 +123,8 @@ function looks(color: MarkColor | undefined) {
 /**
  * The marks along a list of logs, for UiScrollMarks: one for each day, its
  * date separator, and one where there are critical or warning messages. A
- * mark has the colour of the worst of its messages; critical ones are also
- * longer than warnings.
+ * mark has the colour of the worst of its messages that are not acknowledged;
+ * critical ones are also longer than warnings.
  */
 export function useDaySections(
   items: MaybeRefOrGetter<readonly VirtualScrollItem[]>,

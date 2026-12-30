@@ -74,18 +74,20 @@ describe('pickMarks with places', () => {
     expect(indexes(pickMarks(all, 2))).toEqual([2, 12])
   })
 
-  it('has only sections when the first places do not fit', () => {
+  it('keeps the sections and fills up with first places from the top', () => {
     expect(indexes(pickMarks(all, 1))).toEqual([0])
-    const crowded = [...all, place(22, true), place(23, true)]
+    // Five that go first
+    const more = [22, 23, 24].map((index) => place(index, true))
+    const crowded = [...all, ...more]
     expect(indexes(pickMarks(crowded, 3))).toEqual([0, 10, 20])
-    expect(indexes(pickMarks(crowded, 3, 'place-12'))).toEqual([0, 10, 12])
+    expect(indexes(pickMarks(crowded, 4))).toEqual([0, 2, 10, 20])
+    expect(indexes(pickMarks(crowded, 4, 'place-24'))).toEqual([0, 10, 20, 24])
   })
 
-  it('takes first places that were left out back with room to spare', () => {
-    const two = [days[0], place(1, true), place(2, true)]
-    expect(indexes(pickMarks(two, 2, null, true))).toEqual([0])
-    expect(indexes(pickMarks(two, 3, null, true))).toEqual([0, 1, 2])
-    expect(indexes(pickMarks(days, 3, null, true))).toEqual([0, 10, 20])
+  it('has a day and its newest errors when the errors do not all fit', () => {
+    const errors = Array.from({ length: 36 }, (_, i) => place(i + 1, true))
+    const picked = indexes(pickMarks([section(0), ...errors], 35))
+    expect(picked).toEqual(Array.from({ length: 35 }, (_, i) => i))
   })
 })
 

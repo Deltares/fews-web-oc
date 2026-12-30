@@ -124,7 +124,7 @@
             </template>
           </UiVirtualList>
           <UiScrollMarks
-            aria-label="Days"
+            :aria-label="t('logDisplay.marks')"
             :sections="daySections"
             :list="logList"
           />

@@ -1066,6 +1066,7 @@
     "deleteMessage": "Delete message",
     "deleteConfirmation": "Delete this message?",
     "logCount": "{count} message | {count} messages",
+    "marks": "Days and messages",
     "markCount": {
       "CRITICAL": "{count} critical",
       "ERROR": "{count} error | {count} errors",

@@ -5,7 +5,7 @@ for (const story of ['Display', 'SidePanel']) {
     const component = await mount(`components/logdisplay/LogDayMarks/${story}`)
     const list = component.locator('[data-name="ui-virtual-list"]')
     const marks = component
-      .getByRole('navigation', { name: 'Days' })
+      .getByRole('navigation', { name: 'Days and messages' })
       .locator('[data-mark]')
     await expect(marks).toHaveCount(5)
 
@@ -38,13 +38,15 @@ test('Display: the logs are at most 1100px wide', async ({ mount, page }) => {
   await expect(rows).toHaveCSS('width', '1100px')
   // The marks stay at the edge of the list
   const list = component.locator('[data-name="ui-virtual-list"]')
-  const marks = component.getByRole('navigation', { name: 'Days' })
+  const marks = component.getByRole('navigation', { name: 'Days and messages' })
   const listBox = (await list.boundingBox())!
   expect((await marks.boundingBox())!.x).toBeCloseTo(listBox.x, 0)
 })
 
 const marksOf = (component: Locator) =>
-  component.getByRole('navigation', { name: 'Days' }).locator('[data-mark]')
+  component
+    .getByRole('navigation', { name: 'Days and messages' })
+    .locator('[data-mark]')
 
 const widthsOf = (component: Locator) =>
   marksOf(component)
@@ -70,6 +72,11 @@ for (const story of ['Levels', 'LevelsSidePanel']) {
     await expect
       .poll(() => widthsOf(component))
       .toEqual([14, 14, 20, 20, 20, 20, 14, 14, 8])
+
+    // A day has a thick line, a message a thin one
+    await expect(marks.nth(2).locator('span')).toHaveCSS('height', '4px')
+    await expect(marks.nth(3).locator('span')).toHaveCSS('height', '2px')
+    await expect(marks.nth(3).locator('span')).toHaveCSS('opacity', '1')
 
     // The mark of the folded run goes to its row, not to the start of the day
     await marks.nth(3).click()
@@ -116,4 +123,37 @@ test('forced colours still show the marks', async ({ mount, page }) => {
     'background-color',
     'rgb(0, 0, 0)',
   )
+})
+
+test('focus moves to the nearest mark when its own goes', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(
+    'components/logdisplay/LogDayMarks/RefreshSidePanel',
+  )
+  const marks = marksOf(component)
+  await expect(marks).toHaveCount(9)
+  await marks.nth(3).focus()
+  await page.evaluate(() => window.acknowledgeErrors!())
+  // Without moving the focus, as a press on the button would
+  await component
+    .getByRole('button', { name: 'Refresh' })
+    .evaluate((button: HTMLElement) => button.click())
+  // Without the errors of the run its mark and those of the other days go
+  await expect(marks).toHaveCount(7)
+  await expect(marks.nth(3)).toHaveAccessibleName(/^Mon,? 12 Jan ·/)
+  await expect(marks.nth(3)).toBeFocused()
+})
+
+test('acknowledged messages are not marked', async ({ mount }) => {
+  const component = await mount(
+    'components/logdisplay/LogDayMarks/Acknowledged',
+  )
+  // Three days, and the one error that is not acknowledged
+  await expect(marksOf(component)).toHaveCount(4)
+  await expect(marksOf(component).first()).toHaveAccessibleName(
+    /^Wed,? 14 Jan · 8 messages$/,
+  )
+  await expect.poll(() => widthsOf(component)).toEqual([8, 8, 20, 20])
 })

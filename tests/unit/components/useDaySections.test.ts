@@ -241,3 +241,41 @@ it('puts days with critical messages first, then with warnings', () => {
   expect(critical).toBeGreaterThan(warning)
   expect(warning).toBeGreaterThan(first)
 })
+
+it('leaves acknowledged messages unmarked, though they count', () => {
+  const acknowledged = (level: string) => {
+    const item = row(level) as { type: 'logItem'; logs: LogMessage[] }
+    item.logs[0].eventAcknowledged = true
+    return item
+  }
+  const items = ref([
+    separator('2026-02-03'),
+    acknowledged('ERROR'),
+    row('WARN'),
+    separator('2026-02-02'),
+    acknowledged('ERROR'),
+    acknowledged('WARN'),
+  ]) as Ref<VirtualScrollItem[]>
+
+  expect(described(daySections(items).value)).toEqual([
+    {
+      index: 0,
+      text: 'Today · 1 warning, 2 messages',
+      color: 'warning',
+      long: false,
+    },
+    {
+      index: 2,
+      text: 'Today 10:15 · 1 warning',
+      color: 'warning',
+      long: false,
+      rows: 1,
+    },
+    {
+      index: 3,
+      text: 'Yesterday · 2 messages',
+      color: undefined,
+      long: false,
+    },
+  ])
+})
