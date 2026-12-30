@@ -6,6 +6,7 @@
       'vertical-profile': verticalProfile,
       maximized,
       collapsed,
+      low: isLow,
     }"
     :style="chartLayoutStyle"
     tabindex="-1"
@@ -38,6 +39,7 @@
         :max-rows="legendRows"
         :width="width"
         :overlay="isLegendOverlay"
+        :title-beside="isLow"
         :collapsed="isLegendCollapsed"
         :corner-width="
           settings.legend.placement === 'above chart' ? cornerWidth : 0
@@ -217,6 +219,9 @@ import {
 } from '@/lib/charts/v5/tooltipText'
 import { hasRightYAxis, toPlotConfig } from '@/lib/charts/v5/toPlotConfig'
 import { useChartInWords } from '@/lib/charts/v5/useChartInWords'
+import { LONG_PERIOD } from '@/lib/charts/v5/chartInWords'
+import { createChosenTimeFormat } from '@/lib/charts/v5/chosenTimeLabel'
+import { useFittedAxisTitles } from '@/lib/charts/v5/useFittedAxisTitles'
 import { useCoveredTimeLabels } from '@/lib/charts/v5/useCoveredTimeLabels'
 import { usePlot } from '@/lib/charts/v5/usePlot'
 import { useRunLabels } from '@/lib/charts/v5/useRunLabels'
@@ -226,6 +231,7 @@ import { systemTimeAuthority } from '@/services/system-time'
 import { useSystemTimeStore } from '@/stores/systemTime'
 import { useUserSettingsStore } from '@/stores/userSettings'
 import { useDensity } from '@/services/useDensity'
+import { useLowLayout } from '@/services/useLowLayout'
 import { useTheme } from '@/services/useTheme'
 import { useChartHandlers } from '@/services/useChartHandlers'
 import { useChartImage } from '@/services/useChartImage'
@@ -252,6 +258,7 @@ const emit = defineEmits<{
   'show-table': []
 }>()
 const domain = defineModel<[Date, Date]>('domain')
+const isLow = useLowLayout()
 const chartGroup = props.group ?? useChartHandlers()
 const root = useTemplateRef<HTMLElement>('root')
 const chartContainer = useTemplateRef<HTMLElement>('chartContainer')
@@ -515,7 +522,10 @@ const hasRightAxis = computed(() => hasRightYAxis(props.config.yAxis))
 // Room in the plot for the buttons, set below once the plot is drawn
 const cornerRoom = shallowRef<{ width: number; height: number }>()
 
-const plotWeight = computed(() => props.config.plotWeight)
+/** In a low window each chart fills the view, whatever its weight */
+const plotWeight = computed(() =>
+  isLow.value ? undefined : props.config.plotWeight,
+)
 
 const chartState = computed<ChartStateResult>((previous) => {
   if (!props.loadStatus) return { state: 'ok', failedKeys: [], data: '' }
@@ -1027,6 +1037,10 @@ const legendOverlayStyle = computed<CSSProperties>(() => {
     }),
   }
 })
+useFittedAxisTitles(
+  () => plot.value?.element,
+  () => cornerActions.value,
+)
 useCoveredTimeLabels(
   () => plot.value?.element,
   () =>
@@ -1177,6 +1191,48 @@ useEventListener(chartContainer, 'pointercancel', ({ pointerType }) => {
     domain.value = [new Date(previous[0]), new Date(previous[1])]
   }
 })
+
+/** The period that is in view */
+const isLongPeriod = computed(() => {
+  const [start, end] = domain.value ?? configuredDomain() ?? []
+  return Number(end) - Number(start) > LONG_PERIOD
+})
+const textContext = document.createElement('canvas').getContext('2d')
+
+/** The width in the font that the plot has for the label of the chosen time */
+function getTimeLabelWidth(text: string) {
+  if (!textContext || !chartContainer.value) return 0
+  const style = getComputedStyle(chartContainer.value)
+  const get = (name: string) =>
+    style.getPropertyValue(`--fews-chart-tooltip-${name}`).trim() ||
+    style.getPropertyValue(`--fews-chart-${name}`).trim()
+  textContext.font = `${get('font-size')} ${get('font-family') || style.fontFamily}`
+  return textContext.measureText(text).width
+}
+
+// A new one for another width, as the plot only asks it when it draws
+watch(
+  [() => plotSize.value.width, isLongPeriod, locale, getAxisTimeZone],
+  ([plotWidth, isLong, nextLocale, timeZone]) => {
+    if (!isTimeAxis.value) return
+    // As the plot writes it without a format of its own
+    const full = new Intl.DateTimeFormat(nextLocale, {
+      timeZone,
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    })
+    crossSectionInteraction.update({
+      format: createChosenTimeFormat({
+        plotWidth,
+        isLongPeriod: isLong,
+        formatFull: (time) => full.format(time),
+        formatShort: (time) => d(time, 'shortDateTime'),
+        getTextWidth: getTimeLabelWidth,
+      }),
+    })
+  },
+  { immediate: true },
+)
 
 watch(
   plot,
@@ -1468,6 +1524,29 @@ defineExpose({ getSvgElement, getImage })
 :has(> .chart-v5.collapsed)
   > .chart-v5:not(.collapsed):not(.maximized):not(.vertical-profile) {
   max-height: max(50%, 400px, 100cqw);
+}
+
+/*
+ * In a low window a chart fills the view, with the next one a scroll away: two
+ * would both be too low to read. A chart with its legend on more rows can be
+ * higher than the view.
+ */
+.chart-v5.low:not(.maximized):not(.collapsed):not(.vertical-profile) {
+  flex: 0 0 auto;
+  height: 100%;
+  min-height: min-content;
+  max-height: none;
+}
+
+/* The plot follows the height of the chart. As it was drawn it would count in
+   `min-content` above, and keep the chart as high as it once was. */
+.chart-v5.low:not(.maximized):not(.collapsed):not(.vertical-profile)
+  .chart-container {
+  contain: size;
+}
+
+.chart-v5.low {
+  scroll-snap-align: start;
 }
 
 .chart-body {

@@ -39,7 +39,7 @@
     />
 
     <UiSpacer />
-    <div class="tw:flex tw:gap-2">
+    <div class="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
       <UiSpacer />
       <AnalysisAddToButton
         :charts

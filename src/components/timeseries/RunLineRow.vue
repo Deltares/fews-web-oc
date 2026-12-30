@@ -130,6 +130,7 @@
         icon="mdi-table"
         :label="t('runComparison.show')"
         :is-on="comparison.isOn"
+        :text="switchText"
         :data-testid="probe ? undefined : 'run-line-comparison'"
         @click="emit('toggle-comparison')"
       />
@@ -138,6 +139,7 @@
         icon="mdi-history"
         :label="t('previousRun.show')"
         :is-on="previousRun.isOn"
+        :text="switchText"
         :busy="previousRun.isBusy && !probe"
         :data-testid="probe ? undefined : 'run-line-previous'"
         @click="emit('toggle-previous-run')"
@@ -184,6 +186,8 @@ const props = defineProps<{
   level: number
   /** The run index of the series names, also for a single run */
   showIndex: boolean
+  /** In the toolbar of the window, with what is next to it */
+  inBar?: boolean
   /** The copy for measuring: no list, and nothing that tests look for */
   probe?: boolean
 }>()
@@ -216,6 +220,13 @@ const gap = computed(() =>
 // The text of the line cuts off what is outside it, also the ring of a button
 // with the focus. So that ring is drawn inside the button
 const INSET_RING = 'tw:focus-visible:-outline-offset-2!'
+
+// In a toolbar the width of the line follows from what it says, so that cannot
+// decide on the text of the switches as it does for a line of its own
+const switchText = computed(() => {
+  if (!props.inBar) return 'auto'
+  return props.level >= Level.LinkIcon ? 'hidden' : 'shown'
+})
 
 // Without room the button to the list is narrower
 const morePadding = computed(() =>

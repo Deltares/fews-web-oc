@@ -25,7 +25,7 @@ export interface ChartWords {
 const KEY = 'charts.inWords'
 
 /** In a longer period a date without its year is not clear */
-const LONG_PERIOD = 300 * 86_400_000
+export const LONG_PERIOD = 300 * 86_400_000
 
 /** With the year in each date of a long period */
 function addYears(words: ChartWords, { period }: ChartSummary): ChartWords {

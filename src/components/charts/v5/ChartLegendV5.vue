@@ -8,20 +8,21 @@
         ? 'overlay tw:border tw:border-solid tw:border-(--ui-border) tw:bg-surface tw:rounded-control'
         : 'tw:relative tw:px-2 tw:py-0.5',
       timeBeside ? 'tw:relative tw:flex tw:items-start tw:gap-2' : '',
+      isTitleBeside ? 'tw:flex tw:items-center tw:gap-2' : '',
     ]"
     :style="cornerWidth ? { paddingInlineEnd: `${cornerWidth}px` } : undefined"
   >
     <div
       v-if="legend.title && !collapsed"
       class="chart-legend-title tw:flex tw:min-w-0 tw:whitespace-pre tw:font-bold tw:leading-normal"
-      :class="{ 'tw:px-2': overlay }"
+      :class="{ 'tw:px-2': overlay, 'tw:shrink-0': isTitleBeside && !kept }"
       :title="legend.title"
     >
       <span class="tw:truncate">{{ title.start }}</span
       ><span v-if="title.end" class="tw:shrink-0">{{ ` ${title.end}` }}</span
       ><span
         v-if="readingText"
-        class="tw:shrink-0 tw:ps-2 tw:font-normal tw:text-muted"
+        class="tw:shrink-0 tw:ps-2 tw:font-normal tw:tabular-nums tw:text-muted"
         data-legend-time
         >{{ readingText }}</span
       >
@@ -33,9 +34,9 @@
       class="tw:flex! tw:min-w-0 tw:gap-1!"
       :class="[
         overlay ? 'tw:items-start! tw:gap-0!' : 'tw:flex-wrap tw:content-start',
-        timeBeside ? 'tw:flex-1' : '',
+        timeBeside || isTitleBeside ? 'tw:flex-1' : '',
       ]"
-      :style="kept ? { minHeight: `${kept.height}px` } : undefined"
+      :style="keptStyle"
     >
       <ChartLegendEntry
         v-for="item in shownItems"
@@ -125,6 +126,18 @@
         data-legend-more-size
         >+{{ legend.items.length }}</span
       >
+      <span
+        v-if="titleBeside && legend.title"
+        class="tw:whitespace-pre tw:font-bold"
+        data-legend-title-size
+        >{{ legend.title
+        }}<span
+          v-if="readingText"
+          class="tw:ps-2 tw:font-normal tw:tabular-nums"
+          data-legend-time-size
+          >{{ readingText }}</span
+        ></span
+      >
     </div>
   </div>
 </template>
@@ -187,6 +200,11 @@ const props = defineProps<{
   overlay?: boolean
   /** Only a button, over a plot without room for the entries */
   collapsed?: boolean
+  /**
+   * The title and one row of entries share a row when the title and at least
+   * the first entry fit in it, whole
+   */
+  titleBeside?: boolean
   /** The width of the buttons in the corner that it leaves room for */
   cornerWidth?: number
   /** When the series are above the levels; only called for an open list */
@@ -203,9 +221,13 @@ const root = useTemplateRef<HTMLElement>('root')
 const measure = useTemplateRef<HTMLElement>('measure')
 const open = ref(false)
 const fitting = ref({ count: Infinity, pinned: 0 })
+const isTitleBeside = ref(false)
 /** For the entries with a name that is longer than a row */
 const shortened = ref(
-  new Map<string, { maxWidth: number; shortened?: string }>(),
+  new Map<
+    string,
+    { maxWidth: number; shortened?: string; isCutAtEnd?: boolean }
+  >(),
 )
 
 const isTouch = computed(() => isTouchDensity.value || coarsePointer.value)
@@ -307,25 +329,108 @@ watch(
 
 const canvas = document.createElement('canvas').getContext('2d')
 
-/** The start of the name in an entry that gets less than its own width */
-function shorten(entry: HTMLElement, maxWidth: number) {
+/** The parts of an entry that decide how much of its name fits */
+function measureName(entry: HTMLElement) {
   const name = entry.querySelector<HTMLElement>('[data-legend-name]')!
-  const text = name.textContent
-  if (!canvas) return undefined
-  const { font, letterSpacing } = getComputedStyle(name)
-  canvas.font = font
-  canvas.letterSpacing = letterSpacing === 'normal' ? '0px' : letterSpacing
+  // The name with its end is in the parent of its start
+  const whole = name.parentElement!
+  if (canvas) {
+    const { font, letterSpacing } = getComputedStyle(name)
+    canvas.font = font
+    canvas.letterSpacing = letterSpacing === 'normal' ? '0px' : letterSpacing
+  }
+  return {
+    name,
+    whole: whole.textContent,
+    end: name.nextElementSibling?.textContent,
+    besideName: getWidth(entry) - getWidth(whole),
+    measureText: (part: string) => canvas?.measureText(part).width ?? 0,
+  }
+}
+
+/**
+ * The least width of a shortened entry: room for its value, and for the first
+ * letters of its name, as "No…"
+ */
+function getMinWidth(entry: HTMLElement) {
+  const { whole, besideName, measureText } = measureName(entry)
+  // Not rounded up: a part of a pixel more can take an entry off its row
+  const firstLetters = measureText(`${whole.slice(0, 2)}…`)
+  return Math.min(getWidth(entry), besideName + firstLetters)
+}
+
+/**
+ * The width of an entry that gets less than its own, and how its name fits in
+ * it: with its start shortened and its end whole, or, when the end does not
+ * fit, cut off at the end so that the start stays
+ */
+function shorten(entry: HTMLElement, maxWidth: number) {
+  const width = Math.max(maxWidth, getMinWidth(entry))
+  const { name, end, besideName, measureText } = measureName(entry)
+  if (end && measureText(`…${end}`) > width - besideName) {
+    return { maxWidth: width, isCutAtEnd: true }
+  }
   const rest = getWidth(entry) - getWidth(name)
-  // A pixel more, as the canvas can round otherwise than the page
-  return shortenAtWord(
-    text,
-    maxWidth - rest - 1,
-    (part) => canvas.measureText(part).width,
+  const shortened = shortenAtWord(
+    name.textContent,
+    width - rest - 1,
+    measureText,
+  )
+  return { maxWidth: width, shortened }
+}
+
+function getContentWidth(element: HTMLElement) {
+  const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(element)
+  return (
+    getWidth(element) -
+    Number.parseFloat(paddingInlineStart) -
+    Number.parseFloat(paddingInlineEnd)
   )
 }
 
+/** Between the title and the entries, in rem as in the template */
+const TITLE_GAP = 0.5
+
+/**
+ * One row of whole entries next to the whole title, if there is room. While a
+ * finger reads it stays as it was, and the name in the title gives way.
+ */
+function fitBesideTitle(
+  widths: number[],
+  options: Parameters<typeof fitEntries>[1],
+) {
+  const title = measure.value?.querySelector('[data-legend-title-size]')
+  if (!props.titleBeside || !title) return undefined
+  if (kept.value && !kept.value.isBeside) return undefined
+  const { fontSize } = getComputedStyle(document.documentElement)
+  const gap = TITLE_GAP * Number.parseFloat(fontSize)
+  let available = options.available - getWidth(title) - gap
+  const needsMore = options.alwaysMore || widths.length > 1
+  const least = widths[0] + (needsMore ? options.gap + options.moreWidth : 0)
+  if (least > available) {
+    if (!kept.value) return undefined
+    const time = title.querySelector('[data-legend-time-size]')
+    const room = options.available - (time ? getWidth(time) : 0) - gap
+    available = Math.max(available, Math.min(least, room))
+  }
+  return {
+    available,
+    fitting: fitEntries(widths, { ...options, available, maxRows: 1 }),
+  }
+}
+
 /** How the legend was, so the plot does not move under the finger that reads */
-const kept = ref<{ height: number; rows: number }>()
+const kept = ref<{ height: number; rows: number; isBeside: boolean }>()
+/** What the entries have next to a title that gives way */
+const besideWidth = ref<number>()
+const keptStyle = computed(() => {
+  if (!kept.value) return undefined
+  const minWidth = besideWidth.value
+  return {
+    minHeight: `${kept.value.height}px`,
+    minWidth: minWidth === undefined ? undefined : `${minWidth}px`,
+  }
+})
 
 watch(
   () => props.reading,
@@ -342,6 +447,7 @@ watch(
     kept.value = {
       height: list.getBoundingClientRect().height,
       rows: new Set(tops.map(Math.round)).size,
+      isBeside: isTitleBeside.value,
     }
   },
   { flush: 'pre' },
@@ -352,7 +458,13 @@ function fit() {
   const more = measure.value?.querySelector('[data-legend-more-size]')
   if (!list || !more) return
   const style = getComputedStyle(list)
-  const available = getWidth(list) - Number.parseFloat(style.paddingInlineEnd)
+  const gap = Number.parseFloat(style.columnGap) || 0
+  const listPadding = Number.parseFloat(style.paddingInlineEnd)
+  // Not that of the list, which is narrower next to the title
+  const hasTitleBeside = props.titleBeside && props.legend.title !== undefined
+  const available =
+    (hasTitleBeside ? getContentWidth(root.value!) : getWidth(list)) -
+    listPadding
   // Not laid out, e.g. next to a maximized chart
   if (available <= 0) return
   // A shortened entry is there twice: the last one is whole
@@ -370,18 +482,24 @@ function fit() {
   // The thresholds, which are after the series, can be hidden without the list
   const pinnable =
     items.length - 1 - items.findLastIndex((item) => !item.levels)
-  const { count, pinned, maxWidth } = fitEntries(widths, {
+  const options = {
     moreWidth: getWidth(more),
-    gap: Number.parseFloat(style.columnGap) || 0,
+    gap,
     available,
     maxRows: Math.min(props.maxRows, kept.value?.rows ?? Infinity),
     alwaysMore: alwaysMore.value,
     pinned: pinnable,
-  })
+    minWidths: measured.map(getMinWidth),
+  }
+  const beside = fitBesideTitle(widths, options)
+  isTitleBeside.value = !!beside
+  besideWidth.value = beside?.available
+  const { count, pinned, maxWidth } =
+    beside?.fitting ?? fitEntries(widths, options)
   fitting.value = { count, pinned }
   // Also the only entry, when it leaves no room for the button on its row
   const isAlone = count === 1 && pinned === 0 && count < widths.length
-  const limit = isAlone ? maxWidth : available
+  const limit = isAlone ? maxWidth : (beside?.available ?? available)
   shortened.value = new Map(
     widths
       .slice(0, count)
@@ -390,7 +508,7 @@ function fit() {
           ? [
               [
                 props.legend.items[index].id,
-                { maxWidth, shortened: shorten(measured[index], maxWidth) },
+                shorten(measured[index], maxWidth),
               ] as const,
             ]
           : [],
@@ -417,10 +535,13 @@ watch(
     props.reserveValues,
     props.reading,
     timeBeside.value,
+    // Its digits all have the same width
+    props.readingText?.replaceAll(/\d/g, '0'),
     props.maxRows,
     props.width,
     props.cornerWidth,
     props.overlay,
+    props.titleBeside,
     density.value,
     alwaysMore.value,
   ],

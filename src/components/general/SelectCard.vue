@@ -1,7 +1,7 @@
 <template>
   <div class="tw:flex tw:flex-col tw:min-h-0 tw:overflow-auto">
     <div
-      class="tw:flex tw:shrink-0 tw:items-center tw:gap-1 tw:min-h-8 tw:ps-2"
+      class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:justify-end tw:gap-1 tw:min-h-8 tw:ps-2"
     >
       <span :id="labelId">{{ label }}</span>
       <slot name="prepend-title" />

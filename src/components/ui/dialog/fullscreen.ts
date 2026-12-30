@@ -1,14 +1,16 @@
-import { breakpoints, mobileBreakpoint } from '@/services/useBreakpoints'
+import {
+  breakpoints,
+  isLowHeight,
+  mobileBreakpoint,
+} from '@/services/useBreakpoints'
 
 export type UiDialogFullscreen = boolean | 'auto'
 
-/** Below this window height a landscape phone counts as small too */
-export const shortWindowHeight = 500
-
 /**
  * Whether a dialog fills the window: always, never, or for `auto` on phone
- * sized windows (narrower than `md`), and in short windows with a finger,
- * like a phone in landscape.
+ * sized windows (narrower than `md`), and in low windows with a finger, like a
+ * phone in landscape. By the height as it is, also with the keyboard on the
+ * screen: the dialog needs all of what is left.
  */
 export function isFullscreen(
   fullscreen: UiDialogFullscreen,
@@ -16,5 +18,5 @@ export function isFullscreen(
 ): boolean {
   if (fullscreen !== 'auto') return fullscreen
   if (window.width < breakpoints[mobileBreakpoint]) return true
-  return window.coarsePointer && window.height < shortWindowHeight
+  return window.coarsePointer && isLowHeight(window.height)
 }

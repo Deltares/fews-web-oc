@@ -1,7 +1,10 @@
 /** What the run line gives up for room, in this order. */
 export const RunLineLevel = {
   Full: 0,
-  /** The link to the task overview is its icon */
+  /**
+   * The link to the task overview is its icon, and in a toolbar the switches
+   * are too
+   */
   LinkIcon: 1,
   /** The oldest run is index, age and status */
   Short: 2,

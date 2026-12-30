@@ -57,6 +57,8 @@ const props = defineProps<{
   maxWidth?: number
   /** The start of the name that fits in that width */
   shortened?: string
+  /** The end of the name does not fit in it, see ChartLegendEntryContent */
+  isCutAtEnd?: boolean
 }>()
 
 const emit = defineEmits<{ toggle: []; isolate: [] }>()
@@ -94,5 +96,6 @@ const content = computed(() => ({
   unit: props.shortUnit ?? props.unit,
   room: props.room,
   shortened: props.shortened,
+  isCutAtEnd: props.isCutAtEnd,
 }))
 </script>

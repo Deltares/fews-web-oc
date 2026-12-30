@@ -1414,6 +1414,8 @@
     "openFullDisplay": "{name} in voller Ansicht öffnen",
     "backTo": "Zurück zu {name}",
     "validTime": "gültig {time}",
+    "layoutNotLoaded": "Das Layout dieses Dashboards konnte nicht geladen werden.",
+    "tryAgain": "Erneut versuchen",
     "panelType": {
       "dashboard": "Dashboard",
       "micro-frontend-display": "Micro-Frontend",

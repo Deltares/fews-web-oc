@@ -35,6 +35,7 @@ export const DisplayLegend = defineComponent({
     placement: { type: String, default: 'above chart' },
     maxLines: { type: String, default: '2' },
     canMaximize: { type: Boolean, default: false },
+    imageActions: { type: Boolean, default: false },
     /** The number of charts, all of the same series */
     charts: { type: Number, default: 1 },
     locale: { type: String, default: 'en-GB' },
@@ -108,6 +109,7 @@ export const DisplayLegend = defineComponent({
               highlightTime: highlightTime.value,
               forecastLegend: props.forecastLegend,
               canMaximize: props.canMaximize,
+              imageActions: props.imageActions,
               domain: domain.value,
               'onUpdate:domain': (value: [Date, Date] | undefined) =>
                 (domain.value = value),
