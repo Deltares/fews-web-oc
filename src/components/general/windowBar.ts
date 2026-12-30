@@ -141,12 +141,16 @@ function getUsedWidth(
     Number.parseFloat(style.paddingInlineStart) +
     Number.parseFloat(style.paddingInlineEnd)
   for (const item of items) {
-    if (item.matches(`.window-bar__line, .window-bar__space, ${TITLE}`))
-      continue
+    if (item.matches(`.window-bar__line, ${TITLE}`)) continue
     // Such as an open dialog of one of the buttons
     const { position, marginInlineStart, marginInlineEnd } =
       getComputedStyle(item)
     if (position === 'fixed' || position === 'absolute') continue
+    // It has no width in a full row, but a gap
+    if (item.matches('.window-bar__space')) {
+      if (item.offsetParent) used += gap
+      continue
+    }
     if (item.offsetWidth === 0) continue
     used += getItemWidth(item) + gap
     used += Number.parseFloat(marginInlineStart) || 0

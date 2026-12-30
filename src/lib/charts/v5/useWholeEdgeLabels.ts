@@ -50,7 +50,8 @@ export function useWholeEdgeLabels(
     for (const row of rows.values()) {
       const [last, before] = row.toSorted((a, b) => b.box.right - a.box.right)
       const shift = getShiftToFit(last.box, before?.box, edge)
-      if (shift === undefined) last.text.setAttribute('visibility', 'hidden')
+      // The plot itself uses the attribute, for labels behind another one
+      if (shift === undefined) last.text.style.visibility = 'hidden'
       else if (shift < 0) last.text.setAttribute('dx', `${shift}`)
     }
   }

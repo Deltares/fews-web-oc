@@ -230,6 +230,7 @@ import { LONG_PERIOD } from '@/lib/charts/v5/chartInWords'
 import { createChosenTimeFormat } from '@/lib/charts/v5/chosenTimeLabel'
 import { useFittedAxisTitles } from '@/lib/charts/v5/useFittedAxisTitles'
 import { useCoveredChosenTime } from '@/lib/charts/v5/useCoveredChosenTime'
+import { useTimeLabelsBesideCorner } from '@/lib/charts/v5/useTimeLabelsBesideCorner'
 import { useWholeEdgeLabels } from '@/lib/charts/v5/useWholeEdgeLabels'
 import { useCoveredTimeLabels } from '@/lib/charts/v5/useCoveredTimeLabels'
 import { usePlot } from '@/lib/charts/v5/usePlot'
@@ -1174,7 +1175,9 @@ useFittedAxisTitles(
   () => plot.value?.element,
   () => cornerActions.value,
 )
-useWholeEdgeLabels(() => (isNarrow.value ? plot.value?.element : undefined))
+const narrowPlot = () => (isNarrow.value ? plot.value?.element : undefined)
+useWholeEdgeLabels(narrowPlot)
+useTimeLabelsBesideCorner(narrowPlot, () => cornerActions.value)
 useCoveredChosenTime(
   () => plot.value?.element,
   () => isReading.value,

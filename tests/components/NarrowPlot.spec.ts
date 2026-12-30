@@ -33,7 +33,8 @@ const readChart = (page: Page) =>
       ...chart.querySelectorAll('[data-scale][data-position="bottom"] text'),
     ].filter(
       (label) =>
-        label.textContent && label.getAttribute('visibility') !== 'hidden',
+        label.textContent &&
+        label.checkVisibility({ visibilityProperty: true }),
     )
     for (const label of labels) {
       if (box(label).right > edges.right + 0.5)
@@ -104,6 +105,88 @@ for (const density of ['compact', 'touch']) {
     })
   }
 }
+
+/** Labels that lie on a button, a line or each other, and those that show */
+const readTimeLabels = (page: Page) =>
+  page.evaluate(() => {
+    const box = (element: Element) => element.getBoundingClientRect()
+    const all = (selector: string) => [...document.querySelectorAll(selector)]
+    const labels = all(
+      '[data-current-time-label], [data-time-marker-label]',
+    ).filter(
+      (label) =>
+        label.checkVisibility({ visibilityProperty: true }) &&
+        box(label).width > 0,
+    )
+    const others = [
+      ...all('.chart-corner-actions button i'),
+      ...all('[data-current-time-line], [data-time-marker] line'),
+      ...labels,
+    ]
+    const faults = labels.flatMap((label) =>
+      others
+        .filter((other) => {
+          if (other === label) return false
+          const [a, b] = [box(label), box(other)]
+          return (
+            Math.min(a.right, b.right) - Math.max(a.left, b.left) >= 0 &&
+            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+          )
+        })
+        .map((other) => `${label.textContent} is on ${other.outerHTML}`),
+    )
+    return { faults, texts: labels.map((label) => label.textContent) }
+  })
+
+for (const density of ['compact', 'touch']) {
+  test(`Now and T0 are clear of the buttons, ${density}`, async ({
+    mount,
+    page,
+  }) => {
+    const items = await display(page, seriesOf(2))
+    const at = (hours: number) =>
+      new Date(Date.UTC(2026, 11, 27) - hours * 3_600_000).toISOString()
+    const props = { ...chart, items, width: '390px', density }
+    const component = await mount(story, { ...props, t0: at(60) })
+    await expect(page.locator('.chart-corner-actions button')).toHaveCount(2)
+    for (const hours of [0.5, 3, 6, 9, 12, 15, 18, 24, 30]) {
+      await component.update({ ...props, now: '', t0: at(hours) })
+      await expect
+        .poll(() => readTimeLabels(page), { message: `T0 ${hours} h` })
+        .toEqual({ faults: [], texts: ['T0'] })
+    }
+    for (const hours of [0.5, 3, 6, 9, 12, 15, 18, 24, 30]) {
+      await component.update({ ...props, now: at(hours), t0: at(hours + 5) })
+      // T0 can give way to Now, which always shows
+      await expect
+        .poll(
+          async () => {
+            const { faults, texts } = await readTimeLabels(page)
+            return [...faults, texts.includes('Now') ? '' : 'no Now']
+          },
+          { message: `Now ${hours} h` },
+        )
+        .toEqual([''])
+    }
+  })
+}
+
+test('the last date does not come back cut off after a pointer', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, seriesOf(2))
+  await mount(story, { ...chart, items, width: '265px' })
+  await expect(page.locator('.chart-corner-actions button')).toHaveCount(2)
+  await expect.poll(async () => (await readChart(page)).rightOfPlot).toBe(12)
+  const plot = page.locator('.chart-container > svg > rect').first()
+  const box = (await plot.boundingBox())!
+  await page.mouse.move(box.x + box.width - 3, box.y + 40)
+  await expect(page.locator('[data-crosshair-label="x"]')).toBeVisible()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 150)
+  await page.waitForTimeout(200)
+  expect((await readChart(page)).faults).toEqual([])
+})
 
 test('several series without a title keep the buttons beside the plot', async ({
   mount,
@@ -191,4 +274,28 @@ test.describe('the name of the plot', () => {
         ).toBe(true)
     })
   }
+
+  test('a short name is whole beside the buttons at every width', async ({
+    mount,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.clock.install({ time: NOW })
+    await mockCharts(page, { plots: ['Upper', 'Lower basin'] })
+    await mount('layouts/DefaultLayout/Page', {
+      start: '/topology/t/node/inland/real-series',
+      layout: 'framed',
+    })
+    const text = page.locator('.window-bar [data-title-text]')
+    await expect(text).toHaveText('Upper')
+    for (let width = 260; width <= 330; width += 3) {
+      await page.setViewportSize({ width, height: 844 })
+      await expect
+        .poll(
+          () => text.evaluate((name) => name.scrollWidth - name.clientWidth),
+          { message: `${width}px` },
+        )
+        .toBeLessThanOrEqual(0)
+    }
+  })
 })
