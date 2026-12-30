@@ -35,6 +35,7 @@
         :show-values="isTimeInView || isReading"
         :time-text="legendTime"
         :reading="isReading"
+        :has-tooltip="isPlacedHere"
         :reading-text="readingText"
         :max-rows="legendRows"
         :width="width"
@@ -45,6 +46,7 @@
           settings.legend.placement === 'above chart' ? cornerWidth : 0
         "
         :get-level-report="isTimeAxis ? getLevelReportOfChart : undefined"
+        @crowded="isLegendCrowded = $event"
         @toggle="toggleLine"
         @isolate="isolateLine"
       />
@@ -793,20 +795,20 @@ const showResetZoom = computed(() =>
     : // A double click resets it, but a double tap reads two values
       isZoomed.value && isZoomedByTouch.value,
 )
-const { position: readingPosition, view: readingView } = useTouchReading(
-  plot,
-  touchInteraction,
-  {
-    root: () => root.value,
-    scale: () =>
-      props.verticalProfile ? { id: 'y0', axis: 'y' } : { id: 'x', axis: 'x' },
-    pointer: () =>
-      props.verticalProfile
-        ? chartGroup.v5?.elevationPointer
-        : chartGroup.v5?.pointer,
-    chartId: () => props.config.id,
-  },
-)
+const {
+  position: readingPosition,
+  view: readingView,
+  isPlacedHere,
+} = useTouchReading(plot, touchInteraction, {
+  root: () => root.value,
+  scale: () =>
+    props.verticalProfile ? { id: 'y0', axis: 'y' } : { id: 'x', axis: 'x' },
+  pointer: () =>
+    props.verticalProfile
+      ? chartGroup.v5?.elevationPointer
+      : chartGroup.v5?.pointer,
+  chartId: () => props.config.id,
+})
 // The image with a name is the container, not one without a name in it
 watch(plot, (current) => current?.element.removeAttribute('role'), {
   flush: 'sync',
@@ -1023,6 +1025,8 @@ const isLegendCollapsed = computed(
       // The button is not lower than the row of one series
       (coversLowPlot.value && legend.value.items.length > 1)),
 )
+/** Said by the legend on the plot while a finger reads */
+const isLegendCrowded = ref(false)
 const legendOverlayStyle = computed<CSSProperties>(() => {
   const { left = 0, right = 0, top = 0, bottom = 0 } = margin.value
   const { placement } = props.settings.legend
@@ -1033,9 +1037,10 @@ const legendOverlayStyle = computed<CSSProperties>(() => {
     justifySelf: placement.includes('right') ? 'end' : 'start',
     alignSelf: placement.includes('lower') ? 'end' : 'start',
     // The values make it wider; then the names give way, not the plot
-    ...(isReading.value && {
-      maxWidth: `calc(100% - ${left + right + 2 * LEGEND_GAP}px)`,
-    }),
+    ...(isReading.value &&
+      !isLegendCrowded.value && {
+        maxWidth: `calc(100% - ${left + right + 2 * LEGEND_GAP}px)`,
+      }),
   }
 })
 useFittedAxisTitles(
@@ -1094,6 +1099,7 @@ watch(
     legendRows.value > 0 &&
     legend.value.items.length > 0 &&
     !isLegendCollapsed.value &&
+    !isLegendCrowded.value &&
     hasAllSeriesInLegend.value,
   (hasValues) => tooltipInteraction.update({ pinned: !hasValues }),
   { immediate: true },
