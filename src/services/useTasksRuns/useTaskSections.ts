@@ -1,7 +1,7 @@
 import { computed, reactive, type Ref } from 'vue'
 
 type Section = 'Current' | 'Non Current'
-type Header = { label: Section; expanded: boolean }
+export type TaskSectionHeader = { label: Section; expanded: boolean }
 
 export function useTaskSections<T extends { isCurrent: boolean }>(
   tasks: Readonly<Ref<readonly T[]>>,
@@ -15,7 +15,7 @@ export function useTaskSections<T extends { isCurrent: boolean }>(
   )
 
   const groupedTasks = computed(() => {
-    const rows: (T | Header)[] = []
+    const rows: (T | TaskSectionHeader)[] = []
     function append(label: Section, items: T[]) {
       if (!items.length) return
       rows.push({ label, expanded: expanded[label] })

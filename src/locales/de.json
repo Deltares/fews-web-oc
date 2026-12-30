@@ -336,7 +336,8 @@
       "min": "{value} Min.",
       "h": "{value} Std.",
       "d": "{value} T."
-    }
+    },
+    "marks": "Zu einer Stufe gehen"
   },
   "download": {
     "period": "Zeitraum",
@@ -868,7 +869,15 @@
     "runNotLoaded": "Lauf nicht geladen",
     "runLoading": "Lauf wird geladen…",
     "picksNotInAddress": "Nicht alle ausgewählten Läufe passen in die Adresse: Ein Link oder ein Neuladen behält höchstens {max}.",
-    "linkIsCut": "Nicht alle Läufe in der Adresse konnten ausgewählt werden: Einige sind ungültig, oder es sind zu viele."
+    "linkIsCut": "Nicht alle Läufe in der Adresse konnten ausgewählt werden: Einige sind ungültig, oder es sind zu viele.",
+    "marks": {
+      "tasks": "Zu einem Tag oder einer fehlgeschlagenen Aufgabe gehen",
+      "runs": "Zu einer Gruppe von Läufen gehen",
+      "dispatched": "{count} Aufgabe gestartet | {count} Aufgaben gestartet",
+      "waiting": "{count} Aufgabe noch nicht gestartet | {count} Aufgaben noch nicht gestartet",
+      "failed": "{count} fehlgeschlagen",
+      "runCount": "{count} Lauf | {count} Läufe"
+    }
   },
   "whatIfRuns": {
     "label": "Gesendete Szenarien",
@@ -1066,6 +1075,7 @@
     "deleteConfirmation": "Diese Nachricht löschen?",
     "logCount": "{count} Meldung | {count} Meldungen",
     "marks": "Tage und Meldungen",
+    "marksOfRun": "Meldungen dieses Tasklaufs",
     "markCount": {
       "CRITICAL": "{count} kritisch",
       "ERROR": "{count} Fehler",
@@ -1426,7 +1436,12 @@
     "filesSuccessful": "Erfolgreiche Dateien",
     "filesFailed": "Fehlgeschlagene Dateien",
     "openLogs": "Logs des Tasklaufs öffnen",
-    "logsNotFound": "Logs nicht gefunden"
+    "logsNotFound": "Logs nicht gefunden",
+    "marks": {
+      "label": "Zu einem Buchstaben, einem Typ oder einem fehlgeschlagenen Datenfeed gehen",
+      "feeds": "{count} Datenfeed | {count} Datenfeeds",
+      "failed": "{count} mit fehlgeschlagenen Dateien"
+    }
   },
   "dashboard": {
     "morePanelButtons": "Mehr für {name}",

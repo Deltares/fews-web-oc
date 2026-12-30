@@ -33,7 +33,7 @@ export interface UiTableHandle {
     columnId: string,
     options?: { align?: 'auto' | 'center'; control?: boolean },
   ) => void
-  /** The height of all rows together, in px; 0 when not virtualized */
+  /** The height of all rows together, in px */
   totalHeight: number
   /** Where a row starts, in px from the first row */
   offsetOf: (index: number) => number

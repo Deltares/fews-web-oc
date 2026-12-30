@@ -51,6 +51,7 @@ const topology: TopologyNode[] = [
   // A count whose nodes are not in the menu
   { ...leaf('stem', 'Stem'), topologyNodes: [leaf('bud', 'Bud')] },
   leaf('unknown', 'Unknown reach'),
+  leaf('many', 'Reach with many crossings'),
 ]
 
 const levels = [
@@ -120,6 +121,22 @@ const numbered = {
   ),
 } as unknown as TopologyThresholdNode
 
+// So many that the list scrolls: 3 of the highest level, then 8 and 14
+const manyCounts = [14, 8, 3]
+const many = {
+  id: 'many',
+  filterLocationsCount: 25,
+  levelThresholdWarningLevels: levels.slice(1).map((level) => ({
+    ...level,
+    parameterWarningLevelCount: [],
+  })),
+  levelThresholdCrossings: manyCounts.flatMap((count, index) =>
+    Array.from({ length: count }, (_, location) =>
+      crossing(`m${index}-${location}`, levels[index + 1].id, 1, location + 1),
+    ),
+  ),
+} as unknown as TopologyThresholdNode
+
 const all: TopologyThresholdNode[] = [
   { id: 'rivers', filterLocationsCount: 6 },
   { id: 'upper', filterLocationsCount: 4 },
@@ -141,6 +158,7 @@ function answeredNodes(nodeId: string | null) {
   if (nodeId === null) return all
   if (nodeId === 'upper') return [upper]
   if (nodeId === 'numbers') return [numbered]
+  if (nodeId === 'many') return [many]
   if (nodeId === 'trunk') {
     return [
       {
@@ -295,6 +313,7 @@ export const Failed = scenario('upper', 'failed')
 export const Nothing = scenario('quiet')
 export const NodesBelow = scenario('rivers')
 export const NumberedLevels = scenario('numbers')
+export const ManyCrossings = scenario('many')
 export const Parent = scenario('branch')
 export const ParentWithLevels = scenario('trunk')
 export const NoNode = scenario()

@@ -248,27 +248,39 @@
         />
       </div>
       <!-- Important to have item-height as it greatly improves performance -->
-      <UiVirtualList
+      <div
         v-if="rows.length || !showBelow"
-        ref="virtualScroll"
-        :aria-label="t('thresholds.activeThresholdCrossings')"
-        class="scroll-container tw:flex-1"
-        :items="rows"
-        :item-height="52"
+        class="tw:relative tw:flex tw:min-h-0 tw:flex-1 tw:flex-col"
       >
-        <template #default="{ item: group }">
-          <div class="tw:my-1 tw:mx-2">
-            <ThresholdSummary
-              :crossings="group"
-              :now="now"
-              :isSelected="group[0].locationId === locationIds"
-              :offMap="isOffMap(group[0].locationId)"
-              :selectable="selectable"
-              @navigate="onRowNavigate(group[0].locationId, $event)"
-            />
-          </div>
-        </template>
-      </UiVirtualList>
+        <!-- The marks take 24px, of which the margin of the rows is 8 -->
+        <UiVirtualList
+          ref="virtualScroll"
+          :aria-label="t('thresholds.activeThresholdCrossings')"
+          class="scroll-container tw:flex-1"
+          :class="{ 'tw:ps-4': hasMarks }"
+          :items="rows"
+          :item-height="52"
+        >
+          <template #default="{ item: group }">
+            <div class="tw:my-1 tw:mx-2">
+              <ThresholdSummary
+                :crossings="group"
+                :now="now"
+                :isSelected="group[0].locationId === locationIds"
+                :offMap="isOffMap(group[0].locationId)"
+                :selectable="selectable"
+                @navigate="onRowNavigate(group[0].locationId, $event)"
+              />
+            </div>
+          </template>
+        </UiVirtualList>
+        <UiScrollMarks
+          v-model:shown="hasMarks"
+          :aria-label="t('thresholds.marks')"
+          :sections="levelSections"
+          :list="virtualScroll"
+        />
+      </div>
     </template>
 
     <div :class="footerClasses">
@@ -298,6 +310,10 @@ import UiChipGroup from '@/components/ui/chip/UiChipGroup.vue'
 import UiToggle from '@/components/ui/button/UiToggle.vue'
 import UiToggleGroup from '@/components/ui/button/UiToggleGroup.vue'
 import { UiSwitch } from '@/components/ui/field'
+import {
+  UiScrollMarks,
+  type UiScrollSection,
+} from '@/components/ui/scroll-marks'
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 import ThresholdLevelMark from '@/components/thresholds/ThresholdLevelMark.vue'
 import ThresholdNodesTree from '@/components/thresholds/ThresholdNodesTree.vue'
@@ -305,10 +321,11 @@ import ThresholdSummary from '@/components/thresholds/ThresholdSummary.vue'
 import ThresholdsNotice from '@/components/thresholds/ThresholdsNotice.vue'
 
 import type { TopologyNode } from '@deltares/fews-pi-requests'
-import { computed, watch, nextTick, onMounted, useTemplateRef } from 'vue'
+import { computed, watch, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { NavigateRoute } from '@/lib/router/types'
+import { runsOf } from '@/lib/list/runs'
 import { nodeHasMap, recursiveUpdateNode } from '@/lib/topology/nodes'
 import { getLevelText } from '@/lib/map/filterText'
 import { toCheckedTime } from '@/lib/thresholds/checkedTime'
@@ -370,6 +387,27 @@ const now = computed(
 
 const rows = computed(() =>
   groupByLocation(store.selectedCrossings, now.value, store.levelOrder),
+)
+
+// The rows are in the order of their highest level: a mark for each level
+const hasMarks = ref<boolean>()
+const levelSections = computed(() =>
+  runsOf(rows.value, ([crossing]) => crossing.levelId).map(
+    ({ index, rows: groups }): UiScrollSection => {
+      const [crossing] = groups[0]
+      return {
+        id: crossing.levelId,
+        index,
+        // As in the rows
+        label:
+          crossing.levelName ??
+          t('thresholds.severity', { severity: crossing.severity }),
+        detail: t('thresholds.locations', groups.length),
+        ownColor: crossing.color,
+        strong: true,
+      }
+    },
+  ),
 )
 
 // Severity 0 is not a crossing, and not counted

@@ -44,6 +44,7 @@
             lineClasses,
             mark.strong && !mark.place ? 'tw:h-1' : 'tw:h-0.5',
             mark.strong ? 'tw:opacity-100' : 'tw:opacity-40',
+            mark.ownColor && 'tw:ring-1 tw:ring-(--ui-on-surface)',
             lineWidth(position, mark),
           ]"
           :style="{ background: markColor(mark) }"
@@ -237,6 +238,7 @@ watchEffect(() => {
  * of 3:1 with the surface in the light and in the dark theme.
  */
 function markColor(mark: UiScrollSection) {
+  if (mark.ownColor) return mark.ownColor
   const color = `var(--ui-${mark.color ?? 'muted'})`
   return mark.strong
     ? `color-mix(in srgb, ${color} 75%, var(--ui-contrast))`

@@ -22,6 +22,7 @@
         v-else-if="hasLoadedAtLeastOnce"
         ref="taskList"
         class="tw:overflow-y-auto tw:h-full"
+        :class="{ 'tw:ps-4': hasMarks }"
         :aria-label="t('sidePanel.taskOverview')"
         :item-key="(task) => (isTaskRun(task) ? task.taskRunId : task.label)"
         :items="groupedTasks"
@@ -59,6 +60,13 @@
           </div>
         </template>
       </UiVirtualList>
+      <!-- They take 24px, of which the margin of the rows is 8 -->
+      <UiScrollMarks
+        v-model:shown="hasMarks"
+        :aria-label="t('workflow.marks.tasks')"
+        :sections="taskSections"
+        :list="taskList"
+      />
     </div>
     <PanelRefreshFooter
       :timestamp="lastUpdatedTimestamp"
@@ -71,6 +79,7 @@
 <script setup lang="ts">
 import UiButton from '@/components/ui/button/UiButton.vue'
 import PanelRefreshFooter from '@/components/sidepanel/PanelRefreshFooter.vue'
+import { UiScrollMarks } from '@/components/ui/scroll-marks'
 import UiVirtualList from '@/components/ui/virtual/UiVirtualList.vue'
 
 import type { TopologyNode } from '@deltares/fews-pi-requests'
@@ -96,6 +105,7 @@ import { useTaskRunsStore } from '@/stores/taskRuns'
 import CurrentUserFilterControl from '@/components/tasks/CurrentUserFilterControl.vue'
 import PeriodFilterControl from '@/components/tasks/PeriodFilterControl.vue'
 import TaskRunSummary from '@/components/tasks/TaskRunSummary.vue'
+import { useTaskMarks } from '@/components/tasks/useTaskMarks'
 import TaskStatusFilterControl from '@/components/tasks/TaskStatusFilterControl.vue'
 import WorkflowFilterControl from '@/components/tasks/WorkflowFilterControl.vue'
 import StatusUnavailable from '@/components/sidepanel/StatusUnavailable.vue'
@@ -230,6 +240,8 @@ watch(seenRuns, (runs) => failedTasks.markSeen(runs), { immediate: true })
 
 const sortedTasks = computed(() => filteredTaskRuns.value.toSorted(sortTasks))
 const { groupedTasks, toggleTaskSection } = useTaskSections(sortedTasks)
+const taskSections = useTaskMarks(groupedTasks)
+const hasMarks = ref<boolean>()
 
 const taskList = useTemplateRef('taskList')
 const shownRunIndex = computed(() =>

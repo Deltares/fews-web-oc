@@ -336,7 +336,8 @@
       "min": "{value} min",
       "h": "{value} h",
       "d": "{value} d"
-    }
+    },
+    "marks": "Go to a level"
   },
   "download": {
     "period": "Period",
@@ -869,7 +870,15 @@
     "runNotLoaded": "Run not loaded",
     "runLoading": "Loading run…",
     "picksNotInAddress": "Not all picked runs fit in the address: a link or a reload keeps {max} at most.",
-    "linkIsCut": "Not all runs in the address could be picked: some are not valid, or there are too many."
+    "linkIsCut": "Not all runs in the address could be picked: some are not valid, or there are too many.",
+    "marks": {
+      "tasks": "Go to a day or a failed task",
+      "runs": "Go to a group of runs",
+      "dispatched": "{count} task dispatched | {count} tasks dispatched",
+      "waiting": "{count} task not dispatched yet | {count} tasks not dispatched yet",
+      "failed": "{count} failed",
+      "runCount": "{count} run | {count} runs"
+    }
   },
   "whatIfRuns": {
     "label": "Sent scenarios",
@@ -1067,6 +1076,7 @@
     "deleteConfirmation": "Delete this message?",
     "logCount": "{count} message | {count} messages",
     "marks": "Days and messages",
+    "marksOfRun": "Messages of this task run",
     "markCount": {
       "CRITICAL": "{count} critical",
       "ERROR": "{count} error | {count} errors",
@@ -1427,7 +1437,12 @@
     "filesSuccessful": "Files successful",
     "filesFailed": "Files failed",
     "openLogs": "Open logs for task run",
-    "logsNotFound": "Logs not found"
+    "logsNotFound": "Logs not found",
+    "marks": {
+      "label": "Go to a letter, a type or a failed feed",
+      "feeds": "{count} feed | {count} feeds",
+      "failed": "{count} with failed files"
+    }
   },
   "dashboard": {
     "morePanelButtons": "More for {name}",
