@@ -51,7 +51,7 @@ let shared: SharedState | undefined
 const KEYBOARD_CLOSE_MS = 500
 
 /** The focus is in a field to type in, also one of a micro frontend */
-function isTyping(): boolean {
+export function isTyping(): boolean {
   let element = document.activeElement
   while (element?.shadowRoot?.activeElement) {
     element = element.shadowRoot.activeElement

@@ -42,7 +42,7 @@ export function usePanelContent(
       if (revision.value === 0) return undefined
       const height = getHeight()
       if (rest.value === undefined || height === undefined) return undefined
-      return { kind, height: rest.value + height }
+      return { kind, height: rest.value + height, rest: rest.value }
     }),
   )
 }

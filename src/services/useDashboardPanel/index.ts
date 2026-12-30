@@ -65,6 +65,8 @@ export interface DashboardPanel {
   enlarged: ComputedRef<boolean>
   /** Another panel fills the dashboard area and covers this one */
   hidden: ComputedRef<boolean>
+  /** The panels are in one column, also while this one is enlarged */
+  isDashboardColumn: ComputedRef<boolean>
   /** The panel is in a column that scrolls, so not while it is enlarged */
   inColumn: ComputedRef<boolean>
   /**
@@ -180,7 +182,8 @@ function createDashboardPanels(
       const former = contents.get(panelId)
       if (
         content?.kind === former?.kind &&
-        content?.height === former?.height
+        content?.height === former?.height &&
+        content?.rest === former?.rest
       ) {
         return
       }
@@ -285,6 +288,7 @@ export function provideDashboardPanel(options: PanelOptions): DashboardPanel {
       () =>
         enlargedId.value !== undefined && enlargedId.value !== panelId.value,
     ),
+    isDashboardColumn: computed(() => panels.isColumn.value),
     inColumn: computed(
       () => panels.isColumn.value && enlargedId.value !== panelId.value,
     ),

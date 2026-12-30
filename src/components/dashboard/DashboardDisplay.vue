@@ -180,12 +180,16 @@ const { enlargedPanelId, contents, restore } = provideDashboardPanels(
   isColumn,
 )
 
-// On a phone the grid of an organisation can make its panels too narrow
+// On a phone the grid of an organisation can make its panels too narrow, or
+// too low when it is on its side
 const places = computed(() =>
   (groups.value ?? []).flatMap((group, groupIndex) =>
     (group.elements ?? []).map((element, index) => ({
       id: getPanelId(groupIndex, index),
       gridArea: element.gridTemplateArea,
+      hasPicture: (element.items ?? []).some(({ component }) =>
+        ['charts', 'map'].includes(component),
+      ),
     })),
   ),
 )
@@ -196,6 +200,7 @@ const {
 } = useDashboardColumn({
   dashboardId: () => props.dashboard.id,
   panels: places,
+  pictures: () => places.value.map(({ hasPicture }) => hasPicture),
   area: useTemplateRef<HTMLElement>('area'),
   container,
   probe: useTemplateRef<HTMLElement>('probe'),
