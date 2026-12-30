@@ -184,11 +184,13 @@ export function usePlotLegend(
       getDigits: getReadDigits,
     })
     if (options.readingAxis() === 'time') return result
-    // Before and after the values are words for time
+    // Before and after the values are words for time, and a value has no time
     return new Map(
       [...result].map(([id, value]): [string, LegendValue] => [
         id,
-        value.state === 'value' ? value : { state: 'missing' },
+        value.state === 'value'
+          ? { ...value, time: undefined }
+          : { state: 'missing' },
       ]),
     )
   })

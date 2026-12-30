@@ -151,6 +151,7 @@ import { UiToolbarButton, UiToolbarItems } from '@/components/ui/toolbar'
 import {
   fitEntries,
   shortenAtWord,
+  shortenUnit,
   splitName,
   type ChartLegendModel,
   type LegendItem,
@@ -258,11 +259,13 @@ function getRoom(item: LegendItem, unit: string): ValueRoom | undefined {
 function entryProps(item: LegendItem) {
   // The title has the unit when there is one
   const unit = props.legend.title === undefined ? item.unit : ''
+  const shortUnit = shortenUnit(unit, props.width)
   return {
     item,
     value: props.showValues ? props.values?.get(item.id) : undefined,
     unit,
-    room: getRoom(item, unit),
+    shortUnit,
+    room: getRoom(item, shortUnit),
   }
 }
 

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { LegendEntry } from '@deltares/fews-web-oc-charts'
-import { fitEntries, getChartLegend, shortenAtWord, splitName } from './legend'
+import {
+  fitEntries,
+  getChartLegend,
+  shortenAtWord,
+  shortenUnit,
+  splitName,
+} from './legend'
 
 const line = { type: 'line', stroke: '#123456', strokeWidth: 2 } as const
 
@@ -187,6 +193,17 @@ describe('fitEntries with pinned entries', () => {
       pinned: 1,
       maxWidth: 100,
     })
+  })
+})
+
+describe('shortenUnit', () => {
+  it('cuts off a unit that is too long for the width of the chart', () => {
+    expect(shortenUnit('m3/s', 0)).toBe('m3/s')
+    expect(shortenUnit('kilograms per square metre', 240)).toBe('kilog…')
+    expect(shortenUnit('kilograms per square metre', 358)).toBe('kilogra…')
+    expect(shortenUnit('kilograms per square metre', 1200)).toBe(
+      'kilograms per square metre',
+    )
   })
 })
 

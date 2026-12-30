@@ -1,5 +1,6 @@
 import { debounce } from 'lodash-es'
 import {
+  computed,
   getCurrentScope,
   onScopeDispose,
   ref,
@@ -7,7 +8,11 @@ import {
   watch,
   type MaybeRefOrGetter,
 } from 'vue'
-import { overlapsTimeRange } from '@/lib/charts/zoom'
+import {
+  isSameTimeRange,
+  limitZoom,
+  overlapsTimeRange,
+} from '@/lib/charts/zoom'
 
 // Ratio between old and new domain when zooming above which no refetch is
 // performed. Note: zooming out (i.e. zoom ratio > 1) will always refetch.
@@ -87,6 +92,8 @@ export interface ChartZoomOptions {
    * but not when a running period moves with the time.
    */
   periodKey: MaybeRefOrGetter<unknown>
+  /** What the overview below the charts shows, if there is one */
+  overview?: MaybeRefOrGetter<[Date, Date] | undefined>
 }
 
 /**
@@ -95,18 +102,37 @@ export interface ChartZoomOptions {
  * `visibleDomain` is the range the user zoomed, panned or brushed to, or
  * undefined when the charts show the whole period. A zoom is kept while a
  * running period moves, until it no longer overlaps the period or another
- * period is selected.
+ * period is selected. How far the user can zoom has a limit, see `limitZoom`.
  */
-export function useChartZoom({ period, periodKey }: ChartZoomOptions) {
+export function useChartZoom({
+  period,
+  periodKey,
+  overview,
+}: ChartZoomOptions) {
   const { debouncedRefetchChartTimeSeries, domain, resetDomain } =
     useFetchDomain()
-  const visibleDomain = ref<[Date, Date]>()
+  const zoomedDomain = ref<[Date, Date]>()
+  const visibleDomain = computed<[Date, Date] | undefined>({
+    get: () => zoomedDomain.value,
+    // At a limit this is a new array, also with the same times as before, so
+    // that a chart that went further goes back
+    set: (next) => {
+      zoomedDomain.value =
+        next &&
+        limitZoom(next, {
+          from: zoomedDomain.value ?? toValue(period),
+          period: toValue(period),
+          overview: toValue(overview),
+        })
+    },
+  })
 
   // Synchronous, so a period change does not first request the data of the
   // previous zoom for the new period
   watch(
-    visibleDomain,
-    (newDomain) => {
+    zoomedDomain,
+    (newDomain, previous) => {
+      if (isSameTimeRange(newDomain, previous)) return
       if (newDomain) {
         debouncedRefetchChartTimeSeries(newDomain)
       } else {

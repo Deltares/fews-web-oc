@@ -126,6 +126,23 @@ describe('useChartZoom', () => {
     expect(visibleDomain.value).toEqual(range(2, 4))
   })
 
+  it('stays where it is at the limit, and does not ask for that again', () => {
+    const { visibleDomain, fetchDomain } = setup()
+    visibleDomain.value = range(-5000, 5000)
+    vi.runAllTimers()
+    const atLimit = visibleDomain.value
+    const fetched = fetchDomain.value
+    expect((Number(atLimit[1]) - Number(atLimit[0])) / day).toBeCloseTo(365, 4)
+    expect(fetched).toEqual({ startTime: atLimit[0], endTime: atLimit[1] })
+
+    visibleDomain.value = range(-9000, 5000)
+    vi.runAllTimers()
+    expect(visibleDomain.value).toEqual(atLimit)
+    // Another array, for a chart that already shows more
+    expect(visibleDomain.value).not.toBe(atLimit)
+    expect(fetchDomain.value).toBe(fetched)
+  })
+
   it('does not request a pending zoom after a period selection', () => {
     vi.useFakeTimers()
     const key = ref(0)

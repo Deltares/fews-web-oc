@@ -94,6 +94,18 @@ async function plotBox(page: Page, index = 0) {
   return (await plot.boundingBox())!
 }
 
+/** Once the layout is done, which takes a few frames after the chart is there */
+async function settledPlotBox(page: Page) {
+  let box = await plotBox(page)
+  await expect(async () => {
+    const previous = box
+    await page.waitForTimeout(100)
+    box = await plotBox(page)
+    expect(box).toEqual(previous)
+  }).toPass()
+  return box
+}
+
 /** A place in the plot, as parts of its width and height */
 async function place(page: Page, x: number, y = 0.5, index = 0) {
   const box = await plotBox(page, index)
@@ -114,7 +126,7 @@ test('a finger reads the values in the legend, also after it is lifted', async (
   await mount(story, { ...phone, items })
   await expect(entry(page, 'Forecast')).toBeVisible()
   await expect(page.locator('[data-legend-value]')).toHaveCount(0)
-  const before = await plotBox(page)
+  const before = await settledPlotBox(page)
   const fingers = await useFingers(page)
   const [from, to] = [await place(page, 0.2), await place(page, 0.25)]
 
@@ -155,7 +167,7 @@ test('the legend says of which of two times its values are', async ({
   // The plot is too low for labels at the lines
   await expect(entry(page, 'Forecast')).toContainText('0.2')
   await expect(time).toHaveCount(0)
-  const before = await plotBox(page)
+  const before = await settledPlotBox(page)
   const fingers = await useFingers(page)
   await fingers.tap(await place(page, 0.75))
   await expect(entry(page, 'Forecast')).toContainText('1.3')
@@ -288,6 +300,53 @@ test('up and down scrolls the page, and a cancelled gesture changes nothing', as
   await expect(resetZoom(page)).toHaveAccessibleName(zoomed!)
 })
 
+test('zooming out ends, for a finger and a mouse wheel', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, 3)
+  await mount(story, { ...phone, items, charts: 2, height: '800px' })
+  const fingers = await useFingers(page)
+  const name = () => resetZoom(page).getAttribute('aria-label')
+  // Not around the middle, so the same step again would move the chart
+  const pinchOut = async () =>
+    fingers.drag(
+      [await place(page, 0.1), await place(page, 0.9)],
+      [await place(page, 0.1), await place(page, 0.2)],
+    )
+  await pinchOut()
+  await expect(resetZoom(page)).toBeVisible()
+  for (let step = 0; step < 3; step++) await pinchOut()
+  // A year around the period of a week
+  const atLimit = await name()
+  expect(atLimit).toMatch(/showing 14 Nov 2026.*14 Nov 2027/)
+  await expect(resetZoom(page, 1)).toHaveAccessibleName(atLimit!)
+  const ticks = page.locator('.chart-container [data-scale]')
+  const before = await ticks.allTextContents()
+  await pinchOut()
+  expect(await name()).toBe(atLimit)
+
+  const mouse = await place(page, 0.8)
+  await page.mouse.move(mouse.x, mouse.y)
+  await page.keyboard.down('Shift')
+  for (let step = 0; step < 4; step++) await page.mouse.wheel(0, 500)
+  await page.keyboard.up('Shift')
+  await page.waitForTimeout(100)
+  expect(await name()).toBe(atLimit)
+  expect(await ticks.allTextContents()).toEqual(before)
+
+  // It still moves, and zooms in again
+  await fingers.drag([await onAxis(page, 0.7)], [await onAxis(page, 0.4)])
+  await expect(resetZoom(page)).not.toHaveAccessibleName(atLimit!)
+  await fingers.drag(
+    [await place(page, 0.4), await place(page, 0.6)],
+    [await place(page, 0.1), await place(page, 0.9)],
+  )
+  await expect(resetZoom(page)).toBeVisible()
+  await resetZoom(page).tap()
+  await expect(resetZoom(page)).toHaveCount(0)
+})
+
 test('a mouse and a finger take turns', async ({ mount, page }) => {
   const items = await display(page, 3)
   await mount(story, { ...phone, items })
@@ -403,7 +462,7 @@ test('the time is beside the series when they have no title', async ({
     await expect(page.locator('.chart-legend-title')).toHaveCount(0)
     const legend = page.locator('.chart-legend')
     await expect(legend).toBeVisible()
-    const before = await plotBox(page)
+    const before = await settledPlotBox(page)
     const height = (await legend.boundingBox())!.height
     const fingers = await useFingers(page)
     await fingers.tap(await place(page, 0.75, 0.8))
@@ -481,8 +540,11 @@ test('reads a vertical profile along its height', async ({ mount, page }) => {
   })
   await fingers.drag([axis(0.3)], [axis(0.6)])
   await expect(resetZoom(page)).toHaveText('Reset zoom')
+  // The other profile has the same heights
+  await expect(resetZoom(page, 1)).toBeVisible()
   await resetZoom(page).tap()
   await expect(resetZoom(page)).toHaveCount(0)
+  await expect(resetZoom(page, 1)).toHaveCount(0)
 })
 
 test('has the tooltip for a finger in a chart without a legend', async ({
@@ -494,6 +556,220 @@ test('has the tooltip for a finger in a chart without a legend', async ({
   await fingers.tap(await place(page, 0.5))
   await expect(tooltip(page)).toBeVisible()
   await expect(tooltip(page)).toContainText('4')
+})
+
+test('has the tooltip when the legend is only a button', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, 3)
+  await mount(story, { ...phone, items, placement: 'upper left' })
+  await expect(page.locator('[data-legend-more]')).toContainText('Legend')
+  await expect(entry(page, 'Forecast')).toHaveCount(0)
+  const fingers = await useFingers(page)
+  /** Between a place and the visible part of the tooltip, in pixels */
+  const distanceTo = (point: { x: number; y: number }) =>
+    tooltip(page).evaluate((element, { x, y }) => {
+      const box = element.getBoundingClientRect()
+      const edge = Number.parseFloat(getComputedStyle(element).borderTopWidth)
+      return Math.hypot(
+        Math.max(box.left + edge - x, 0, x - box.right + edge),
+        Math.max(box.top + edge - y, 0, y - box.bottom + edge),
+      )
+    }, point)
+  for (const [x, y] of [
+    [0.5, 0.5],
+    [0.05, 0.35],
+    [0.95, 0.02],
+    [0.95, 0.95],
+  ]) {
+    const point = await place(page, x, y)
+    await fingers.down(point)
+    await fingers.moveTo([point], [{ x: point.x + 6, y: point.y }])
+    await expect(tooltip(page)).toContainText('Forecast')
+    await expect(tooltip(page)).toContainText('Upper')
+    // Half the width of what a finger covers
+    expect(
+      await distanceTo({ x: point.x + 6, y: point.y }),
+    ).toBeGreaterThanOrEqual(22)
+    const box = (await tooltip(page).boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(390)
+    await fingers.up()
+    await expect(tooltip(page)).toContainText('Upper')
+  }
+  await fingers.tap(await place(page, 0.5))
+  await expect(tooltip(page)).toContainText('0.84')
+  await shoot(page, 'A2-touch-6-folded-legend-light-390')
+
+  // A mouse covers nothing
+  const hover = await place(page, 0.2)
+  await page.mouse.move(hover.x, hover.y)
+  await expect(tooltip(page)).toBeVisible()
+  await expect(tooltip(page)).not.toHaveAttribute('data-touch')
+})
+
+test('has the tooltip for a series that is not in the legend', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, 3)
+  items[2].visibleInLegend = false
+  await mount(story, { ...phone, items })
+  const fingers = await useFingers(page)
+  await fingers.tap(await place(page, 0.5))
+  await expect(entry(page, 'Forecast')).toContainText('0.84')
+  await expect(tooltip(page)).toContainText('4.52')
+})
+
+test('the list has the decimals and the times of the tooltip', async ({
+  mount,
+  page,
+}) => {
+  const [large, small, sparse] = await display(page, 3)
+  await page.route('**/story-fews/**', (route) => {
+    const key = new URL(route.request().url()).searchParams.get('locationIds')
+    const step = key === 's2' ? 24 : 1
+    const at = (hour: number) => {
+      const time = new Date(START + hour * HOUR).toISOString()
+      return { date: time.slice(0, 10), time: time.slice(11, 19) }
+    }
+    return route.fulfill({
+      json: {
+        timeSeries: [
+          {
+            header: {
+              stationName: key,
+              parameterId: 'Q',
+              moduleInstanceId: 'module',
+              units: 'm3/s',
+              missVal: '-999',
+              startDate: at(0),
+              endDate: at(HOURS),
+            },
+            events: Array.from({ length: HOURS / step + 1 }, (_, index) => ({
+              ...at(index * step),
+              value: { s0: `${index}.5`, s1: '0.003', s2: `${index}.25` }[key!],
+              flag: '0',
+            })),
+          },
+        ],
+      },
+    })
+  })
+  await mount(story, { ...phone, items: [large, small, sparse] })
+  const fingers = await useFingers(page)
+  // 101 hours after the start: the nearest day of the sparse series is 24 December
+  await fingers.tap(await place(page, 101 / HOURS))
+  await expect(entry(page, 'Hindcast')).toContainText('0')
+  await expect(entry(page, 'Hindcast')).not.toContainText('0.003')
+  await page.locator('[data-legend-more]').tap()
+  const row = (name: string) =>
+    list(page).locator('[data-legend-item]').filter({ hasText: name })
+  await expect(row('Hindcast')).toContainText('0.003')
+  await expect(row('Forecast')).toContainText('101.5')
+  const ownTime = page.locator('[data-legend-own-time]')
+  await expect(ownTime).toHaveCount(1)
+  await expect(row('Upper')).toContainText('4.25')
+  await expect(row('Upper').locator(ownTime)).toHaveText('24 Dec, 00:00')
+  if (shots) await page.waitForTimeout(300)
+  await shoot(page, 'A2-touch-7-list-own-time-light-390')
+})
+
+test('all charts that a finger has zoomed have a large reset button', async ({
+  mount,
+  page,
+}) => {
+  const items = await display(page, 3)
+  const props = { ...phone, density: 'compact', items, height: '800px' }
+  const component = await mount(story, { ...props, charts: 2 })
+  const fingers = await useFingers(page)
+  const height = (index: number) =>
+    resetZoom(page, index).evaluate((button) =>
+      Number.parseFloat(getComputedStyle(button, '::before').height),
+    )
+  const pinch = async () =>
+    fingers.drag(
+      [await place(page, 0.4), await place(page, 0.6)],
+      [await place(page, 0.2), await place(page, 0.8)],
+    )
+  await pinch()
+  await expect(resetZoom(page, 1)).toBeVisible()
+  expect(await height(0)).toBeGreaterThanOrEqual(44)
+  expect(await height(1)).toBeGreaterThanOrEqual(44)
+
+  // Another location: a chart that was not there, and other series
+  await component.update({ ...props, items: items.slice(0, 2), charts: 3 })
+  await expect(resetZoom(page, 2)).toBeVisible()
+  for (const index of [0, 1, 2]) {
+    expect(await height(index)).toBeGreaterThanOrEqual(44)
+  }
+
+  // Then a zoom with the mouse
+  await resetZoom(page, 1).tap()
+  await expect(resetZoom(page)).toHaveCount(0)
+  const mouse = await place(page, 0.5)
+  await page.mouse.move(mouse.x, mouse.y)
+  await page.keyboard.down('Shift')
+  await page.mouse.wheel(0, -300)
+  await page.keyboard.up('Shift')
+  await expect(resetZoom(page, 1)).toBeVisible()
+  expect(await height(1)).toBeLessThan(44)
+})
+
+test('a long unit leaves room for the name and the value', async ({
+  mount,
+  page,
+}) => {
+  const unit = 'kilograms per square metre of the surface'
+  const items = (await display(page)).map((item, index) => ({
+    ...item,
+    legend: names[index],
+  }))
+  await page.route('**/story-fews/**', async (route) => {
+    const at = (day: string) => ({ date: `2026-12-${day}`, time: '00:00:00' })
+    const key = new URL(route.request().url()).searchParams.get('locationIds')!
+    await route.fulfill({
+      json: {
+        timeSeries: [
+          {
+            header: {
+              stationName: key,
+              parameterId: 'Q',
+              moduleInstanceId: 'module',
+              units: unit,
+              missVal: '-999',
+              startDate: at('20'),
+              endDate: at('27'),
+            },
+            events: ['20', '27'].map((day) => ({
+              ...at(day),
+              value: key.slice(1),
+              flag: '0',
+            })),
+          },
+        ],
+      },
+    })
+  })
+  await mount(story, { ...phone, items, width: '240px' })
+  const fingers = await useFingers(page)
+  await fingers.tap(await place(page, 0.3))
+  const first = page.locator('button[data-legend-entry]').first()
+  await expect(first).toContainText('0.00 kilog…')
+  await expect(first).toHaveAccessibleName(new RegExp(`0\\.00 ${unit}`))
+  await shoot(page, 'long-unit')
+  const name = (await first.locator('[data-legend-name]').boundingBox())!
+  expect(name.width).toBeGreaterThan(15)
+  const [entryBox, more] = [
+    (await first.boundingBox())!,
+    (await page.locator('[data-legend-more]').boundingBox())!,
+  ]
+  const besideEachOther = entryBox.x + entryBox.width <= more.x + 0.5
+  expect(besideEachOther || entryBox.y + entryBox.height <= more.y + 0.5).toBe(
+    true,
+  )
 })
 
 for (const theme of ['light', 'dark']) {

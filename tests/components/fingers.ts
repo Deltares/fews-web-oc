@@ -42,10 +42,16 @@ export async function useFingers(page: Page) {
       await send('touchEnd', [])
       await frame()
     },
-    /** One gesture of as many fingers as there are places to start from */
+    /**
+     * One gesture of as many fingers as there are places to start from. They
+     * rest before they lift: after a finger that lifts while it moves, Chromium
+     * on Linux sends no click for the next tap.
+     */
     async drag(from: Point[], to: Point[]) {
       await send('touchStart', from)
       await moveTo(from, to)
+      await page.waitForTimeout(200)
+      await moveTo(to, to, 2)
       await send('touchEnd', [])
       await frame()
     },

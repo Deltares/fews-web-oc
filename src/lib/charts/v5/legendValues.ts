@@ -8,7 +8,14 @@ import type { MarkSource } from './chartMarks'
 
 /** What a series has at the selected time */
 export type LegendValue =
-  | { state: 'value'; text: string }
+  | {
+      state: 'value'
+      text: string
+      /** With all decimals, as in the tooltip; only of a value in the data */
+      fullText?: string
+      /** Of the value, when it is of another minute than the one asked for */
+      time?: number
+    }
   | { state: 'ended'; time: number }
   | { state: 'notStarted'; time: number }
   | { state: 'missing' }
@@ -91,6 +98,14 @@ function getStateBetween(
   return getValue()
 }
 
+const MINUTE = 60_000
+
+/** The time of a value, when it reads differently from the time asked for */
+const getOwnTime = (ownTime: number, time: number) =>
+  Math.floor(ownTime / MINUTE) === Math.floor(time / MINUTE)
+    ? {}
+    : { time: ownTime }
+
 /** The value of the bar that is drawn at the selected time */
 function getBarValue(
   bars: BarRows,
@@ -99,7 +114,14 @@ function getBarValue(
 ): LegendValue | undefined {
   const row = findBarRow(bars, time)
   const y = row === undefined ? Number.NaN : bars.y[row]
-  if (Number.isFinite(y)) return { state: 'value', text: y.toFixed(digits) }
+  if (row !== undefined && Number.isFinite(y)) {
+    return {
+      state: 'value',
+      text: y.toFixed(digits),
+      fullText: `${y}`,
+      ...getOwnTime(bars.x[row], time),
+    }
+  }
   const first = bars.y.findIndex(Number.isFinite)
   const last = bars.y.findLastIndex(Number.isFinite)
   return getStateBetween(time, bars.x[first], bars.x[last], () => ({
@@ -143,19 +165,26 @@ function getDataValue(
 ): LegendValue | undefined {
   const data = getLoadedData(source)
   if (data.length === 0) return undefined
-  const values = data.flatMap((events) => {
+  const current = data.flatMap((events) => {
     const { first = Infinity, last = -Infinity } = getExtent(events)
     if (time < first || time > last) return []
-    return findCurrentEvent(events, time)?.y ?? []
+    return findCurrentEvent(events, time) ?? []
   })
-  const [low, high] = extent(values)
+  const [low, high] = extent(current, ({ y }) => y)
   // An area is only drawn where both of its sides have a value
-  const isPart = !source.resources[0].ensemble && values.length < data.length
+  const isPart = !source.resources[0].ensemble && current.length < data.length
   if (low === undefined || isPart) {
     return getSpreadState(source, time) ?? MISSING
   }
-  const texts = new Set([low.toFixed(digits), high.toFixed(digits)])
-  return { state: 'value', text: [...texts].join(RANGE) }
+  const toText = (format: (value: number) => string) =>
+    [...new Set([low, high].map(format))].join(RANGE)
+  return {
+    state: 'value',
+    text: toText((value) => value.toFixed(digits)),
+    fullText: toText(String),
+    // The tooltip has no time for the values of several series either
+    ...(data.length === 1 && getOwnTime(Number(current[0].x), time)),
+  }
 }
 
 function toLegendValue({
@@ -182,7 +211,13 @@ function getMarkValue(
   if (!source || (samples && source.isLine)) return undefined
   const digits = context.getDigits(source.item.options.y.axisIndex)
   const bars = context.getBars(markId)
-  if (bars) return getBarValue(bars, time, digits)
+  if (bars) {
+    const value = getBarValue(bars, time, digits)
+    // At the selected time all values have the decimals of the labels
+    return samples && value?.state === 'value'
+      ? { state: 'value', text: value.text }
+      : value
+  }
   return samples
     ? getSpreadState(source, time)
     : getDataValue(source, time, digits)
@@ -194,11 +229,19 @@ export function getLegendValue(
   context: LegendValueContext,
 ): LegendValue | undefined {
   const values = markIds.flatMap((id) => getMarkValue(id, context) ?? [])
-  const texts = values.flatMap((value) =>
-    value.state === 'value' ? [value.text] : [],
-  )
-  if (texts.length > 0) {
-    return { state: 'value', text: [...new Set(texts)].join(SEPARATOR) }
+  const found = values.filter((value) => value.state === 'value')
+  if (found.length > 0) {
+    const join = (texts: string[]) => [...new Set(texts)].join(SEPARATOR)
+    const times = new Set(found.map(({ time }) => time))
+    const [time] = times
+    return {
+      state: 'value',
+      text: join(found.map(({ text }) => text)),
+      ...(found.some(({ fullText }) => fullText !== undefined) && {
+        fullText: join(found.map(({ text, fullText = text }) => fullText)),
+      }),
+      ...(times.size === 1 && time !== undefined && { time }),
+    }
   }
   const getTimes = (state: 'ended' | 'notStarted') =>
     values.flatMap((value) => (value.state === state ? [value.time] : []))

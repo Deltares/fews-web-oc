@@ -202,6 +202,8 @@ import { findLegendLevels, useThresholds } from '@/lib/charts/v5/useThresholds'
 import { getLevelReport } from '@/lib/charts/v5/levelReport'
 import { useLoadedPeriods } from '@/lib/charts/v5/useLoadedPeriods'
 import { useTouchReading } from '@/lib/charts/v5/useTouchReading'
+import { useTouchTooltip } from '@/lib/charts/v5/useTouchTooltip'
+import { useTouchZoom } from '@/lib/charts/v5/useTouchZoom'
 import { getValueDigits } from '@/lib/charts/v5/legendValues'
 import { isSameTimeRange } from '@/lib/charts/zoom'
 import { usePlotLegend } from '@/lib/charts/v5/usePlotLegend'
@@ -432,7 +434,7 @@ const tooltipInteraction = tooltip({
   ...createTooltipRows(t),
   ...getTooltipOptions(),
   crosshair: crosshairInteraction,
-  // A finger covers it, and the legend has the values
+  // Set below: only when the legend does not have the values at the line
   pinned: false,
   formatValue: (value, context) =>
     isTimeAxis.value && context.axis === 'x' && typeof value === 'number'
@@ -643,23 +645,6 @@ const resetZoomStyle = computed<CSSProperties>(() => {
   }
 })
 
-const isZoomed = ref(false)
-/** Whether the last press on the plot was that of a finger */
-let isTouched = false
-useEventListener(chartContainer, 'pointerdown', ({ pointerType }) => {
-  isTouched = pointerType === 'touch'
-})
-/** Whether a finger has moved or zoomed the chart, until that is reset */
-const isZoomedByTouch = ref(false)
-watch(isZoomed, (zoomed) => {
-  if (!zoomed) isZoomedByTouch.value = false
-})
-const showResetZoom = computed(() =>
-  isTimeAxis.value
-    ? domain.value !== undefined || isZoomed.value
-    : // A double click resets it, but a double tap reads two values
-      isZoomed.value && isZoomedByTouch.value,
-)
 const visiblePeriod = computed(() =>
   isTimeAxis.value && domain.value
     ? formatVisiblePeriod(...domain.value)
@@ -781,6 +766,22 @@ function getPlotConfig() {
   )
 }
 const { plot, error: plotError } = usePlot(chartContainer, getPlotConfig)
+const { isZoomed, isZoomedByTouch } = useTouchZoom(
+  chartContainer,
+  plot,
+  zoomInteraction,
+  {
+    touched: chartGroup.v5?.touchedScales ?? new Set(),
+    // Without a zoom by the user, e.g. in a chart that was not there yet
+    otherZoomed: () => (isTimeAxis.value && domain.value ? ['x'] : []),
+  },
+)
+const showResetZoom = computed(() =>
+  isTimeAxis.value
+    ? domain.value !== undefined || isZoomed.value
+    : // A double click resets it, but a double tap reads two values
+      isZoomed.value && isZoomedByTouch.value,
+)
 const { position: readingPosition, view: readingView } = useTouchReading(
   plot,
   touchInteraction,
@@ -1042,6 +1043,14 @@ watch(
   },
   { immediate: true },
 )
+const hasAllSeriesInLegend = computed(() =>
+  props.config.series.every(
+    (item) =>
+      item.visibleInLegend !== false ||
+      item.visibleInPlot === false ||
+      item.type === 'dummy',
+  ),
+)
 // The values are at one place: in the legend when the plot is too small for the
 // labels, else at the lines. A series that is not in the legend keeps its label.
 // A legend that is only a button has them in its popover, which is still better
@@ -1052,12 +1061,7 @@ const showLegendValues = computed(
     highlightMs.value !== undefined &&
     !message.value &&
     legendRows.value > 0 &&
-    props.config.series.every(
-      (item) =>
-        item.visibleInLegend !== false ||
-        item.visibleInPlot === false ||
-        item.type === 'dummy',
-    ),
+    hasAllSeriesInLegend.value,
 )
 watch(
   showLegendValues,
@@ -1065,12 +1069,19 @@ watch(
   { immediate: true },
 )
 
-// Without a legend nothing else has the values at the reading line
+// Else nothing shows the values at the reading line of a finger
 watch(
-  () => legendRows.value > 0 && legend.value.items.length > 0,
-  (hasLegend) => tooltipInteraction.update({ pinned: !hasLegend }),
+  () =>
+    legendRows.value > 0 &&
+    legend.value.items.length > 0 &&
+    !isLegendCollapsed.value &&
+    hasAllSeriesInLegend.value,
+  (hasValues) => tooltipInteraction.update({ pinned: !hasValues }),
   { immediate: true },
 )
+useTouchTooltip(chartContainer, plot, tooltipInteraction, {
+  mousePosition: () => (props.verticalProfile ? 'top' : 'right'),
+})
 
 watch(
   [locale, getAxisTimeZone],
@@ -1132,10 +1143,7 @@ watch(
         : chartGroup.v5?.pointer,
       labels: verticalProfile ? { y: 'y0' } : { x: 'x' },
     })
-    tooltipInteraction.update({
-      axis: verticalProfile ? 'y' : 'x',
-      position: verticalProfile ? 'top' : 'right',
-    })
+    tooltipInteraction.update({ axis: verticalProfile ? 'y' : 'x' })
   },
 )
 
@@ -1173,25 +1181,14 @@ useEventListener(chartContainer, 'pointercancel', ({ pointerType }) => {
 watch(
   plot,
   (currentPlot, _previousPlot, onCleanup) => {
-    if (!currentPlot) {
-      isZoomed.value = false
-      return
-    }
+    if (!currentPlot) return
 
     const controller = new AbortController()
     onCleanup(() => controller.abort())
 
-    currentPlot.subscribe(
-      zoomInteraction.state,
-      ({ zoomed }) => (isZoomed.value = zoomed),
-      { signal: controller.signal, immediate: true },
-    )
     currentPlot.on(
       'domainchange',
       ({ scale, domain: nextDomain, source, explicit }) => {
-        if (isTouched && (source === 'pan' || source === 'zoom')) {
-          isZoomedByTouch.value = true
-        }
         if (
           props.verticalProfile ||
           scale !== 'x' ||
@@ -1391,6 +1388,26 @@ defineExpose({ getSvgElement, getImage })
  */
 .fews-chart-tooltip [data-tooltip-header] {
   white-space: pre-line !important;
+}
+
+/*
+ * The edge that nobody sees is part of the size with which the tooltip is
+ * placed, so on all sides it stays clear of the finger.
+ */
+.fews-chart-tooltip[data-touch] {
+  border: 20px solid transparent;
+  background-clip: padding-box;
+  box-shadow: none !important;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 35%));
+
+  [data-tooltip-arrow] {
+    display: none;
+  }
+
+  /* Always above or below the finger there, so the names get this room */
+  @media (max-width: 600px) {
+    border-inline-width: 0;
+  }
 }
 </style>
 

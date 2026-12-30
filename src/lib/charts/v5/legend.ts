@@ -124,6 +124,15 @@ export function splitName(name: string): { start: string; end: string } {
 export const addRunToName = (name: string, run: string) =>
   `${name}${RUN_SEPARATOR}${run}`
 
+/** The pixels of the chart for each character of a unit in an entry */
+const WIDTH_PER_UNIT_CHARACTER = 40
+
+/** A long unit in a narrow chart is cut off, so the value and the name stay */
+export function shortenUnit(unit: string, chartWidth: number): string {
+  const length = Math.max(6, Math.floor(chartWidth / WIDTH_PER_UNIT_CHARACTER))
+  return unit.length > length ? `${unit.slice(0, length - 1).trim()}…` : unit
+}
+
 export interface FitOptions {
   /** The width of the button for the other entries */
   moreWidth: number

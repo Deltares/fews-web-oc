@@ -7,6 +7,7 @@ import { computed, defineComponent, h, ref, type PropType } from 'vue'
 import { frame, frameProps, type FrameProps } from '@/components/ui/storyFrame'
 import { timeSeriesDisplayToChartConfig } from '@/lib/charts/timeSeriesDisplayToChartConfig'
 import { getDefaultSettings } from '@/lib/topology/componentSettings'
+import { useChartZoom } from '@/services/useFetchDomain'
 import { useTimeSeries } from '@/services/useTimeSeries'
 import { createChartHandlersGroup } from '@/services/useChartHandlers'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
@@ -48,12 +49,13 @@ export const DisplayLegend = defineComponent({
     })
     provideHostRefreshContext({ systemTick: ref(undefined) })
     const group = createChartHandlersGroup()
-    const domain = ref<[Date, Date]>()
 
     const period = computed<[Date, Date]>(() => [
       new Date(props.period[0]),
       new Date(props.period[1]),
     ])
+    // The zoom as in a display, which does not go further than a limit
+    const { visibleDomain: domain } = useChartZoom({ period, periodKey: '' })
     const config = computed(() => ({
       ...timeSeriesDisplayToChartConfig({ items: props.items }),
       xAxis: [{ kind: 'time' as const, domain: period.value }],

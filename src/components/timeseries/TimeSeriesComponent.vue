@@ -419,6 +419,7 @@ const periodKey = computed(() => {
 const { visibleDomain, fetchDomain: domain } = useChartZoom({
   period: fullDomain,
   periodKey,
+  overview: () => (showBrush.value ? fullBrushDomain.value : undefined),
 })
 
 // What is shown moves with the time; what is asked has some room and changes
