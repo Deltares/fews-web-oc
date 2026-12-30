@@ -179,6 +179,32 @@ test.describe('columns of the time series table', () => {
     expect((await button.boundingBox())!.height).toBeGreaterThan(24)
   })
 
+  test('group names start at one height, and column names end at one height', async ({
+    mount,
+  }) => {
+    const component = await mount(columns)
+    const edges = (selector: string, edge: 'top' | 'bottom') =>
+      component
+        .locator(selector)
+        .evaluateAll(
+          (elements, side) =>
+            elements.map((element) => element.getBoundingClientRect()[side]),
+          edge,
+        )
+    const spread = (values: number[]) =>
+      Math.max(...values) - Math.min(...values)
+
+    // One of the groups has a name of two lines
+    const groups = await edges('thead .table-header-name--group', 'top')
+    expect(groups).toHaveLength(2)
+    expect(spread(groups)).toBeLessThan(1)
+
+    // Names with one line, with two and with a note under them
+    const names = await edges('thead .table-column-header', 'bottom')
+    expect(names.length).toBeGreaterThan(5)
+    expect(spread(names)).toBeLessThan(1)
+  })
+
   test('two groups never show the same header, however narrow', async ({
     mount,
     page,

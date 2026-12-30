@@ -3145,7 +3145,20 @@ function handleTableScroll() {
   padding-block: 2px;
   border-bottom-width: 0;
   white-space: normal;
+  vertical-align: top;
+}
+
+/*
+ * The names of the columns are at the bottom, so those with one line and with
+ * more, and the colours of the series under them, end at the same height.
+ */
+.table-view :deep(thead tr:last-child th) {
   vertical-align: bottom;
+}
+
+.table-view :deep(thead tr:last-child .ui-table__header-main),
+.table-view :deep(thead tr:last-child .ui-table__sort-button) {
+  align-items: flex-end;
 }
 
 /* The room after the last column is part of that row too */
