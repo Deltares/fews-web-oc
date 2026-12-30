@@ -289,9 +289,12 @@ export const useSystemTimeStore = defineStore('systemTime', () => {
       // Says nothing anymore when a later attempt was answered
       if (attempt > answered) {
         syncError.value = error instanceof Error ? error.message : String(error)
-        console.warn(
-          `Failed to synchronise FEWS system time: ${syncError.value}`,
-        )
+        // Not for each check, which follow each other while FEWS is silent
+        if (!check) {
+          console.warn(
+            `Failed to synchronise FEWS system time: ${syncError.value}`,
+          )
+        }
         followConnection(error, sentAt)
       }
     } finally {
