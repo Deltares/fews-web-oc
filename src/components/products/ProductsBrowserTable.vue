@@ -266,25 +266,23 @@ watchEffect(() => {
   }
 })
 
-const availableColumns = ref<
+const availableColumns = computed<
   { key: string; title: string; align?: 'start' | 'center' | 'end' }[]
->([])
+>(() =>
+  (props.config?.headers ?? []).map((header) => ({
+    key: isPropertyHeader(header)
+      ? header.property
+      : `attributes.${header.attribute}`,
+    title: header.title,
+  })),
+)
 
+// All columns again when there are other ones, not when only their titles
+// change, as they do with the language
 watch(
-  () => props.config?.headers,
-  (newHeaders) => {
-    if (!newHeaders) {
-      availableColumns.value = []
-      return
-    }
-    const result = newHeaders.map((header) => ({
-      key: isPropertyHeader(header)
-        ? header.property
-        : `attributes.${header.attribute}`,
-      title: header.title,
-    }))
-    availableColumns.value = result
-    selectedColumns.value = result.map((column) => column.key)
+  () => JSON.stringify(availableColumns.value.map((column) => column.key)),
+  () => {
+    selectedColumns.value = availableColumns.value.map((column) => column.key)
   },
   { immediate: true },
 )

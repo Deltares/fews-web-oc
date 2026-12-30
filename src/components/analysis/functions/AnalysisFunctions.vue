@@ -82,7 +82,8 @@ const tabs = computed(() => {
 
 const selectedFunction = ref(tabs.value[0]?.value)
 
-watch(tabs, resetSelectedFunction)
+// Not on the tabs themselves: their labels change with the language
+watch(() => tabs.value.map((tab) => tab.value).join(), resetSelectedFunction)
 watch(() => props.isActive, resetSelectedFunction)
 function resetSelectedFunction() {
   selectedFunction.value = tabs.value[0]?.value

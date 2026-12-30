@@ -353,7 +353,11 @@
           <UiList>
             <UiListItem
               :title="
-                t('download.selectShown', { count: filteredLocations.length })
+                t(
+                  'download.selectShown',
+                  { count: filteredLocations.length },
+                  filteredLocations.length,
+                )
               "
               :active="allShownSelected"
               :disabled="filteredLocations.length === 0"

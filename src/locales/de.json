@@ -71,7 +71,7 @@
       "unknown": "unbekannt",
       "regressions": {
         "simple_linear": "Einfach linear",
-        "multiple_linear": "Mehrfach linear",
+        "multiple_linear": "Multipel linear",
         "logarithmic": "Logarithmisch",
         "hyperbolic": "Hyperbolisch",
         "power": "Potenz",
@@ -95,14 +95,14 @@
       "name": "Name der Sammlung",
       "add": "Hinzufügen"
     },
-    "dateRange": "Datumsbereich",
+    "dateRange": "Zeitraum",
     "liveUpdate": "Laufend aktualisieren",
     "daysBeforeNow": "Tage vor jetzt",
     "daysAfterNow": "Tage nach jetzt",
     "createChart": "Neues Diagramm",
     "createCharts": "Neue Diagramme",
     "addToChart": "Zum Diagramm hinzufügen",
-    "filterLocations": "Orte filtern",
+    "filterLocations": "Messstellen filtern",
     "selectValues": "Werte auswählen",
     "chartActions": "Diagrammaktionen",
     "edit": "Bearbeiten",
@@ -124,23 +124,23 @@
       "none": "Keine",
       "solid": "Durchgezogen",
       "dashed": "Gestrichelt",
-      "dashdot": "Strichpunkt",
+      "dashdot": "Strich-Punkt",
       "dotted": "Gepunktet",
       "bar": "Balken",
       "area": "Fläche"
     },
     "parameters": "Parameter",
     "sources": "Quellen",
-    "locations": "Orte",
-    "showMap": "Karte anzeigen",
+    "locations": "Messstellen",
+    "showMap": "Karte",
     "unsupportedChart": "Nicht unterstützter Diagrammtyp: {type}",
     "functions": "Analysefunktionen",
     "workflows": "Analyse-Workflows",
     "configuration": "Konfiguration",
     "resampling": {
-      "title": "Zeitliche Umrechnung",
+      "title": "Zeitliche Aggregation",
       "timeSeries": "Zeitreihen",
-      "methodsLabel": "Umrechnungsmethoden",
+      "methodsLabel": "Methoden",
       "timeSteps": "Zeitschritte",
       "includeOriginal": "Ursprüngliche Zeitreihen einbeziehen",
       "methods": {
@@ -474,22 +474,22 @@
       "acceptText": "Ich akzeptiere die Datennutzungsvereinbarung",
       "download": "Datennutzungsvereinbarung",
       "viewDisclaimer": "Datennutzungsvereinbarung anzeigen",
-      "loadFailed": "Die Nutzungsvereinbarung konnte nicht geladen werden.",
-      "loadFailedStatus": "Die Nutzungsvereinbarung konnte nicht geladen werden: {status} {statusText}"
+      "loadFailed": "Die Datennutzungsvereinbarung konnte nicht geladen werden.",
+      "loadFailedStatus": "Die Datennutzungsvereinbarung konnte nicht geladen werden: {status} {statusText}"
     },
     "dataIncomplete": "Die angezeigten Daten sind unvollständig und können nicht heruntergeladen werden.",
-    "retry": "Wiederholen",
+    "retry": "Erneut versuchen",
     "loadFailed": {
-      "locations": "Orte konnten nicht geladen werden",
+      "locations": "Messstellen konnten nicht geladen werden",
       "parameters": "Parameter konnten nicht geladen werden",
       "headers": "Kopfdaten der Zeitreihen konnten nicht geladen werden"
     },
     "fileType": "Dateityp",
     "smartQuery": {
       "label": "Freie Abfrage",
-      "placeholder": "z. B. water level and discharge at Lobith, last 7 days",
+      "placeholder": "water level and discharge at Lobith, last 7 days",
       "clear": "Freie Abfrage leeren",
-      "noMatch": "Kein Ort passt zu allen erkannten Filtern",
+      "noMatch": "Keine Messstelle passt zu allen erkannten Filtern",
       "modelToggle": "Sprachmodell: auch nach Bedeutung suchen (lädt ein lokales Modell)",
       "rulesTitle": "Eingebaute Regeln · immer aktiv",
       "rules": "Sucht nach bekannten Wörtern (Englisch oder Niederländisch, auch mit Tippfehlern): Namen von Parametern und Gebieten, Daten und Monatsnamen, Formate wie CSV. Schnell und vorhersehbar, versteht aber nur vorgegebene Wörter.",
@@ -502,15 +502,15 @@
         "checking": "Modelldateien werden geprüft...",
         "loading": "Sprachmodell wird geladen...",
         "loadingFile": "{file} wird geladen: {percent}%",
-        "indexing": "{name} werden indexiert...",
+        "indexing": "Indexierung: {name}...",
         "indexingProgress": "Indexierung {done} / {total}...",
         "ready": "Intelligente Zuordnung ist aktiv",
-        "notInstalled": "Das Sprachmodell ist nicht installiert. Führen Sie \"npm run nlp:assets\" aus und laden Sie neu.",
+        "notInstalled": "Das Sprachmodell ist nicht installiert. Führen Sie „npm run nlp:assets“ aus und laden Sie neu.",
         "workerFailed": "Modellprozess fehlgeschlagen"
       },
       "groups": {
         "parameters": "Parameter",
-        "locations": "Orte"
+        "locations": "Messstellen"
       }
     },
     "selection": {
@@ -528,22 +528,22 @@
       "format": "FORMAT"
     },
     "format": "Format",
-    "locations": "Orte",
+    "locations": "Messstellen",
     "noParameters": "Keine Parameter verfügbar",
     "noValues": "Keine Werte verfügbar",
-    "noLocationsFound": "Keine Orte gefunden",
+    "noLocationsFound": "Keine Messstellen gefunden",
     "noParametersSelected": "Keine Parameter ausgewählt",
     "noPeriod": "Kein Zeitraum festgelegt",
     "periodOrder": "Das Enddatum muss nach dem Startdatum liegen",
-    "tooMany": "Zu viele Parameter oder Orte ausgewählt",
+    "tooMany": "Zu viele Parameter oder Messstellen ausgewählt",
     "clearWhat": "Auswahl „Was“ aufheben",
     "clearWhere": "Auswahl „Wo“ aufheben",
     "clearPeriod": "Zeitraum leeren",
     "clearFormat": "Format leeren",
-    "clearLocations": "Ortsauswahl aufheben",
+    "clearLocations": "Messstellenauswahl aufheben",
     "searchAttributes": "{names} suchen",
-    "selectShown": "Alle {count} angezeigten Orte auswählen",
-    "hiddenSelected": "Ausgewählte, durch die Suche ausgeblendete Orte: {count}",
+    "selectShown": "{count} angezeigte Messstelle auswählen | Alle {count} angezeigten Messstellen auswählen",
+    "hiddenSelected": "Ausgewählte, durch die Suche ausgeblendete Messstellen: {count}",
     "basket": {
       "button": "Korb ({count})",
       "title": "Download-Korb",
@@ -553,10 +553,9 @@
       "empty": "Der Korb ist leer. Fügen Sie Auswahlen hinzu, um sie zusammen herunterzuladen.",
       "fileName": "Dateiname",
       "headersOnly": "Nur Metadaten herunterladen",
-      "entry": "Orte: {locations}, Parameter: {parameters}",
-      "summary": "Datenabfragen: {count} · geschätzte Größe nicht verfügbar. Daten einschließlich, {zone}."
-    },
-    "failed": "Download fehlgeschlagen"
+      "entry": "Messstellen: {locations}, Parameter: {parameters}",
+      "summary": "Datenabfragen: {count} · geschätzte Größe nicht verfügbar. Start- und Enddatum eingeschlossen, {zone}."
+    }
   },
   "search": {
     "otherLocations": "Andere Messstellen",
@@ -1306,7 +1305,7 @@
       "productName": "Produktname",
       "nameRequired": "Ein Produktname ist erforderlich",
       "author": "Autor",
-      "authorRequired": "Ein Autorname ist erforderlich",
+      "authorRequired": "Ein Autor ist erforderlich",
       "template": "Vorlage auswählen",
       "templateRequired": "Eine Vorlage ist erforderlich"
     },
@@ -1819,7 +1818,7 @@
     "more": "{count} weiterer: zum Anzeigen hineinzoomen | {count} weitere: zum Anzeigen hineinzoomen"
   },
   "microFrontend": {
-    "title": "Micro Frontends",
+    "title": "Micro-Frontends",
     "never": "Nie",
     "refresh": "Status aktualisieren",
     "status": {
@@ -1828,11 +1827,11 @@
       "checking": "Wird geprüft...",
       "unknown": "Unbekannt"
     },
-    "unsupported": "Microfrontends werden in diesem Build ohne Module Federation nicht unterstützt.",
-    "loadFailed": "Micro Frontend „{id}“ konnte nicht geladen werden.",
-    "loadFailedReason": "Micro Frontend „{id}“ ({entry}) konnte nicht geladen werden: {reason}",
-    "noComponent": "Micro Frontend „{id}“ ({entry}) hat keine Komponente geliefert.",
-    "notFound": "Micro Frontend mit der ID {id} nicht gefunden.",
+    "unsupported": "Micro-Frontends werden in diesem Build ohne Module Federation nicht unterstützt.",
+    "loadFailed": "Micro-Frontend „{id}“ konnte nicht geladen werden.",
+    "loadFailedReason": "Micro-Frontend „{id}“ ({entry}) konnte nicht geladen werden: {reason}",
+    "noComponent": "Micro-Frontend „{id}“ ({entry}) hat keine Komponente geliefert.",
+    "notFound": "Micro-Frontend mit der ID {id} nicht gefunden.",
     "notConfigured": "Module Federation ist nicht konfiguriert. VITE_FEWS_WEBOC_MF_MANIFEST_URL ist nicht konfiguriert."
   },
   "whatIfForm": {
@@ -1844,7 +1843,7 @@
     "drawBoundingBox": "Begrenzungsrahmen auf der Karte zeichnen",
     "coordinate": "Koordinate",
     "selectCoordinate": "Koordinate auf der Karte wählen",
-    "runDescription": "Beschreibung des Task-Laufs",
+    "runDescription": "Beschreibung des Tasklaufs",
     "submit": "Absenden",
     "timeZero": "T0",
     "previousTimeZero": "Vorheriges T0",
@@ -1852,9 +1851,9 @@
     "noWorkflow": "Kein Workflow ausgewählt",
     "noTemplate": "Keine What-if-Vorlage ausgewählt",
     "downloadCompleted": "Datei heruntergeladen",
-    "submitted": "Workflow erfolgreich gestartet. Den Fortschritt sehen Sie in der Aufgabenübersicht.",
+    "submitted": "Workflow erfolgreich gesendet. Den Fortschritt sehen Sie in der Aufgabenübersicht.",
     "postScenarioFailed": "Fehler beim Senden des What-if-Szenarios",
-    "postRunTaskFailed": "Fehler beim Starten des Task-Laufs",
+    "postRunTaskFailed": "Fehler beim Starten des Tasklaufs",
     "invalidBoundingBox": "Der Begrenzungsrahmen ist ungültig",
     "noPeriod": "Start- oder Endzeit ist nicht festgelegt."
   }
