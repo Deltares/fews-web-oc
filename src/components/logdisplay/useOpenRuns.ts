@@ -11,9 +11,8 @@ export function useOpenRuns(getLogDisplayId: () => string | undefined) {
 
   const isOpen = ({ key }: LogListItem) => keys.has(key)
 
-  function setOpen({ key }: LogListItem, open: boolean) {
-    if (open) keys.add(key)
-    else keys.delete(key)
+  function toggleOpen({ key }: LogListItem) {
+    if (!keys.delete(key)) keys.add(key)
   }
 
   /**
@@ -25,5 +24,5 @@ export function useOpenRuns(getLogDisplayId: () => string | undefined) {
     return item.type === 'logItem' && !isAtTop ? 1 : 0
   }
 
-  return { isOpen, setOpen, getPlaceRank }
+  return { isOpen, toggleOpen, getPlaceRank }
 }

@@ -26,6 +26,7 @@
       :class="{
         'chart-legend-overlay': isLegendOverlay,
         'legend-with-room': expectedLegend,
+        'legend-is-partial': expectedLegend && !isLegendComplete,
       }"
     >
       <ChartLegendV5
@@ -940,8 +941,11 @@ const isLegendComplete = computed(
 )
 /** In ms: the plot has its legend, and that its rows, just after the series */
 const LEGEND_DELAY = 100
-/** And when an answer has no series for an entry */
-const INCOMPLETE_LEGEND_DELAY = 500
+/**
+ * And when an answer has no series for an entry. A slow device draws the plots
+ * only when the series of all charts are there.
+ */
+const INCOMPLETE_LEGEND_DELAY = 1000
 /** Of these the legend was there: other values do not change its size */
 const seriesWithLegend = ref<string>()
 /** Not when the series are there at once */
@@ -949,7 +953,9 @@ const keepsLegendRoom = ref(false)
 watch(
   [
     () => JSON.stringify(props.config.series.map(getLabel)),
-    isLoadingSeries,
+    () =>
+      isLoadingSeries.value ||
+      (!isLegendComplete.value && !!props.loadStatus?.pendingKeys.length),
     isLegendComplete,
   ],
   ([series, isLoading, isComplete], _before, onCleanup) => {
@@ -1895,6 +1901,10 @@ defineExpose({ getSvgElement, getImage })
 .legend-with-room > :not([data-legend-room]) {
   position: absolute;
   inset: 0;
+}
+
+/* Of a whole legend the touch areas go on below it */
+.legend-is-partial > :not([data-legend-room]) {
   overflow: hidden;
 }
 

@@ -113,7 +113,7 @@
                 v-else-if="item.type === 'logItem'"
                 :logs="item.logs"
                 :expanded="isOpen(item)"
-                @update:expanded="setOpen(item, $event)"
+                @update:expanded="toggleOpen(item)"
                 :taskRuns="taskRuns"
                 :disseminations="disseminations"
                 :disseminationStatus="disseminationStatus"
@@ -227,7 +227,9 @@ function updateEndDate(value: unknown) {
   }
 }
 
-const { isOpen, setOpen, getPlaceRank } = useOpenRuns(() => props.logDisplay.id)
+const { isOpen, toggleOpen, getPlaceRank } = useOpenRuns(
+  () => props.logDisplay.id,
+)
 
 const { preferredUsername } = useCurrentUser()
 const { workflows } = useAvailableWorkflowsStore()

@@ -25,12 +25,13 @@ function watchCharts(page: Page) {
 const getPlaces = (page: Page) =>
   page.evaluate(() => (globalThis as unknown as { places: string[] }).places)
 
-for (const { width, height, series } of [
+for (const { width, height, series, slowness = 1 } of [
   { width: 1280, height: 800, series: [2, 14, 2, 8, 2, 20] },
+  { width: 1280, height: 800, series: [2, 14, 2, 8, 2, 20], slowness: 4 },
   { width: 1280, height: 800, series: [2, 2, 2] },
   { width: 390, height: 844, series: [2, 14, 1, 3, 2, 20] },
 ]) {
-  test(`${series.length} charts do not move when their series come at ${width}x${height}`, async ({
+  test(`${series.length} charts do not move when their series come at ${width}x${height}${slowness > 1 ? ', slow device' : ''}`, async ({
     mount,
     page,
   }) => {
@@ -54,10 +55,21 @@ for (const { width, height, series } of [
     )
     const legends = page.locator('.chart-v5 .chart-legend')
     await expect(legends.and(page.locator(':visible'))).toHaveCount(0)
+    const rooms = page.locator('[data-legend-room]')
+    await expect
+      .poll(() =>
+        rooms.evaluateAll(
+          (all) => all.filter((room) => room.clientHeight > 20).length,
+        ),
+      )
+      .toBe(series.length)
+    // A slow device draws the plots later than the series are there
+    const session = await page.context().newCDPSession(page)
+    await session.send('Emulation.setCPUThrottlingRate', { rate: slowness })
     await watchCharts(page)
 
     answer()
-    await expect(page.locator('[data-legend-room]')).toHaveCount(0)
+    await expect(rooms).toHaveCount(0, { timeout: 15_000 })
     await expect(legends).toHaveCount(series.length)
     await expect(legends.getByRole('toolbar')).toHaveCount(series.length)
     expect(await getPlaces(page)).toHaveLength(1)
