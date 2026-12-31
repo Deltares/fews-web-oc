@@ -424,7 +424,7 @@ test.describe('no trace in what leaves the WebOC', () => {
       return route.fulfill({ status: 500 })
     })
     const component = await mount(story('Product'))
-    await component.getByRole('button', { name: 'edit' }).click()
+    await component.getByRole('button', { name: 'Edit' }).click()
     const editor = component.locator('.tiptap')
     await expectPaper(
       component.locator('[data-name="ui-theme-provider"]'),

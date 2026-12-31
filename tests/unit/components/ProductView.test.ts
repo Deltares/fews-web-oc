@@ -119,7 +119,7 @@ function shownAs(root: Element) {
 
 const editButton = (root: Element) =>
   [...root.querySelectorAll('button')].find(
-    (button) => button.textContent?.trim() === 'edit',
+    (button) => button.textContent?.trim() === 'Edit',
   )
 
 function downloadName(root: Element) {

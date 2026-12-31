@@ -113,9 +113,9 @@ test('the icons of the messages are named by their level', async ({
 
 for (const { width, locale, name, lines } of [
   { width: 400, locale: 'en-GB', name: 'Log levels', lines: 1 },
-  { width: 400, locale: 'de', name: 'Meldungsstufen', lines: 1 },
+  { width: 400, locale: 'de', name: 'Nachrichtenstufen', lines: 1 },
   { width: 280, locale: 'en-GB', name: 'Log levels', lines: 2 },
-  { width: 280, locale: 'de', name: 'Meldungsstufen', lines: 2 },
+  { width: 280, locale: 'de', name: 'Nachrichtenstufen', lines: 2 },
 ]) {
   test(`fits a panel of ${width}px in ${locale}`, async ({ mount, page }) => {
     await mount(story, { width, locale })
@@ -132,7 +132,7 @@ for (const locale of ['en-GB', 'de']) {
     await mount(story, { width: 358, locale, density: 'touch' })
     const filter = filterOf(
       page,
-      locale === 'de' ? 'Meldungsstufen' : 'Log levels',
+      locale === 'de' ? 'Nachrichtenstufen' : 'Log levels',
     )
     await expect(filter).toBeVisible()
     await expect.poll(() => linesOf(filter)).toBeLessThanOrEqual(2)

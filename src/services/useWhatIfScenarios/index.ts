@@ -44,7 +44,7 @@ export function useWhatIfScenarios(
 
       whatIfScenarios.value = response.whatIfScenarioDescriptors
     } catch {
-      error.value = 'Error loading whatIfScenarios'
+      error.value = 'Error loading what-if scenarios'
       whatIfScenarios.value = []
     } finally {
       isLoading.value = false

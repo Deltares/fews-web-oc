@@ -347,7 +347,7 @@
     "enterDateTime": "Datum und Uhrzeit eingeben",
     "skippedTime": "Diese Uhrzeit gibt es wegen der Umstellung auf Sommerzeit nicht",
     "requestedUnavailable": "{time} ist hier nicht verfügbar",
-    "browserTime": "Browser Zeit",
+    "browserTime": "Browserzeit",
     "browserTimeZone": "Zeitzone des Browsers",
     "days": "Tage",
     "defaultPeriod": "Je Display festgelegt",
@@ -596,8 +596,8 @@
     "selectedLocations": "Ausgewählte Messstellen",
     "noSelectedLocation": "Keine Messstellen ausgewählt",
     "locationId": "ID",
-    "searchForLocations": "Messstelle",
-    "searchLocation": "Messstelle",
+    "searchForLocations": "Nach Messstellen suchen",
+    "searchLocation": "Messstellen suchen",
     "showLocations": "Messstellen anzeigen",
     "locationAndMore": "{name} + {count} weitere",
     "dialog": {
@@ -1070,18 +1070,18 @@
     "documentFile": "Informationen",
     "informationDocument": "Informationsdokument",
     "noInformationDocument": "Kein Informationsdokument konfiguriert",
-    "importStatus": "Import status",
-    "importExportStatus": "Import/Export status",
-    "exportStatus": "Export status",
+    "importStatus": "Importstatus",
+    "importExportStatus": "Import-/Exportstatus",
+    "exportStatus": "Exportstatus",
     "logDisplay": "Logs",
-    "nonCurrentData": "Nicht-Aktuelle Daten",
+    "nonCurrentData": "Nicht aktuelle Daten",
     "pinHint": "Seitenleiste beim Knotenwechsel geöffnet lassen",
     "unpinHint": "Beim Knotenwechsel die konfigurierte Seitenleiste zulassen",
     "pin": "Seitenleiste anheften",
     "runTask": "Aufgabe ausführen",
     "share": "Teilen",
     "sharedRequests": "Gemeinsam genutzte Anfragen",
-    "taskOverview": "Aufgaben Übersicht",
+    "taskOverview": "Aufgabenübersicht",
     "thresholds": "Übersicht Schwellenwerte",
     "unpin": "Seitenleiste lösen"
   },
@@ -1193,8 +1193,8 @@
       "seconds": "{value} Sekunden"
     },
     "scenarioConfiguration": "Konfiguration des What-if-Szenarios",
-    "yes": "ja",
-    "no": "nein"
+    "yes": "Ja",
+    "no": "Nein"
   },
   "whatIfRuns": {
     "label": "Gesendete Szenarien",
@@ -1262,7 +1262,7 @@
     },
     "allRuns": "Läufe in dieser Anzeige",
     "newerRunInProgress": "Neuerer Lauf in Arbeit",
-    "newerRunInProgressHint": "{name}, T0 {date}. Aufgaben Übersicht öffnen."
+    "newerRunInProgressHint": "{name}, T0 {date}. Aufgabenübersicht öffnen."
   },
   "previousRun": {
     "show": "Voriger Lauf",
@@ -1446,11 +1446,11 @@
     "you": "Sie",
     "today": "Heute",
     "yesterday": "Gestern",
-    "actions": "Meldungsaktionen",
+    "actions": "Nachrichtenaktionen",
     "goToNode": "Zum Knoten gehen",
     "disseminateConfirmation": "Möchten Sie diese Nachricht wirklich verbreiten?",
     "confirm": "Bestätigen",
-    "filters": "Meldungsfilter",
+    "filters": "Nachrichtenfilter",
     "showFilters": "Filter einblenden",
     "hideFilters": "Filter ausblenden",
     "types": "Typen",
@@ -1465,20 +1465,20 @@
     "limit": "Limit",
     "total": "Gesamt:",
     "search": "Suchen",
-    "searchLogs": "Meldungen suchen",
+    "searchLogs": "Nachrichten suchen",
     "closeSearch": "Suche schließen",
     "acknowledgeMessage": "Nachricht quittieren",
     "removeAcknowledgement": "Quittierung aufheben",
     "editMessage": "Nachricht bearbeiten",
     "saveChanges": "Änderungen speichern",
-    "messages": "Meldungen",
+    "messages": "Nachrichten",
     "column": {
       "level": "Stufe",
       "time": "Zeit",
-      "message": "Meldung"
+      "message": "Nachricht"
     },
     "note": {
-      "level": "Meldungsstufe",
+      "level": "Nachrichtenstufe",
       "edit": "Nachricht bearbeiten...",
       "enter": "Nachricht eingeben...",
       "length": "{lines}/{maxLines} Zeilen, {characters}/{maxCharacters} Zeichen pro Zeile",
@@ -1492,15 +1492,15 @@
     "taskRun": "Tasklauf",
     "fssId": "FSS-ID",
     "unknownStatus": "Unbekannter Status",
-    "logCount": "{count} Meldung | {count} Meldungen",
-    "marks": "Tage und Meldungen",
-    "marksOfRun": "Meldungen dieses Tasklaufs",
+    "logCount": "{count} Nachricht | {count} Nachrichten",
+    "marks": "Tage und Nachrichten",
+    "marksOfRun": "Nachrichten dieses Tasklaufs",
     "markCount": {
       "CRITICAL": "{count} kritisch",
       "ERROR": "{count} Fehler",
       "WARN": "{count} Warnung | {count} Warnungen"
     },
-    "levelFilter": "Meldungsstufen",
+    "levelFilter": "Nachrichtenstufen",
     "level": {
       "INFO": "Information",
       "WARN": "Warnung",
@@ -1515,7 +1515,14 @@
   "periodFilter": {
     "all": "Alle",
     "last": "Letzte {duration}",
-    "period": "Zeitraum"
+    "period": "Zeitraum",
+    "lastOne": {
+      "hours": "Letzte Stunde",
+      "days": "Letzter Tag",
+      "weeks": "Letzte Woche",
+      "months": "Letzter Monat",
+      "years": "Letztes Jahr"
+    }
   },
   "ensembles": {
     "ensemble": "Ensemble",
@@ -1628,7 +1635,7 @@
     "endedAt": "beendet {time}",
     "startsAt": "beginnt {time}",
     "noValue": "kein Wert",
-    "seriesWithoutValue": "{count} Reihen ohne Wert",
+    "seriesWithoutValue": "{count} Reihe ohne Wert | {count} Reihen ohne Wert",
     "otherSeriesWithoutValue": "{count} weitere Reihe ohne Wert | {count} weitere Reihen ohne Wert",
     "legend": "Legende",
     "expandLegend": "Legende ausklappen",

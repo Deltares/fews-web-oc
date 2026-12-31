@@ -3,7 +3,7 @@ import type { ModuleFederationOptions } from './types'
 export const isModuleFederationSupported = false
 export const buildType = ''
 export const unsupportedMicroFrontendMessage =
-  'Microfrontends are not supported in this build without Module Federation.'
+  'Micro frontends are not supported in this build without Module Federation.'
 
 export function initializeModuleFederation(
   options: ModuleFederationOptions,

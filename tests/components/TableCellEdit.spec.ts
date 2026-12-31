@@ -42,8 +42,8 @@ test.describe('TableCellEdit', () => {
       'Reliable',
       'Doubtful',
       'Unreliable',
-      'Persistent Unreliable',
-      'Accumulation Reset',
+      'Persistent unreliable',
+      'Accumulation reset',
     ])
   })
 
@@ -121,7 +121,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
       .getByRole('checkbox', { name: 'Select row 1', exact: true })
       .check()
     await expect(
-      component.getByText('1 rows selected', { exact: true }),
+      component.getByText('1 row selected', { exact: true }),
     ).toBeVisible()
     const all = component.getByRole('checkbox', {
       name: 'Select all rows',
@@ -323,7 +323,7 @@ test.describe('TableCellEdit in TimeSeriesTable', () => {
             Number.parseFloat(style.paddingLeft) -
             Number.parseFloat(style.paddingRight) -
             16,
-          qualityText: measure(select, 'Persistent Unreliable'),
+          qualityText: measure(select, 'Persistent unreliable'),
           commentRoom: text.clientWidth - 14,
           commentText: measure(text, '0'.repeat(20)),
         }
