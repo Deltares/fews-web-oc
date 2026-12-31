@@ -126,7 +126,8 @@ export function getProductURL(
   if (metaData) {
     const relativePath = metaData.relativePathProducts[0]
     if (!relativePath) return ''
-    return `${baseUrl}/rest/fewspiservice/v1/archive/products/id?relativePath=${relativePath}`
+    // Encoded, as a name can have a `&`, `#`, `+` or `%`
+    return `${baseUrl}/rest/fewspiservice/v1/archive/products/id?relativePath=${encodeURIComponent(relativePath)}`
   }
   return ''
 }

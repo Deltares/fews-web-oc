@@ -93,13 +93,17 @@ test.describe('skip link', () => {
 
     await page.getByRole('link', { name: 'Reports' }).click()
     await expect(heading(page)).toHaveText('Inland – Reports')
+    // A report that is still loading gets the focus as a whole, and its link
+    // only at the next Tab
+    const link = page
+      .frameLocator('iframe')
+      .getByRole('link', { name: 'Levels' })
+    await expect(link).toBeVisible()
     await skipLink(page).focus()
     await page.keyboard.press('Enter')
     await expect(content(page)).toBeFocused()
     await page.keyboard.press('Tab')
-    await expect(
-      page.frameLocator('iframe').getByRole('link', { name: 'Levels' }),
-    ).toBeFocused()
+    await expect(link).toBeFocused()
   })
 })
 

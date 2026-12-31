@@ -196,11 +196,14 @@ import type { ProductMetaDataType } from '@/services/useProducts/types'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { formatDisplayDateOrText } from '@/lib/date/formatDisplayDate'
-import { deleteProduct, postProduct } from '@/lib/products/requests'
+import {
+  deleteProduct,
+  fetchProduct,
+  postProduct,
+} from '@/lib/products/requests'
 import { configManager } from '@/services/application-config'
-import { getProductURL } from './productTools'
 import { useCurrentUser } from '@/services/useCurrentUser'
-import { createTransformRequestFn } from '@/lib/requests/transformRequest'
+import { useAlertsStore } from '@/stores/alerts'
 import { getFileExtension, getViewMode } from '@/lib/products/utils'
 import { isLocalProduct } from '@/lib/products/local'
 
@@ -239,6 +242,7 @@ const emit = defineEmits(['refresh'])
 
 const router = useRouter()
 const { t } = useI18n()
+const alertsStore = useAlertsStore()
 
 // Search and filtering state
 const search = ref('')
@@ -433,12 +437,9 @@ async function onNewProduct(item: ProductMetaDataType) {
   )
   item.attributes.author = preferredUsername.value
 
-  const transformRequest = createTransformRequestFn()
-  const request = await transformRequest(
-    new Request(getProductURL(piUrl, item), {}),
-  )
-  const htmlContent = await (await fetch(request)).text()
   try {
+    // Throws on an answer that is not the template, as an error page
+    const htmlContent = await fetchProduct(piUrl, item)
     await postProduct(
       archiveUrl,
       item.areaId,
@@ -450,6 +451,10 @@ async function onNewProduct(item: ProductMetaDataType) {
     )
   } catch (error) {
     console.error('Error creating new product:', error)
+    alertsStore.addAlert({
+      type: 'error',
+      message: t('products.createFailed'),
+    })
   }
   emit('refresh')
 }

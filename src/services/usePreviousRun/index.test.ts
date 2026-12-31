@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { effectScope, nextTick, reactive, ref } from 'vue'
@@ -40,6 +41,7 @@ const series = (key: string, taskRunId: string, name = key) => ({
 
 let scope = effectScope()
 beforeEach(() => {
+  sessionStorage.clear()
   setActivePinia(createPinia())
   vi.resetAllMocks()
   mocks.find.mockResolvedValue(run('before'))
@@ -112,6 +114,34 @@ describe('usePreviousRun', () => {
     expect(picks()).toEqual([])
     expect(mocks.releaseColor).toHaveBeenCalledWith('before')
     expect(isOn.value).toBe(false)
+  })
+
+  it('is on again after a reload, for the series it was pressed for', async () => {
+    mocks.find.mockResolvedValue(run('before-level'))
+    const items = [series('flow', 'now'), series('level', 'now-level')] as const
+    const first = setup()
+    first.setSeries(...items)
+    first.choice.value = 'north|level|0'
+    await first.press()
+    expect(first.isOn.value).toBe(true)
+
+    // A reload: the address brings the pick back, the rest starts anew
+    scope.stop()
+    setActivePinia(createPinia())
+    useTaskRunsStore().toggleTaskRun(run('before-level'))
+    scope = effectScope()
+    const second = setup()
+    second.setSeries(...items)
+
+    expect(second.isOn.value).toBe(true)
+    await second.press()
+    expect(picks()).toEqual([])
+    expect(mocks.find).toHaveBeenCalledTimes(1)
+
+    // On again: for the same series, not for the one chosen by default
+    await second.press()
+    expect(mocks.find.mock.calls[1][1]).toBe('now-level')
+    expect(picks()).toEqual(['before-level'])
   })
 
   it('has no second copy of a run that is picked already', async () => {

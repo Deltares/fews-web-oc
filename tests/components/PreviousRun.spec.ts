@@ -147,6 +147,25 @@ test('has no second copy of a run that is picked already', async ({
   expect(requests.slice(count)).toEqual(searches(requests))
 })
 
+test('is still pressed after a reload, and then takes the run away', async ({
+  mount,
+  page,
+}) => {
+  await mockWebService(page)
+  await mount(story)
+  await button(page).click()
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+
+  // The address brings the pick back
+  await page.reload()
+  await mount(story, { picked: ['run-before'] })
+  await expect(note(page)).toContainText(COMPARED)
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'true')
+  await button(page).click()
+  await expect(button(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect(entry(page, 2)).toHaveCount(0)
+})
+
 test('shows that it searches, and a second press stops it', async ({
   mount,
   page,

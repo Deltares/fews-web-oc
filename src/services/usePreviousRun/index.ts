@@ -147,7 +147,12 @@ export function usePreviousRun(options: PreviousRunOptions) {
       return { value: `${key}|${count}`, label, item }
     })
   })
-  // Without a choice of the user one with levels, as those say what matters. Bars
+  const hasPickedPrevious = (item: ChartSeries) => {
+    const id = taskRunsStore.previousRunIds.get(item.taskRunId!)
+    return !!id && taskRunsStore.selectedTaskRunIds.includes(id)
+  }
+  // Without a choice of the user the one of which the previous run is picked,
+  // e.g. after a reload. Else one with levels, as those say what matters. Bars
   // are mostly the rain behind a line, so that goes first, and an ensemble
   // cannot be compared.
   const choice = computed(() => {
@@ -161,6 +166,9 @@ export function usePreviousRun(options: PreviousRunOptions) {
     const preferred = lines.length > 0 ? lines : possible
     return (
       choices.value.find(({ value }) => value === chosen.value) ??
+      [...preferred, ...choices.value].find(({ item }) =>
+        hasPickedPrevious(item),
+      ) ??
       preferred.find(({ item }) => item.thresholds?.length) ??
       preferred.at(0)
     )
@@ -269,8 +277,12 @@ export function usePreviousRun(options: PreviousRunOptions) {
   /** Stops, takes the pick away, closes an answer, or else searches */
   function toggle() {
     if (search.value) stop()
-    else if (pickedId.value) unpick(pickedId.value)
-    else if (failure.value && failure.value !== 'failed') stop()
+    else if (pickedId.value) {
+      // The series stays for the next press: without the pick another one can
+      // be chosen by default
+      chosen.value = choice.value!.value
+      unpick(pickedId.value)
+    } else if (failure.value && failure.value !== 'failed') stop()
     else void find()
   }
 

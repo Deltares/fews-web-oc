@@ -1394,6 +1394,8 @@
     }
   },
   "products": {
+    "createFailed": "Das neue Produkt konnte nicht erstellt werden.",
+    "uploadFailed": "Das Produkt konnte nicht hochgeladen werden.",
     "deleteProduct": "Produkt löschen",
     "deleteConfirmation": "„{name}“ löschen?",
     "product": "Produkt",

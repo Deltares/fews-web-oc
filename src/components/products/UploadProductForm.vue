@@ -59,7 +59,6 @@
 </template>
 
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
 import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
 import UiSelect from '@/components/ui/select/UiSelect.vue'
@@ -76,8 +75,10 @@ import {
 import { IntervalItem } from '@/lib/TimeControl/interval'
 import { configManager } from '@/services/application-config'
 import { hashObject } from '@/services/useProducts'
+import { useAlertsStore } from '@/stores/alerts'
 import { DateTime } from 'luxon'
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 interface Props {
   type: 'new' | 'upload'
@@ -90,13 +91,15 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-const { t } = useI18n()
 
 interface Emits {
   (e: 'saved'): void
   (e: 'close'): void
 }
 const emit = defineEmits<Emits>()
+
+const { t } = useI18n()
+const alertsStore = useAlertsStore()
 
 const file = ref<File>()
 
@@ -141,6 +144,15 @@ async function onSave() {
     }
   } catch (error) {
     console.error('Error saving product:', error)
+    alertsStore.addAlert({
+      type: 'error',
+      message:
+        props.type === 'new'
+          ? t('products.createFailed')
+          : t('products.uploadFailed'),
+    })
+    // The form stays, to try again
+    return
   } finally {
     isSaving.value = false
   }
@@ -159,20 +171,9 @@ async function uploadProduct(
   sourceId: string | undefined,
   file: File | undefined,
 ) {
-  if (!file) {
-    console.error('No file selected for upload')
-    return
-  }
-
-  if (!areaId) {
-    console.error('No areaId provided for upload')
-    return
-  }
-
-  if (!sourceId) {
-    console.error('No sourceId provided for upload')
-    return
-  }
+  if (!file) throw new Error('No file selected for upload')
+  if (!areaId) throw new Error('No areaId provided for upload')
+  if (!sourceId) throw new Error('No sourceId provided for upload')
 
   const formInput = {
     name,
@@ -233,8 +234,7 @@ async function createNewProduct(
   )
 
   if (!templateMetaData) {
-    console.error('No template metadata found for new product')
-    return
+    throw new Error('No template metadata found for new product')
   }
 
   const htmlContent = await fetchProduct(piUrl, templateMetaData)
