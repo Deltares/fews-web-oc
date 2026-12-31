@@ -11,6 +11,7 @@ import {
   type Ref,
 } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { i18n } from '@/plugins/i18n'
 import type { ActionRequest, TimeSeriesEvent } from '@deltares/fews-pi-requests'
 import { DisplayType, type DisplayConfig } from '@/lib/display/DisplayConfig'
 import type { Series } from '@/lib/timeseries/timeSeries'
@@ -230,7 +231,7 @@ describe('TimeSeriesComponent table save', () => {
       config,
       displayType: DisplayType.TimeSeriesTable,
     })
-    app.mount(container)
+    app.use(i18n).mount(container)
   }
 
   it('saves from the table tab when chartSeries is empty using tableSeries header metadata', async () => {
@@ -440,7 +441,7 @@ describe('TimeSeriesComponent requests', () => {
       } as unknown as DisplayConfig,
       displayType: DisplayType.TimeSeriesTable,
     })
-    app.mount(document.createElement('div'))
+    app.use(i18n).mount(document.createElement('div'))
     const toUrls = (list: (() => ActionRequest[])[]) =>
       list.flatMap((get) => get().map((item) => item.request))
     const result = {
@@ -487,7 +488,7 @@ describe('TimeSeriesComponent choices for a display', () => {
           displayType: DisplayType.TimeSeriesTable,
         }),
     })
-    app.mount(document.createElement('div'))
+    app.use(i18n).mount(document.createElement('div'))
     const key = mocks.viewKey!.value
     config.value = toConfig('id-2', 'north')
     await nextTick()

@@ -23,7 +23,7 @@
         ref="editableInput"
         v-model="editableText"
         type="text"
-        aria-label="Title"
+        :aria-label="t('common.title')"
         class="editable-content"
         @keydown.enter.prevent="saveEdit"
         @keydown.esc.prevent="cancelEdit"
@@ -36,7 +36,10 @@
 <script setup lang="ts">
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
 import { ref, watch, nextTick, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useElementHover } from '@vueuse/core'
+
+const { t } = useI18n()
 
 const model = defineModel<string>({
   required: true,

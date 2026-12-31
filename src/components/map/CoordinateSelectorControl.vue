@@ -1,10 +1,13 @@
 <template>
   <ControlChip
-    aria-label="Coordinate Selector Control"
+    :aria-label="t('wms.coordinateControl')"
     class="tw:ps-(--ui-control-px)"
   >
     <UiIcon name="mdi-map-marker" class="tw:me-(--ui-control-gap)" />
-    <output aria-label="Selected coordinates" class="tw:text-(--ui-muted)">
+    <output
+      :aria-label="t('wms.selectedCoordinates')"
+      class="tw:text-(--ui-muted)"
+    >
       <span class="coordinate-selector__value tw:me-1">
         {{ coordinateStringParts[0] }}
       </span>

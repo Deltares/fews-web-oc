@@ -22,12 +22,15 @@ type GroupedLogItem = {
 
 export type VirtualScrollItem = DateSeparatorItem | GroupedLogItem
 
+/** With what it is: the same for its row after a refresh */
+export type LogListItem = VirtualScrollItem & { key: string }
+
 // The day in the display time zone, as yyyy-MM-dd
 function getDateString(entryTime: string): string {
   return toDisplayDateTime(new Date(entryTime)).toISODate() ?? ''
 }
 
-function groupByTaskRunId(logs: LogMessage[]): VirtualScrollItem[] {
+function groupByTaskRunId(logs: LogMessage[]): LogListItem[] {
   const logsByDate: Record<string, LogMessage[]> = {}
 
   logs.forEach((log) => {
@@ -38,12 +41,13 @@ function groupByTaskRunId(logs: LogMessage[]): VirtualScrollItem[] {
     logsByDate[dateStr].push(log)
   })
 
-  const result: VirtualScrollItem[] = []
+  const result: LogListItem[] = []
   const sortedDates = Object.keys(logsByDate).sort((a, b) => b.localeCompare(a))
 
   sortedDates.forEach((date) => {
     result.push({
       type: 'dateSeparator',
+      key: date,
       date,
     })
 
@@ -65,9 +69,11 @@ function groupByTaskRunId(logs: LogMessage[]): VirtualScrollItem[] {
       {} as Record<string, LogMessage[]>,
     )
 
-    Object.values(groupedByTaskId).forEach((taskRunLogs) => {
+    Object.entries(groupedByTaskId).forEach(([id, taskRunLogs]) => {
       result.push({
         type: 'logItem',
+        // A run of several days has a row on each of them
+        key: `${date} ${id}`,
         logs: taskRunLogs,
       })
     })

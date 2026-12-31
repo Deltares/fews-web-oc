@@ -3,6 +3,7 @@ import {
   i18n,
   loadWebResourcesTranslations,
   resolveLocaleSetting,
+  setI18nLanguage,
 } from '@/plugins/i18n'
 
 vi.mock('@/lib/fews-config', () => ({
@@ -129,5 +130,31 @@ describe('loadWebResourcesTranslations', () => {
 
     expect(i18n.global.getLocaleMessage('de')).toEqual(builtIn)
     expect(warn).toHaveBeenCalledOnce()
+  })
+})
+
+describe('setI18nLanguage', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    i18n.global.locale.value = 'en-GB'
+  })
+
+  it('shows English for what the file of an organisation lacks', async () => {
+    vi.stubGlobal('document', { querySelector: () => null })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        headers: new Headers({ 'Content-Type': 'application/json' }),
+        json: async () => ({ logDisplay: { total: 'Totaal:' } }),
+      }),
+    )
+    i18n.global.setLocaleMessage('en-GB', {})
+
+    await setI18nLanguage(i18n, 'nl')
+    await loadWebResourcesTranslations('nl')
+
+    expect(i18n.global.t('logDisplay.total')).toBe('Totaal:')
+    expect(i18n.global.t('logDisplay.today')).toBe('Today')
   })
 })

@@ -48,7 +48,7 @@
           :format="{ maximumFractionDigits: 0 }"
           :min="0"
           :step="100"
-          label="Width"
+          :label="t('share.width')"
           class="tw:flex-1"
         />
         <UiNumberField
@@ -56,7 +56,7 @@
           :format="{ maximumFractionDigits: 0 }"
           :min="0"
           :step="100"
-          label="Height"
+          :label="t('share.height')"
           class="tw:flex-1"
         />
       </div>

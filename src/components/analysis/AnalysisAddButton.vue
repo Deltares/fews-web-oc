@@ -6,11 +6,12 @@
     :loading="loading"
     @click="emit('click', $event)"
   >
-    {{ title }}
+    {{ title ?? t('analysis.createChart') }}
   </UiButton>
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiButton from '@/components/ui/button/UiButton.vue'
 interface Props {
   disabled?: boolean
@@ -19,9 +20,10 @@ interface Props {
   icon?: string
 }
 withDefaults(defineProps<Props>(), {
-  title: 'Create new chart',
+  title: undefined,
   icon: 'mdi-plus',
 })
 
 const emit = defineEmits(['click'])
+const { t } = useI18n()
 </script>

@@ -22,6 +22,7 @@
     "reset": "Zurücksetzen",
     "close": "Schließen",
     "loading": "Wird geladen",
+    "title": "Titel",
     "notifications": "Benachrichtigungen",
     "clear": "Leeren",
     "clearSelection": "Auswahl aufheben",
@@ -60,11 +61,103 @@
     "correlation": {
       "loadError": "Korrelationsdaten konnten nicht geladen werden.",
       "noData": "Für die ausgewählten Zeitreihen und den gewählten Zeitraum sind keine Datenpunkte verfügbar.",
-      "notEnoughData": "Nicht genug Daten, um {y} mit {x} vom {start} bis {end} zu vergleichen."
+      "notEnoughData": "Nicht genug Daten, um {y} mit {x} vom {start} bis {end} zu vergleichen.",
+      "title": "Korrelation",
+      "xAxis": "Zeitreihe der X-Achse",
+      "yAxis": "Zeitreihe der Y-Achse",
+      "regressionEquation": "Regressionsgleichung",
+      "upperThreshold": "Oberer Schwellenwert",
+      "lowerThreshold": "Unterer Schwellenwert",
+      "lineName": "{description} mit r² = {rSquared}",
+      "unknown": "unbekannt",
+      "regressions": {
+        "simple_linear": "Einfach linear",
+        "multiple_linear": "Multipel linear",
+        "logarithmic": "Logarithmisch",
+        "hyperbolic": "Hyperbolisch",
+        "power": "Potenz",
+        "exponential_multiply": "Exponentiell multiplikativ"
+      }
+    },
+    "selectionPanel": "Analyseauswahl",
+    "tabs": {
+      "dataSelection": "Datenauswahl",
+      "analysis": "Analyse",
+      "workflows": "Analyse-Workflows"
+    },
+    "selectData": "Wählen Sie Daten zur Anzeige aus",
+    "collection": {
+      "label": "Sammlung",
+      "new": "Neue Sammlung",
+      "delete": "Sammlung löschen",
+      "deleteNamed": "Sammlung {name} löschen",
+      "deleteConfirmation": "Möchten Sie {name} wirklich löschen?",
+      "addTitle": "Neue Sammlung hinzufügen",
+      "name": "Name der Sammlung",
+      "add": "Hinzufügen"
+    },
+    "dateRange": "Zeitraum",
+    "liveUpdate": "Laufend aktualisieren",
+    "daysBeforeNow": "Tage vor jetzt",
+    "daysAfterNow": "Tage nach jetzt",
+    "createChart": "Neues Diagramm",
+    "createCharts": "Neue Diagramme",
+    "addToChart": "Zum Diagramm hinzufügen",
+    "filterLocations": "Messstellen filtern",
+    "selectValues": "Werte auswählen",
+    "chartActions": "Diagrammaktionen",
+    "edit": "Bearbeiten",
+    "remove": "Entfernen",
+    "lineColor": "Linienfarbe",
+    "markerStyle": "Markierungsstil",
+    "lineStyle": "Linienstil",
+    "width": "Breite",
+    "markerStyles": {
+      "none": "Keine",
+      "circle": "Kreis",
+      "diamond": "Raute",
+      "square": "Quadrat",
+      "triangleup": "Dreieck",
+      "x": "Kreuz",
+      "plus": "Plus"
+    },
+    "lineStyles": {
+      "none": "Keine",
+      "solid": "Durchgezogen",
+      "dashed": "Gestrichelt",
+      "dashdot": "Strich-Punkt",
+      "dotted": "Gepunktet",
+      "bar": "Balken",
+      "area": "Fläche"
+    },
+    "parameters": "Parameter",
+    "sources": "Quellen",
+    "locations": "Messstellen",
+    "showMap": "Karte",
+    "unsupportedChart": "Nicht unterstützter Diagrammtyp: {type}",
+    "functions": "Analysefunktionen",
+    "workflows": "Analyse-Workflows",
+    "configuration": "Konfiguration",
+    "resampling": {
+      "title": "Zeitliche Aggregation",
+      "timeSeries": "Zeitreihen",
+      "methodsLabel": "Methoden",
+      "timeSteps": "Zeitschritte",
+      "includeOriginal": "Ursprüngliche Zeitreihen einbeziehen",
+      "methods": {
+        "minimum": "Minimum",
+        "maximum": "Maximum",
+        "mean": "Mittelwert",
+        "mean_over_time": "Mittelwert (zeitgewichtet)",
+        "sum": "Summe",
+        "instantaneous": "Momentanwert"
+      }
     }
   },
   "documents": {
-    "originalPaper": "Originalhelligkeit"
+    "originalPaper": "Originalhelligkeit",
+    "displayNotSupported": "Die Dokumentanzeige wird in diesem Ansichtsmodus nicht unterstützt.",
+    "resourceNotFound": "Ressource nicht gefunden"
   },
   "reports": {
     "report": "Bericht",
@@ -92,6 +185,23 @@
       "minutes": "{count} Min. alt",
       "hours": "{count} Std. alt",
       "days": "{count} Tag alt | {count} Tage alt"
+    },
+    "save": "Speichern",
+    "editor": {
+      "undo": "Rückgängig",
+      "redo": "Wiederholen",
+      "bold": "Fett",
+      "italic": "Kursiv",
+      "underline": "Unterstrichen",
+      "mark": "Markieren",
+      "textColor": "Textfarbe",
+      "alignLeft": "Linksbündig",
+      "center": "Zentriert",
+      "alignRight": "Rechtsbündig",
+      "justify": "Blocksatz",
+      "insertRow": "Zeile einfügen",
+      "addRow": "Zeile hinzufügen",
+      "removeRow": "Zeile entfernen"
     }
   },
   "connection": {
@@ -108,6 +218,15 @@
     "about": "Über",
     "switchTo": "Wechseln zu",
     "skipToContent": "Zum Inhalt springen",
+    "loading": "Wird geladen...",
+    "header": "Kopfzeile der Anwendung",
+    "mainNavigation": "Hauptnavigation",
+    "toggleNavigation": "Navigation ein-/ausblenden",
+    "search": "Suchen",
+    "switchTopologyGroup": "Topologiegruppe wechseln",
+    "help": "Hilfe",
+    "componentNotImplemented": "Komponente noch nicht implementiert",
+    "menuNotImplemented": "Menü noch nicht implementiert",
     "viewNames": {
       "dashboard": "Dashboard",
       "micro-frontend-display": "Micro-Frontend",
@@ -183,7 +302,20 @@
   },
   "about": {
     "qrCodeTitle": "Web OC auf einem anderen Gerät öffnen",
-    "qrCodeDescription": "Scannen Sie diesen QR-Code mit der Kamera Ihres Smartphones oder Tablets, um {url} im Browser zu öffnen. Es wird die Startseite geöffnet, nicht die aktuelle Ansicht; verwenden Sie Teilen, um eine bestimmte Ansicht zu senden. Möglicherweise müssen Sie sich auf dem Gerät anmelden."
+    "qrCodeDescription": "Scannen Sie diesen QR-Code mit der Kamera Ihres Smartphones oder Tablets, um {url} im Browser zu öffnen. Es wird die Startseite geöffnet, nicht die aktuelle Ansicht; verwenden Sie Teilen, um eine bestimmte Ansicht zu senden. Möglicherweise müssen Sie sich auf dem Gerät anmelden.",
+    "qrCodeLabel": "QR-Code für {value}",
+    "noAccess": "Sie haben leider keinen Zugriff",
+    "development": "Entwicklung",
+    "versionInformation": "Versionsinformationen",
+    "version": "Delft-FEWS WebOC Version {version}"
+  },
+  "terms": {
+    "title": "Nutzungsbedingungen",
+    "agree": "Ich habe die Nutzungsbedingungen gelesen und stimme ihnen zu",
+    "accept": "Akzeptieren"
+  },
+  "alerts": {
+    "close": "Meldung schließen: {message}"
   },
   "configurator": {
     "mode": "Konfiguratormodus",
@@ -196,6 +328,10 @@
   },
   "auth": {
     "accountMenu": "Kontomenü",
+    "login": "Anmelden",
+    "logo": "Logo von {name}",
+    "redirectingAfterLogin": "Weiterleitung nach der Anmeldung",
+    "redirectingAfterLogout": "Weiterleitung nach der Abmeldung",
     "signIn": "Anmelden",
     "signInFailed": "Die Anmeldung konnte nicht gestartet werden. Versuchen Sie es erneut oder fragen Sie Ihren Administrator.",
     "signInNeedsHttps": "Die Anmeldung funktioniert nur über eine sichere Adresse, die mit https:// beginnt. Fragen Sie Ihren Administrator nach dieser Adresse.",
@@ -238,6 +374,7 @@
     "periodPresets": "Zeitraum-Voreinstellungen",
     "play": "Abspielen",
     "playbackSpeed": "Wiedergabegeschwindigkeit",
+    "normalSpeed": "Normal",
     "previousPage": "Zurück",
     "previousStep": "Vorheriger Zeitschritt",
     "runningWindow": "Laufendes Zeitfenster",
@@ -343,6 +480,8 @@
     "period": "Zeitraum",
     "areaSelected": "Bereich ausgewählt",
     "boundingBox": "Begrenzungsrahmen",
+    "longitude": "Längengrad",
+    "latitude": "Breitengrad",
     "dataType": "Datentyp",
     "download": "Herunterladen",
     "downloadData": "Daten herunterladen",
@@ -351,8 +490,11 @@
     "endTime": "Endzeit",
     "errors": {
       "failed": "Download fehlgeschlagen",
-      "unsupportedFormat": "Dateiformat nicht unterstützt, bitte überprüfen Sie die FewsWebService-Version."
+      "unsupportedFormat": "Dateiformat nicht unterstützt, bitte überprüfen Sie die FewsWebService-Version.",
+      "downloadingFile": "Fehler beim Herunterladen der Datei.",
+      "downloadingFileStatus": "Fehler beim Herunterladen der Datei: {status} {statusText}"
     },
+    "failed": "Download fehlgeschlagen",
     "fileFormat": "Dateiformat",
     "fileName": "Dateiname",
     "fullGrid": "Vollständiges Raster",
@@ -364,7 +506,88 @@
       "accept": "Akzeptieren",
       "acceptText": "Ich akzeptiere die Datennutzungsvereinbarung",
       "download": "Datennutzungsvereinbarung",
-      "viewDisclaimer": "Datennutzungsvereinbarung anzeigen"
+      "viewDisclaimer": "Datennutzungsvereinbarung anzeigen",
+      "loadFailed": "Die Datennutzungsvereinbarung konnte nicht geladen werden.",
+      "loadFailedStatus": "Die Datennutzungsvereinbarung konnte nicht geladen werden: {status} {statusText}"
+    },
+    "dataIncomplete": "Die angezeigten Daten sind unvollständig und können nicht heruntergeladen werden.",
+    "retry": "Erneut versuchen",
+    "loadFailed": {
+      "locations": "Messstellen konnten nicht geladen werden",
+      "parameters": "Parameter konnten nicht geladen werden",
+      "headers": "Kopfdaten der Zeitreihen konnten nicht geladen werden"
+    },
+    "fileType": "Dateityp",
+    "smartQuery": {
+      "label": "Freie Abfrage",
+      "placeholder": "water level and discharge at Lobith, last 7 days",
+      "clear": "Freie Abfrage leeren",
+      "noMatch": "Keine Messstelle passt zu allen erkannten Filtern",
+      "modelToggle": "Sprachmodell: auch nach Bedeutung suchen (lädt ein lokales Modell)",
+      "rulesTitle": "Eingebaute Regeln · immer aktiv",
+      "rules": "Sucht nach bekannten Wörtern (Englisch oder Niederländisch, auch mit Tippfehlern): Namen von Parametern und Gebieten, Daten und Monatsnamen, Formate wie CSV. Schnell und vorhersehbar, versteht aber nur vorgegebene Wörter.",
+      "matchingTitle": "Intelligente Zuordnung · {state}",
+      "on": "ein",
+      "off": "aus",
+      "matching": "Vergleicht die Bedeutung Ihrer Wörter mit dem Katalog, sodass „the welsh hills“ Severn Uplands findet und „after the new year floods“ Storm Henk. Füllt nur aus, was die Regeln offen gelassen haben, markiert mit ✦.",
+      "model": "Ein kleines Sprachmodell (MiniLM Sentence Embeddings, ~23 MB), das in Ihrem Browser läuft. Es wird nichts an einen Server gesendet.",
+      "status": {
+        "checking": "Modelldateien werden geprüft...",
+        "loading": "Sprachmodell wird geladen...",
+        "loadingFile": "{file} wird geladen: {percent}%",
+        "indexing": "Indexierung: {name}...",
+        "indexingProgress": "Indexierung {done} / {total}...",
+        "ready": "Intelligente Zuordnung ist aktiv",
+        "notInstalled": "Das Sprachmodell ist nicht installiert. Führen Sie „npm run nlp:assets“ aus und laden Sie neu.",
+        "workerFailed": "Modellprozess fehlgeschlagen"
+      },
+      "groups": {
+        "parameters": "Parameter",
+        "locations": "Messstellen"
+      }
+    },
+    "selection": {
+      "changes": "Änderungen der Auswahl",
+      "unchanged": "Die Auswahl hat sich nicht geändert.",
+      "reset": "Auswahl zurücksetzen",
+      "manualEdit": "Manuelle Änderung",
+      "interpreted": "Verstanden: „{query}“",
+      "stillRequired": "Noch erforderlich: {items}"
+    },
+    "fields": {
+      "what": "WAS",
+      "where": "WO",
+      "when": "WANN",
+      "format": "FORMAT"
+    },
+    "format": "Format",
+    "locations": "Messstellen",
+    "noParameters": "Keine Parameter verfügbar",
+    "noValues": "Keine Werte verfügbar",
+    "noLocationsFound": "Keine Messstellen gefunden",
+    "noParametersSelected": "Keine Parameter ausgewählt",
+    "noPeriod": "Kein Zeitraum festgelegt",
+    "periodOrder": "Das Enddatum muss nach dem Startdatum liegen",
+    "tooMany": "Zu viele Parameter oder Messstellen ausgewählt",
+    "clearWhat": "Auswahl „Was“ aufheben",
+    "clearWhere": "Auswahl „Wo“ aufheben",
+    "clearPeriod": "Zeitraum leeren",
+    "clearFormat": "Format leeren",
+    "clearLocations": "Messstellenauswahl aufheben",
+    "searchAttributes": "{names} suchen",
+    "selectShown": "{count} angezeigte Messstelle auswählen | Alle {count} angezeigten Messstellen auswählen",
+    "hiddenSelected": "Ausgewählte, durch die Suche ausgeblendete Messstellen: {count}",
+    "basket": {
+      "button": "Korb ({count})",
+      "title": "Download-Korb",
+      "add": "In den Korb",
+      "close": "Korb schließen",
+      "clear": "Korb leeren",
+      "empty": "Der Korb ist leer. Fügen Sie Auswahlen hinzu, um sie zusammen herunterzuladen.",
+      "fileName": "Dateiname",
+      "headersOnly": "Nur Metadaten herunterladen",
+      "entry": "Messstellen: {locations}, Parameter: {parameters}",
+      "summary": "Datenabfragen: {count} · geschätzte Größe nicht verfügbar. Start- und Enddatum eingeschlossen, {zone}."
     }
   },
   "search": {
@@ -375,7 +598,37 @@
     "locationId": "ID",
     "searchForLocations": "Messstelle",
     "searchLocation": "Messstelle",
-    "showLocations": "Messstellen anzeigen"
+    "showLocations": "Messstellen anzeigen",
+    "locationAndMore": "{name} + {count} weitere",
+    "dialog": {
+      "title": "Suche",
+      "inputLabel": "Messstellen und Routen suchen",
+      "searchingLocations": "Suche in Messstellen",
+      "searchingRoutes": "Suche in Routen",
+      "allGroups": "Suche in allen Gruppen",
+      "mode": "Suchmodus",
+      "onlyLocations": "Nur Messstellen suchen",
+      "onlyRoutes": "Nur Routen suchen",
+      "locations": "Messstellen",
+      "routes": "Routen",
+      "removePrefix": "{key} entfernen, um alles zu durchsuchen",
+      "open": "Öffnen",
+      "collapse": "Einklappen",
+      "expand": "Ausklappen",
+      "deselectSubtree": "Teilbaum abwählen",
+      "deselectLocation": "Messstelle abwählen",
+      "selectSubtree": "Teilbaum auswählen",
+      "selectLocation": "Messstelle auswählen",
+      "removeLocation": "Messstelle entfernen",
+      "addLocation": "Messstelle hinzufügen",
+      "noResults": "Keine Ergebnisse gefunden",
+      "navigate": "Navigieren",
+      "collapseOrExpand": "Ein-/Ausklappen",
+      "clearThenClose": "Leeren, dann schließen",
+      "placeholder": "Suchen... ({locationKey} Messstellen, {routeKey} Routen)",
+      "placeholderLocations": "Messstellen suchen...",
+      "placeholderRoutes": "Routen suchen..."
+    }
   },
   "mapFilters": {
     "title": "Filter auf der Karte",
@@ -412,6 +665,7 @@
     "restoreDefaults": "Standardwerte wiederherstellen",
     "favorite": "Favorit",
     "settings": "Einstellungen",
+    "openSettings": "Benutzereinstellungen",
     "permissions": "Berechtigungen",
     "excludingPermissionsDisallowed": "Das Simulieren deaktivierter Berechtigungen ist auf dem Server nicht erlaubt.",
     "groups": {
@@ -634,6 +888,7 @@
     "outside": "Keine Zeichnung für {time}.",
     "showingLatest": "Angezeigt wird die neueste.",
     "listFailed": "Die Liste der Zeichnungen konnte nicht geladen werden.",
+    "actionNotSupported": "Die Aktion „{type}“ wird noch nicht unterstützt.",
     "actionFailed": "Die Aktion von „{object}“ konnte nicht geladen werden. Versuchen Sie es erneut.",
     "retry": "Erneut versuchen"
   },
@@ -780,7 +1035,27 @@
     "belowScale": "Unter der Skala",
     "belowRange": "Unter {value}",
     "aboveRange": "Über {value}",
-    "valuesAbove": "Werte über {value} zu dieser Zeit"
+    "valuesAbove": "Werte über {value} zu dieser Zeit",
+    "analysisTimeNotAvailable": "Analysezeit nicht verfügbar",
+    "noDataAvailable": "Derzeit keine Daten verfügbar",
+    "unknownTask": "Unbekannte Aufgabe",
+    "scaleMin": "Min.",
+    "scaleMax": "Max.",
+    "fieldRequired": "Pflichtfeld",
+    "smallerThanMax": "Wert muss kleiner als das Maximum sein",
+    "biggerThanMin": "Wert muss größer als das Minimum sein",
+    "elevation": "Höhe",
+    "increaseElevation": "Höhe vergrößern",
+    "decreaseElevation": "Höhe verringern",
+    "boundingBoxControl": "Begrenzungsrahmen",
+    "selectedBoundingBox": "Koordinaten des ausgewählten Begrenzungsrahmens",
+    "coordinateControl": "Koordinatenauswahl",
+    "selectedCoordinates": "Ausgewählte Koordinaten"
+  },
+  "snapshots": {
+    "select": "Momentaufnahme um {time} auswählen",
+    "image": "Momentaufnahme um {time}",
+    "close": "Momentaufnahmen schließen"
   },
   "sidePanel": {
     "resize": "Breite der Seitenleiste ändern",
@@ -793,6 +1068,8 @@
     "back": "Zurück",
     "home": "Startseite",
     "documentFile": "Informationen",
+    "informationDocument": "Informationsdokument",
+    "noInformationDocument": "Kein Informationsdokument konfiguriert",
     "importStatus": "Import status",
     "importExportStatus": "Import/Export status",
     "exportStatus": "Export status",
@@ -807,6 +1084,36 @@
     "taskOverview": "Aufgaben Übersicht",
     "thresholds": "Übersicht Schwellenwerte",
     "unpin": "Seitenleiste lösen"
+  },
+  "sharedRequests": {
+    "inFlightCount": "{count} laufend",
+    "recent": "{count} / {max} zuletzt",
+    "clearEnded": "Beendete Anfragen entfernen",
+    "history": "Anfrageverlauf",
+    "dataSize": "Datengröße: 1 Einheit/Anfrage (Platzhalter)",
+    "chartLabel": "Anfrageverlauf über die Zeit. Jede Anfrage wird als eine Platzhaltereinheit angezeigt.",
+    "noHistory": "Kein Anfrageverlauf für das Diagramm.",
+    "queryParameters": "{count} Abfrageparameter",
+    "inFlight": "Laufend",
+    "ended": "Beendet",
+    "elapsed": "{duration} vergangen",
+    "subscriberCounts": "{active} aktive / Spitze {peak} Abonnenten",
+    "subscriberCountsShort": "{active} aktiv / Spitze {peak}",
+    "request": "Anfrage",
+    "method": "Methode",
+    "notExposed": "Von der Verwaltung gemeinsamer Anfragen nicht bereitgestellt",
+    "endpoint": "Endpunkt",
+    "started": "Gestartet",
+    "subscribers": "Abonnenten",
+    "queryParameter": "Abfrageparameter",
+    "value": "Wert",
+    "response": "Antwort",
+    "lifecycle": "Lebenszyklus",
+    "duration": "Dauer",
+    "outcome": "Ergebnis / Felder",
+    "notRetained": "Von der Verwaltung gemeinsamer Anfragen nicht gespeichert",
+    "none": "In dieser Sitzung wurden keine gemeinsamen Anfragen beobachtet.",
+    "unit": "1 Einheit (Platzhalter)"
   },
   "workflow": {
     "expectedRuntime": "Erwartete Laufzeit",
@@ -878,7 +1185,16 @@
       "failed": "{count} fehlgeschlagen",
       "runCount": "{count} Lauf | {count} Läufe",
       "runsDispatched": "{count} Lauf gestartet | {count} Läufe gestartet"
-    }
+    },
+    "runtime": {
+      "days": "{value} Tage",
+      "hours": "{value} Stunden",
+      "minutes": "{value} Minuten",
+      "seconds": "{value} Sekunden"
+    },
+    "scenarioConfiguration": "Konfiguration des What-if-Szenarios",
+    "yes": "ja",
+    "no": "nein"
   },
   "whatIfRuns": {
     "label": "Gesendete Szenarien",
@@ -1024,6 +1340,9 @@
   "timeSeries": {
     "close": "Zeitreihen schließen",
     "display": "Anzeige",
+    "plotSelection": "Diagrammauswahl",
+    "plotSelectionInput": "Eingabe für die Diagrammauswahl",
+    "plots": "Diagramme",
     "fullPeriodNotLoaded": "Der gesamte Zeitraum der Daten konnte nicht geladen werden. Die Übersicht unter dem Diagramm hat einen Standardzeitraum.",
     "map": "Karte",
     "maximize": "Zeitreihen maximieren",
@@ -1034,7 +1353,9 @@
     "resize": "Breite der Zeitreihen ändern",
     "restore": "Zeitreihen verkleinern",
     "searchPlots": "Diagramme suchen",
-    "title": "Zeitreihen"
+    "title": "Zeitreihen",
+    "unsavedChanges": "Ungespeicherte Änderungen",
+    "unsavedChangesQuestion": "Sie haben ungespeicherte Änderungen. Möchten Sie die Seite wirklich verlassen?"
   },
   "share": {
     "shareAs": "Teilen als",
@@ -1045,6 +1366,11 @@
     "link": "Link",
     "linkCopied": "Kopiert",
     "linkCopyFailed": "Link konnte nicht kopiert werden",
+    "width": "Breite",
+    "height": "Höhe",
+    "queryParameters": "Abfrageparameter: {count}",
+    "parameterKey": "Schlüssel",
+    "parameterValue": "Wert",
     "map": "Karte",
     "chart": "Diagramm",
     "runs": {
@@ -1071,11 +1397,101 @@
     "createFailed": "Das neue Produkt konnte nicht erstellt werden.",
     "uploadFailed": "Das Produkt konnte nicht hochgeladen werden.",
     "deleteProduct": "Produkt löschen",
-    "deleteConfirmation": "„{name}“ löschen?"
+    "deleteConfirmation": "„{name}“ löschen?",
+    "product": "Produkt",
+    "products": "Produkte",
+    "toggle": "Produkte ein-/ausblenden",
+    "documentViewer": "Dokumentanzeige",
+    "productViewer": "Produktanzeige",
+    "unknownAuthor": "Unbekannt",
+    "upload": "Hochladen",
+    "new": "Neu",
+    "create": "Erstellen",
+    "edit": "Bearbeiten",
+    "actions": "Produktaktionen",
+    "openInEmail": "Im E-Mail-Programm öffnen...",
+    "downloads": "Produkt-Downloads",
+    "search": "Suchen",
+    "searchProducts": "Produkte suchen",
+    "types": {
+      "images": "Bilder",
+      "html": "HTML-Dokumente"
+    },
+    "groupBy": "Gruppieren",
+    "viewColumns": "Spalten anzeigen",
+    "actionsColumn": "Aktionen",
+    "noRows": "Keine Zeilen",
+    "syncing": "Produkt wird mit dem Server synchronisiert",
+    "createProduct": "Neues Produkt erstellen",
+    "headers": {
+      "name": "Name",
+      "author": "Autor",
+      "creationTime": "Erstellt am"
+    },
+    "form": {
+      "uploadFile": "Datei hochladen",
+      "fileRequired": "Eine Datei ist erforderlich",
+      "productName": "Produktname",
+      "nameRequired": "Ein Produktname ist erforderlich",
+      "author": "Autor",
+      "authorRequired": "Ein Autor ist erforderlich",
+      "template": "Vorlage auswählen",
+      "templateRequired": "Eine Vorlage ist erforderlich"
+    },
+    "version": "{time} · Version {version}"
   },
   "logDisplay": {
     "deleteMessage": "Nachricht löschen",
     "deleteConfirmation": "Diese Nachricht löschen?",
+    "you": "Sie",
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "actions": "Meldungsaktionen",
+    "goToNode": "Zum Knoten gehen",
+    "disseminateConfirmation": "Möchten Sie diese Nachricht wirklich verbreiten?",
+    "confirm": "Bestätigen",
+    "filters": "Meldungsfilter",
+    "showFilters": "Filter einblenden",
+    "hideFilters": "Filter ausblenden",
+    "types": "Typen",
+    "logTypes": "Typen",
+    "type": {
+      "system": "System",
+      "manual": "Manuell"
+    },
+    "levels": "Stufen",
+    "date": "Datum",
+    "daysBack": "Tage zurück",
+    "limit": "Limit",
+    "total": "Gesamt:",
+    "search": "Suchen",
+    "searchLogs": "Meldungen suchen",
+    "closeSearch": "Suche schließen",
+    "acknowledgeMessage": "Nachricht quittieren",
+    "removeAcknowledgement": "Quittierung aufheben",
+    "editMessage": "Nachricht bearbeiten",
+    "saveChanges": "Änderungen speichern",
+    "messages": "Meldungen",
+    "column": {
+      "level": "Stufe",
+      "time": "Zeit",
+      "message": "Meldung"
+    },
+    "note": {
+      "level": "Meldungsstufe",
+      "edit": "Nachricht bearbeiten...",
+      "enter": "Nachricht eingeben...",
+      "length": "{lines}/{maxLines} Zeilen, {characters}/{maxCharacters} Zeichen pro Zeile",
+      "send": "Senden",
+      "insertRoute": "Aktuelle Route einfügen",
+      "removeRoute": "Aktuelle Route entfernen",
+      "maxLines": "Höchstens {count} Zeile erlaubt | Höchstens {count} Zeilen erlaubt",
+      "maxCharacters": "Höchstens {count} Zeichen pro Zeile erlaubt",
+      "saveFailed": "Die neue Nachricht konnte nicht gespeichert werden"
+    },
+    "taskRun": "Tasklauf",
+    "fssId": "FSS-ID",
+    "unknownStatus": "Unbekannter Status",
     "logCount": "{count} Meldung | {count} Meldungen",
     "marks": "Tage und Meldungen",
     "marksOfRun": "Meldungen dieses Tasklaufs",
@@ -1416,6 +1832,16 @@
     "import": "Import",
     "export": "Export",
     "failedOnly": "Nur fehlgeschlagene",
+    "title": "Import-/Exportstatus",
+    "tableLabel": "Import- und Exportstatus",
+    "rowsPerPage": "Zeilen pro Seite",
+    "type": "Typ",
+    "typeOf": {
+      "import": "Import",
+      "export": "Export"
+    },
+    "lastFile": "Letzte Datei",
+    "failedFiles": "Fehlgeschlagene Dateien",
     "none": {
       "all": "Keine Importe oder Exporte",
       "import": "Keine Importe",
@@ -1461,6 +1887,7 @@
     "validTime": "gültig {time}",
     "layoutNotLoaded": "Das Layout dieses Dashboards konnte nicht geladen werden.",
     "tryAgain": "Erneut versuchen",
+    "notAvailable": "Kein Dashboard verfügbar",
     "panelType": {
       "dashboard": "Dashboard",
       "micro-frontend-display": "Micro-Frontend",
@@ -1489,6 +1916,49 @@
       "unreliable": "Unzuverlässig",
       "persistentUnreliable": "Dauerhaft unzuverlässig",
       "accumulationReset": "Akkumulations-Reset"
+    },
+    "flag": {
+      "persistentUnreliable": "Dauerhaft unzuverlässig",
+      "accumulationReset": "Akkumulations-Reset"
+    },
+    "date": "Datum",
+    "editing": "Wird bearbeitet",
+    "cellsSelected": "{count} Zelle ausgewählt | {count} Zellen ausgewählt",
+    "rowsSelected": "{count} Zeile ausgewählt | {count} Zeilen ausgewählt",
+    "staged": "Gilt erst nach dem Speichern",
+    "selectToEdit": "Wählen Sie eine Zeitreihe zum Bearbeiten oder bearbeiten Sie alle verfügbaren Daten",
+    "discardAll": "Alle verwerfen",
+    "saveAll": "Alle Änderungen speichern",
+    "editData": "Daten bearbeiten",
+    "save": "Speichern",
+    "edit": "Bearbeiten",
+    "editSeries": "{name} bearbeiten",
+    "saveFailed": "Die Änderungen der Zeitreihen konnten nicht gespeichert werden.",
+    "insertBefore": "Zeile vor der ausgewählten Zeile einfügen",
+    "insertAfter": "Zeile nach der ausgewählten Zeile einfügen",
+    "selectOneRow": "Wählen Sie nur eine Zeile aus, um eine Zeile einzufügen",
+    "selectRowFirst": "Wählen Sie zuerst eine Zeile aus",
+    "newRowDate": "Datum der neuen Zeile",
+    "invalidDate": "Geben Sie ein gültiges Datum mit Uhrzeit ein. Das vorherige Datum wurde wiederhergestellt.",
+    "dateExists": "Für diesen Zeitpunkt gibt es bereits eine Zeile. Das vorherige Datum wurde wiederhergestellt.",
+    "field": {
+      "value": "Wert",
+      "quality": "Qualität",
+      "comment": "Kommentar",
+      "valuePlaceholder": "Wert",
+      "commentPlaceholder": "Kommentar",
+      "valueOf": "Wert für {name} am {time}",
+      "qualityOf": "Qualität für {name} am {time}",
+      "commentOf": "Kommentar für {name} am {time}"
+    },
+    "keys": {
+      "cycleFields": "Felder durchlaufen",
+      "moveFields": "Feld wechseln",
+      "selectCells": "Klicken / Ziehen: Zellen auswählen",
+      "extendSelection": "Auswahl erweitern",
+      "adjustSelection": "Auswahl anpassen",
+      "deselectRows": "Zeilenauswahl aufheben",
+      "saveColumn": "Spalte speichern"
     },
     "now": "Jetzt",
     "rowFrom": "ab {time}",
@@ -1578,5 +2048,45 @@
     "peak": "Spitze",
     "onMap": "In diesem Teil der Karte",
     "more": "{count} weiterer: zum Anzeigen hineinzoomen | {count} weitere: zum Anzeigen hineinzoomen"
+  },
+  "microFrontend": {
+    "title": "Micro-Frontends",
+    "never": "Nie",
+    "refresh": "Status aktualisieren",
+    "status": {
+      "up": "Online",
+      "down": "Offline",
+      "checking": "Wird geprüft...",
+      "unknown": "Unbekannt"
+    },
+    "unsupported": "Micro-Frontends werden in diesem Build ohne Module Federation nicht unterstützt.",
+    "loadFailed": "Micro-Frontend „{id}“ konnte nicht geladen werden.",
+    "loadFailedReason": "Micro-Frontend „{id}“ ({entry}) konnte nicht geladen werden: {reason}",
+    "noComponent": "Micro-Frontend „{id}“ ({entry}) hat keine Komponente geliefert.",
+    "notFound": "Micro-Frontend mit der ID {id} nicht gefunden.",
+    "notConfigured": "Module Federation ist nicht konfiguriert. VITE_FEWS_WEBOC_MF_MANIFEST_URL ist nicht konfiguriert."
+  },
+  "whatIfForm": {
+    "configuration": "Szenariokonfiguration",
+    "selectTemplate": "Vorlage für What-if-Szenario wählen",
+    "loadingTemplates": "What-if-Vorlagen werden geladen",
+    "selectScenario": "What-if-Szenario wählen",
+    "loadingScenarios": "What-if-Szenarien werden geladen",
+    "drawBoundingBox": "Begrenzungsrahmen auf der Karte zeichnen",
+    "coordinate": "Koordinate",
+    "selectCoordinate": "Koordinate auf der Karte wählen",
+    "runDescription": "Beschreibung des Tasklaufs",
+    "submit": "Absenden",
+    "timeZero": "T0",
+    "previousTimeZero": "Vorheriges T0",
+    "nextTimeZero": "Nächstes T0",
+    "noWorkflow": "Kein Workflow ausgewählt",
+    "noTemplate": "Keine What-if-Vorlage ausgewählt",
+    "downloadCompleted": "Datei heruntergeladen",
+    "submitted": "Workflow erfolgreich gesendet. Den Fortschritt sehen Sie in der Aufgabenübersicht.",
+    "postScenarioFailed": "Fehler beim Senden des What-if-Szenarios",
+    "postRunTaskFailed": "Fehler beim Starten des Tasklaufs",
+    "invalidBoundingBox": "Der Begrenzungsrahmen ist ungültig",
+    "noPeriod": "Start- oder Endzeit ist nicht festgelegt."
   }
 }

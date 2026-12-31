@@ -1,11 +1,11 @@
 <template>
-  <UiTooltip :text="state.tooltip" type="description">
+  <UiTooltip :text="t(state.tooltip)" type="description">
     <template #activator="{ props: tooltipProps }">
       <UiIconButton
         :tooltip="false"
         v-bind="tooltipProps"
         :icon="state.icon"
-        label="Copy to clipboard"
+        :label="t('configurator.copy')"
         :disabled="disabled"
         :loading="loading"
         :style="colorStyle"
@@ -32,13 +32,14 @@ const { t } = useI18n()
 
 interface CopyState {
   icon: string
+  /** A key, so the text follows the language */
   tooltip: string
   color?: 'success' | 'error'
 }
 
 const initialState: CopyState = {
   icon: 'mdi-content-copy',
-  tooltip: t('share.copyLink'),
+  tooltip: 'share.copyLink',
 }
 
 const state = ref<CopyState>({ ...initialState })
@@ -72,14 +73,14 @@ async function copyToClipboard() {
     await navigator.clipboard.writeText(props.url)
     state.value = {
       icon: 'mdi-check',
-      tooltip: t('share.linkCopied'),
+      tooltip: 'share.linkCopied',
       color: 'success',
     }
   } catch (err) {
     console.error('Failed to copy: ', err)
     state.value = {
       icon: 'mdi-close',
-      tooltip: t('share.linkCopyFailed'),
+      tooltip: 'share.linkCopyFailed',
       color: 'error',
     }
   }

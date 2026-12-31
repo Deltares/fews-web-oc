@@ -1,3 +1,4 @@
+import { i18n } from '@/plugins/i18n'
 import {
   PiWebserviceProvider,
   ProcessDataFilter,
@@ -72,7 +73,7 @@ export const useWorkflowsStore = defineStore('workflows', {
       ) {
         const { startTime, endTime } = options?.period ?? this
         if (startTime === null || endTime === null) {
-          throw new Error('Start time or end time has not been set.')
+          throw new Error(i18n.global.t('whatIfForm.noPeriod'))
         }
         const completeFilter: ProcessDataFilter = {
           ...filter,

@@ -1,3 +1,4 @@
+import { i18n } from '@/plugins/i18n'
 import { configManager } from '@/services/application-config'
 import {
   PiWebserviceProvider,
@@ -38,7 +39,7 @@ export async function postWhatIfScenario(
   } catch (error) {
     console.error(error)
     return {
-      error: 'Error while posting what-if scenario',
+      error: i18n.global.t('whatIfForm.postScenarioFailed'),
       status: 'error',
     }
   }
@@ -68,7 +69,7 @@ export async function postRunTask(
   } catch (error) {
     console.error(error)
     return {
-      error: 'Error while posting Run Task',
+      error: i18n.global.t('whatIfForm.postRunTaskFailed'),
       status: 'error',
     }
   }

@@ -1,3 +1,4 @@
+import { i18n } from '@/plugins/i18n'
 import { toHumanReadableDateTime } from '../date'
 import type { WhatIfTemplateProperty } from './types'
 import type { ScenarioProperty } from './utils'
@@ -8,7 +9,7 @@ export function formatWhatIfScenarioProperty(
 ): string {
   switch (property.type) {
     case 'boolean':
-      return property.value ? 'yes' : 'no'
+      return i18n.global.t(property.value ? 'workflow.yes' : 'workflow.no')
     case 'dateTime':
       return toHumanReadableDateTime(property.value)
     case 'enumProperty':

@@ -62,7 +62,7 @@ export async function downloadFileWithXhr(
           console.error(
             `Received error ${req.status} when downloading file from ${url}: ${message}`,
           )
-          reject(new Error('Error downloading file.'))
+          reject(new Error(i18n.global.t('download.errors.downloadingFile')))
         })
         return
       }
@@ -80,7 +80,12 @@ export async function downloadFileWithXhr(
 
     req.onerror = () => {
       reject(
-        new Error(`Error downloading file: ${req.status} ${req.statusText}`),
+        new Error(
+          i18n.global.t('download.errors.downloadingFileStatus', {
+            status: req.status,
+            statusText: req.statusText,
+          }),
+        ),
       )
     }
 

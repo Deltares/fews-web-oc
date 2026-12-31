@@ -17,7 +17,7 @@
         <TableTooltip v-bind="tooltipItem" />
       </TooltipContent>
     </Tooltip>
-    <div v-if="dateError" role="alert">{{ dateError }}</div>
+    <div v-if="dateError" role="alert">{{ t(dateError) }}</div>
     <UiTable
       ref="virtualTable"
       class="table-view"
@@ -31,7 +31,7 @@
       :selectable="isEditing"
       :loading="isWaitingForTableUpdate || isLoadingMore"
       :cell-selected="isSeriesCellSelected"
-      aria-label="Time series"
+      :aria-label="t('timeSeries.title')"
       @row-click="(row, event) => handleRowClick(event, row)"
       @row-mousedown="(row, event) => handleRowMouseDown(event, row)"
       @row-keydown="(row, event) => handleEditFieldKeydown(event, row)"
@@ -39,30 +39,35 @@
       <template v-if="editableHeaders.length && !readOnlyMode" #toolbar>
         <div class="ui-table__heading">
           <span class="ui-table__title"
-            >Time series
-            <span v-if="isEditing" class="ui-table__badge">Editing</span>
+            >{{ t('timeSeries.title') }}
+            <span v-if="isEditing" class="ui-table__badge">{{
+              t('timeSeriesTable.editing')
+            }}</span>
           </span>
           <span class="ui-table__description">
             <template v-if="selectedRowDates.size">
-              {{ selectedRowDates.size }}
-              {{ selectionSeriesId ? 'cells' : 'rows' }} selected
+              {{
+                selectionSeriesId
+                  ? t('timeSeriesTable.cellsSelected', selectedRowDates.size)
+                  : t('timeSeriesTable.rowsSelected', selectedRowDates.size)
+              }}
             </template>
-            <template v-else-if="isEditing"
-              >Changes are staged until saved</template
-            >
-            <template v-else
-              >Select a series to edit, or edit all available data</template
-            >
+            <template v-else-if="isEditing">{{
+              t('timeSeriesTable.staged')
+            }}</template>
+            <template v-else>{{ t('timeSeriesTable.selectToEdit') }}</template>
           </span>
         </div>
         <div class="ui-table__actions">
           <template v-if="isEditing">
-            <UiButton v-if="selectedRowDates.size" @click="clearSelected"
-              >Clear selection</UiButton
-            >
+            <UiButton v-if="selectedRowDates.size" @click="clearSelected">{{
+              t('common.clearSelection')
+            }}</UiButton>
             <template v-if="editedSeriesIds.length > 1">
-              <UiButton :disabled="savingSeriesIds.size > 0" @click="stopEdit"
-                >Discard all</UiButton
+              <UiButton
+                :disabled="savingSeriesIds.size > 0"
+                @click="stopEdit"
+                >{{ t('timeSeriesTable.discardAll') }}</UiButton
               >
               <span
                 v-if="unsavedTotal"
@@ -86,7 +91,7 @@
                 :loading="savingSeriesIds.size > 0"
                 @click="saveAllChanges"
               >
-                Save all changes
+                {{ t('timeSeriesTable.saveAll') }}
               </UiButton>
             </template>
           </template>
@@ -97,7 +102,7 @@
             @click="editAllTimeSeries"
           >
             <UiIcon name="mdi-pencil-outline" aria-hidden="true" />
-            Edit data
+            {{ t('timeSeriesTable.editData') }}
           </UiButton>
         </div>
       </template>
@@ -136,7 +141,7 @@
         #header-actions-date
       >
         <UiTooltip
-          :text="rowAdditionDisabledReason || 'Insert row before selected row'"
+          :text="rowAdditionDisabledReason || t('timeSeriesTable.insertBefore')"
           side="bottom"
         >
           <template #activator="{ props: tooltipProps }">
@@ -144,7 +149,7 @@
               <UiIconButton
                 :tooltip="false"
                 icon="mdi-table-row-plus-before"
-                label="Insert row before selected row"
+                :label="t('timeSeriesTable.insertBefore')"
                 @click="addRowToTimeSeries(highlightedRow, 'before')"
                 variant="text"
                 size="sm"
@@ -154,7 +159,7 @@
           </template>
         </UiTooltip>
         <UiTooltip
-          :text="rowAdditionDisabledReason || 'Insert row after selected row'"
+          :text="rowAdditionDisabledReason || t('timeSeriesTable.insertAfter')"
           side="bottom"
         >
           <template #activator="{ props: tooltipProps }">
@@ -162,7 +167,7 @@
               <UiIconButton
                 :tooltip="false"
                 icon="mdi-table-row-plus-after"
-                label="Insert row after selected row"
+                :label="t('timeSeriesTable.insertAfter')"
                 @click="addRowToTimeSeries(highlightedRow, 'after')"
                 variant="text"
                 size="sm"
@@ -215,21 +220,25 @@
             :disabled="!canSaveTimeSeries(column.key)"
             :loading="isSavingTimeSeries(column.key)"
             variant="filled"
-            >Save</UiButton
+            >{{ t('timeSeriesTable.save') }}</UiButton
           >
           <UiButton
             :disabled="isSavingTimeSeries(column.key)"
             @click="stopEditTimeSeries(column.key)"
-            >Cancel</UiButton
+            >{{ t('common.cancel') }}</UiButton
           >
         </template>
         <UiButton
           v-else
           @click="toggleEditTimeSeries(column.key)"
-          :aria-label="`Edit ${column.fullName ?? column.title}`"
+          :aria-label="
+            t('timeSeriesTable.editSeries', {
+              name: column.fullName ?? column.title,
+            })
+          "
         >
           <UiIcon name="mdi-pencil-outline" aria-hidden="true" />
-          Edit
+          {{ t('timeSeriesTable.edit') }}
         </UiButton>
       </template>
       <template
@@ -242,9 +251,9 @@
           aria-hidden="true"
           :style="{ gridTemplateColumns: editorColumns.get(id) }"
         >
-          <span>Value</span>
-          <span>Quality</span>
-          <span>Comment</span>
+          <span>{{ t('timeSeriesTable.field.value') }}</span>
+          <span>{{ t('timeSeriesTable.field.quality') }}</span>
+          <span>{{ t('timeSeriesTable.field.comment') }}</span>
         </div>
       </template>
       <template #cell-date="{ row }">
@@ -463,22 +472,26 @@
                 <span>
                   <kbd>Tab</kbd> / <kbd>Enter</kbd>:
                   {{
-                    selectedRowDates.size > 0 ? 'cycle fields' : 'move fields'
+                    selectedRowDates.size > 0
+                      ? t('timeSeriesTable.keys.cycleFields')
+                      : t('timeSeriesTable.keys.moveFields')
                   }}
                 </span>
                 <span v-if="selectedRowDates.size === 0">
-                  <kbd>{{ modKey }}</kbd>+click / drag: select cells
+                  <kbd>{{ modKey }}</kbd>+{{
+                    t('timeSeriesTable.keys.selectCells')
+                  }}
                 </span>
                 <span v-if="selectedRowDates.size > 0">
                   <kbd>Shift</kbd>+<kbd>Up</kbd> / <kbd>Down</kbd>:
                   {{
                     selectedRowDates.size === 1
-                      ? 'extend selection'
-                      : 'adjust selection'
+                      ? t('timeSeriesTable.keys.extendSelection')
+                      : t('timeSeriesTable.keys.adjustSelection')
                   }}
                 </span>
                 <span v-if="selectedRowDates.size > 0">
-                  <kbd>Esc</kbd>: deselect rows
+                  <kbd>Esc</kbd>: {{ t('timeSeriesTable.keys.deselectRows') }}
                 </span>
                 <span
                   v-if="
@@ -486,7 +499,8 @@
                     canSaveTimeSeries(focusedEditField.seriesId)
                   "
                 >
-                  <kbd>{{ modKey }}</kbd>+<kbd>Enter</kbd>: save column
+                  <kbd>{{ modKey }}</kbd>+<kbd>Enter</kbd>:
+                  {{ t('timeSeriesTable.keys.saveColumn') }}
                 </span>
               </span>
             </template>
@@ -624,7 +638,11 @@ import {
   type ColumnDef,
   type RowSelectionState,
 } from '@tanstack/vue-table'
-import { createTableCellTexts, tableCellTextsKey } from './tableCellTexts'
+import {
+  createTableCellTexts,
+  flagEditTexts,
+  tableCellTextsKey,
+} from './tableCellTexts'
 import { getDateWithMinutesOffset, getMidpointOfDates } from '@/lib/date'
 import { type ChartsSettings } from '@/lib/topology/componentSettings'
 import type { TimeSeriesEvent } from '@deltares/fews-pi-requests'
@@ -756,6 +774,10 @@ const invalidTotal = computed(() => {
   for (const count of invalidCounts.value.values()) total += count
   return total
 })
+/** The longest name in the list of qualities, in the language of the app */
+const qualityLength = computed(() =>
+  Math.max(...Object.values(flagEditTexts).map((key) => t(key).length)),
+)
 /**
  * The widths of the fields of a series that is edited: the value as wide as
  * the longest number of the column or one that is typed, the quality as wide
@@ -773,7 +795,7 @@ const editorColumns = computed(() => {
       if (typeof typed !== 'number' && typeof typed !== 'string') continue
       valueLength = Math.max(valueLength, `${typed}`.length)
     }
-    columns.set(id, getEditorColumns(valueLength))
+    columns.set(id, getEditorColumns(valueLength, qualityLength.value))
   }
   return columns
 })
@@ -1214,7 +1236,7 @@ type TableColumn = ColumnDef<typeof features, TableData>
 function createColumn(header: TableHeaders): TableColumn {
   return {
     id: header.key,
-    header: header.title,
+    header: header.key === 'date' ? t('timeSeriesTable.date') : header.title,
     accessorFn: (row) => row[header.key],
     enableSorting: header.sortable ?? false,
     sortFn: 'datetime',
@@ -2179,7 +2201,7 @@ async function persistChanges(
     console.error('Failed to save time series edits:', error)
     alertsStore.addAlert({
       type: 'error',
-      message: 'Failed to save time series edits.',
+      message: t('timeSeriesTable.saveFailed'),
     })
     return false
   } finally {
@@ -2423,10 +2445,10 @@ function getNewRow(date: Date) {
 
 const rowAdditionDisabledReason = computed(() => {
   if (selectedRowDates.value.size > 1) {
-    return 'Select only one row to insert a row'
+    return t('timeSeriesTable.selectOneRow')
   }
   if (selectedRowDates.value.size === 0 && tableData.value.length > 0) {
-    return 'First select a row'
+    return t('timeSeriesTable.selectRowFirst')
   }
   return ''
 })
@@ -2446,6 +2468,7 @@ function isSeriesCellSelected(item: TableData, columnId: string) {
   )
 }
 
+// The key of the text, which then follows the language
 const dateError = ref('')
 
 /**
@@ -2469,11 +2492,9 @@ function updateNewRowDate(item: TableData, date: Date) {
   const next = date.getTime()
   if (previous === next) return
   if (!Number.isFinite(next)) {
-    dateError.value =
-      'Enter a valid date and time. The previous date was restored.'
+    dateError.value = 'timeSeriesTable.invalidDate'
   } else if (tableData.value.some((row) => row.date.getTime() === next)) {
-    dateError.value =
-      'A row already exists at that time. The previous date was restored.'
+    dateError.value = 'timeSeriesTable.dateExists'
   }
   if (dateError.value) return
 

@@ -1,24 +1,21 @@
 <template>
   <UiDialog
     v-model:open="showTermsDialog"
-    title="Terms and Conditions"
+    :title="t('terms.title')"
     persistent
     :closable="false"
     :max-width="900"
   >
     <HtmlDisplay :url="url" />
     <template #actions>
-      <UiCheckbox
-        v-model="isInAgreement"
-        label="I have read and agree to the Terms and Conditions"
-      />
+      <UiCheckbox v-model="isInAgreement" :label="t('terms.agree')" />
       <UiSpacer />
       <UiButton
         variant="filled"
         :disabled="!isInAgreement"
         @click="onAgreeClick"
       >
-        Accept
+        {{ t('terms.accept') }}
       </UiButton>
     </template>
   </UiDialog>
@@ -27,12 +24,15 @@
 <script lang="ts" setup>
 import { useConfigStore } from '@/stores/config'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import HtmlDisplay from '@/components/general/HtmlDisplay.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import UiCheckbox from '@/components/ui/field/UiCheckbox.vue'
 import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
 import { UiDialog } from '@/components/ui/dialog'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
+
+const { t } = useI18n()
 
 const showTermsDialog = defineModel<boolean>({ default: false })
 const isInAgreement = ref<boolean | 'indeterminate'>(false)

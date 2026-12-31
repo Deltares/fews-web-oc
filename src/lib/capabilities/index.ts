@@ -15,20 +15,26 @@ export function getForecastTime(capabilities: Layer | undefined) {
   return new Date(forecastTime)
 }
 
-export function getForecastTimeString(capabilities: Layer | undefined) {
+export function getForecastTimeString(
+  capabilities: Layer | undefined,
+  translate: (key: string) => string,
+) {
   const forecastTime = getForecastTime(capabilities)
   if (!forecastTime) return
 
   if (Number.isNaN(forecastTime.getTime())) {
-    return 'Analysis time not available'
+    return translate('wms.analysisTimeNotAvailable')
   }
 
   return formatDisplayDate(forecastTime, 'dateTimeZone')
 }
 
-export function getValueTimeRangeString(capabilities: Layer | undefined) {
+export function getValueTimeRangeString(
+  capabilities: Layer | undefined,
+  translate: (key: string) => string,
+) {
   if (capabilities?.completelyMissing ?? false)
-    return 'Currently no data available'
+    return translate('wms.noDataAvailable')
 
   return toZonedDateRangeString(
     capabilities?.firstValueTime,

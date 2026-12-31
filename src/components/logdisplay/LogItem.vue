@@ -1,13 +1,14 @@
 <template>
   <template v-if="log.type === 'system'">
     <TaskRunItem
+      v-model:expanded="expanded"
       :title="getTitleForLog(log, userName)"
       :entryTime="log.entryTime"
       :taskRun="taskRun"
       :logs="logs"
       class="tw:mt-2"
     >
-      <template #expansion="{ expanded, logs: slotLogs, taskRun: slotTaskRun }">
+      <template #expansion="{ logs: slotLogs, taskRun: slotTaskRun }">
         <LogDetails
           v-if="expanded"
           :logs="slotLogs"
@@ -55,7 +56,10 @@ import {
 } from '@/lib/log'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { TaskRun } from '@/lib/taskruns'
+
+const { t } = useI18n()
 
 interface Props {
   userName: string
@@ -67,6 +71,8 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+/** Of a task run: shows its messages */
+const expanded = defineModel<boolean>('expanded', { default: false })
 const availableWorkflows = useAvailableWorkflowsStore()
 
 const taskRun = computed(() =>
@@ -85,6 +91,6 @@ function getTitleForLog(log: LogMessage, userName: string) {
   )?.workflowId
 
   const workflow = workflowId ? availableWorkflows.byId(workflowId) : undefined
-  return workflow?.name ?? logToUser(log, userName)
+  return workflow?.name ?? logToUser(log, userName, t)
 }
 </script>

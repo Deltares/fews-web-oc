@@ -16,6 +16,8 @@ function setLocaleMessage(locale: string, messages: Record<string, any>) {
   localeMessagesRevision.value++
 }
 
+const FALLBACK_LOCALE = 'en-GB'
+
 type LocaleModule = () => Promise<{ default: Record<string, any> }>
 
 const vuetifyLocales: Record<string, LocaleModule> = {
@@ -79,12 +81,24 @@ export async function loadLocaleMessages(locale: string) {
   return response.json()
 }
 
+/**
+ * An organisation can use a language that WebOC has no texts for, with a file
+ * of its own in the WebResources. The texts that file lacks are shown in
+ * English, which has to be loaded for that.
+ */
+async function loadFallbackLocale(locale: string) {
+  if (appLocales[locale.split('-')[0]]) return
+  const loaded = i18n.global.getLocaleMessage(FALLBACK_LOCALE)
+  if (Object.keys(loaded).length === 0) await loadLocale(FALLBACK_LOCALE)
+}
+
 export async function setI18nLanguage(
   i18n: I18n<{}, {}, {}, string, false>,
   locale: string,
 ) {
   i18n.global.locale.value = locale
   await loadLocale(locale)
+  await loadFallbackLocale(locale)
   document.querySelector('html')?.setAttribute('lang', locale)
 }
 
@@ -175,7 +189,7 @@ const datetimeFormats: I18nOptions['datetimeFormats'] = Object.fromEntries(
 export const i18n = createI18n({
   locale: 'en-GB',
   legacy: false,
-  fallbackLocale: 'en-GB',
+  fallbackLocale: FALLBACK_LOCALE,
   messages: {},
   datetimeFormats,
   fallbackWarn: false,

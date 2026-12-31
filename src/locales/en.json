@@ -22,6 +22,7 @@
     "reset": "Reset",
     "close": "Close",
     "loading": "Loading",
+    "title": "Title",
     "notifications": "Notifications",
     "clear": "Clear",
     "clearSelection": "Clear selection",
@@ -60,11 +61,103 @@
     "correlation": {
       "loadError": "Could not load correlation data.",
       "noData": "No data points are available for the selected time series and time range.",
-      "notEnoughData": "Not enough data to compare {y} with {x} from {start} to {end}."
+      "notEnoughData": "Not enough data to compare {y} with {x} from {start} to {end}.",
+      "title": "Correlation",
+      "xAxis": "X Axis Time Series",
+      "yAxis": "Y Axis Time Series",
+      "regressionEquation": "Regression Equation",
+      "upperThreshold": "Upper Threshold",
+      "lowerThreshold": "Lower Threshold",
+      "lineName": "{description} with r² = {rSquared}",
+      "unknown": "unknown",
+      "regressions": {
+        "simple_linear": "Simple linear",
+        "multiple_linear": "Multiple linear",
+        "logarithmic": "Logarithmic",
+        "hyperbolic": "Hyperbolic",
+        "power": "Power",
+        "exponential_multiply": "Exponential multiply"
+      }
+    },
+    "selectionPanel": "Analysis selection",
+    "tabs": {
+      "dataSelection": "Data Selection",
+      "analysis": "Analysis",
+      "workflows": "Analysis Workflows"
+    },
+    "selectData": "Select some data to display",
+    "collection": {
+      "label": "Collection",
+      "new": "New Collection",
+      "delete": "Delete Collection",
+      "deleteNamed": "Delete Collection {name}",
+      "deleteConfirmation": "Are you sure you want to delete {name}?",
+      "addTitle": "Add New Collection",
+      "name": "Collection Name",
+      "add": "Add"
+    },
+    "dateRange": "Date range",
+    "liveUpdate": "Live Update",
+    "daysBeforeNow": "Days Before Now",
+    "daysAfterNow": "Days After Now",
+    "createChart": "Create new chart",
+    "createCharts": "Create new charts",
+    "addToChart": "Add to chart",
+    "filterLocations": "Filter locations",
+    "selectValues": "Select values",
+    "chartActions": "Chart actions",
+    "edit": "Edit",
+    "remove": "Remove",
+    "lineColor": "Line color",
+    "markerStyle": "Marker style",
+    "lineStyle": "Line Style",
+    "width": "Width",
+    "markerStyles": {
+      "none": "None",
+      "circle": "Circle",
+      "diamond": "Diamond",
+      "square": "Square",
+      "triangleup": "Triangle Up",
+      "x": "Cross",
+      "plus": "Plus"
+    },
+    "lineStyles": {
+      "none": "None",
+      "solid": "Solid",
+      "dashed": "Dashed",
+      "dashdot": "Dashdot",
+      "dotted": "Dotted",
+      "bar": "Bar",
+      "area": "Area"
+    },
+    "parameters": "Parameters",
+    "sources": "Sources",
+    "locations": "Locations",
+    "showMap": "Show map",
+    "unsupportedChart": "Unsupported chart type: {type}",
+    "functions": "Analysis functions",
+    "workflows": "Analysis workflows",
+    "configuration": "Configuration",
+    "resampling": {
+      "title": "Time Resampling",
+      "timeSeries": "Time Series",
+      "methodsLabel": "Resampling Methods",
+      "timeSteps": "Time Steps",
+      "includeOriginal": "Include original time series",
+      "methods": {
+        "minimum": "Minimum",
+        "maximum": "Maximum",
+        "mean": "Mean",
+        "mean_over_time": "Mean (time weighted)",
+        "sum": "Sum",
+        "instantaneous": "Instantaneous"
+      }
     }
   },
   "documents": {
-    "originalPaper": "Original paper"
+    "originalPaper": "Original paper",
+    "displayNotSupported": "Document display is not supported in this view mode.",
+    "resourceNotFound": "Resource not found"
   },
   "reports": {
     "report": "Report",
@@ -92,6 +185,23 @@
       "minutes": "{count} min old",
       "hours": "{count} h old",
       "days": "{count} day old | {count} days old"
+    },
+    "save": "Save",
+    "editor": {
+      "undo": "Undo",
+      "redo": "Redo",
+      "bold": "Bold",
+      "italic": "Cursive",
+      "underline": "Underline",
+      "mark": "Mark",
+      "textColor": "Text color",
+      "alignLeft": "Align left",
+      "center": "Center",
+      "alignRight": "Align right",
+      "justify": "Justify",
+      "insertRow": "Insert row",
+      "addRow": "Add row",
+      "removeRow": "Remove row"
     }
   },
   "connection": {
@@ -108,6 +218,15 @@
     "about": "About",
     "switchTo": "Switch to",
     "skipToContent": "Skip to content",
+    "loading": "Loading...",
+    "header": "Application header",
+    "mainNavigation": "Main navigation",
+    "toggleNavigation": "Toggle navigation",
+    "search": "Search",
+    "switchTopologyGroup": "Switch topology group",
+    "help": "Help",
+    "componentNotImplemented": "Component not yet implemented",
+    "menuNotImplemented": "Menu not yet implemented",
     "viewNames": {
       "dashboard": "Dashboard",
       "micro-frontend-display": "Micro Frontend",
@@ -183,7 +302,20 @@
   },
   "about": {
     "qrCodeTitle": "Open Web OC on another device",
-    "qrCodeDescription": "Scan this QR code with the camera of your phone or tablet to open {url} in its browser. It opens the start page, not the current view; use Share to send a specific view. You may need to sign in on that device."
+    "qrCodeDescription": "Scan this QR code with the camera of your phone or tablet to open {url} in its browser. It opens the start page, not the current view; use Share to send a specific view. You may need to sign in on that device.",
+    "qrCodeLabel": "QR code for {value}",
+    "noAccess": "Unfortunately, you do not have access",
+    "development": "development",
+    "versionInformation": "Version Information",
+    "version": "Delft-FEWS WebOC Version {version}"
+  },
+  "terms": {
+    "title": "Terms and Conditions",
+    "agree": "I have read and agree to the Terms and Conditions",
+    "accept": "Accept"
+  },
+  "alerts": {
+    "close": "Close alert: {message}"
   },
   "configurator": {
     "mode": "Configurator mode",
@@ -196,6 +328,10 @@
   },
   "auth": {
     "accountMenu": "Account menu",
+    "login": "Login",
+    "logo": "{name} logo",
+    "redirectingAfterLogin": "Redirecting after callback",
+    "redirectingAfterLogout": "Redirecting after logout",
     "signIn": "Sign in",
     "signInFailed": "Signing in could not start. Try again, or ask your administrator.",
     "signInNeedsHttps": "Signing in only works on a secure address, which starts with https://. Ask your administrator for that address.",
@@ -238,6 +374,7 @@
     "periodPresets": "Period presets",
     "play": "Play",
     "playbackSpeed": "Playback speed",
+    "normalSpeed": "Normal",
     "previousPage": "Previous",
     "previousStep": "Previous time step",
     "runningWindow": "Running window",
@@ -343,6 +480,8 @@
     "period": "Period",
     "areaSelected": "Area selected",
     "boundingBox": "Bounding box",
+    "longitude": "Longitude",
+    "latitude": "Latitude",
     "dataType": "Data type",
     "download": "Download",
     "downloadData": "Download data",
@@ -351,7 +490,9 @@
     "endTime": "End Time",
     "errors": {
       "failed": "Download failed",
-      "unsupportedFormat": "File format unsupported, please check FewsWebService version."
+      "unsupportedFormat": "File format unsupported, please check FewsWebService version.",
+      "downloadingFile": "Error downloading file.",
+      "downloadingFileStatus": "Error downloading file: {status} {statusText}"
     },
     "failed": "Download failed",
     "fileFormat": "File format",
@@ -365,7 +506,88 @@
       "accept": "Accept",
       "acceptText": "I accept the data usage agreement",
       "download": "Data usage agreement",
-      "viewDisclaimer": "View data usage agreement"
+      "viewDisclaimer": "View data usage agreement",
+      "loadFailed": "Failed to load disclaimer.",
+      "loadFailedStatus": "Failed to load disclaimer: {status} {statusText}"
+    },
+    "dataIncomplete": "The data shown is incomplete and cannot be downloaded.",
+    "retry": "Retry",
+    "loadFailed": {
+      "locations": "Failed to load locations",
+      "parameters": "Failed to load parameters",
+      "headers": "Failed to load time series headers"
+    },
+    "fileType": "File type",
+    "smartQuery": {
+      "label": "Smart query",
+      "placeholder": "e.g. water level and discharge at Lobith, last 7 days",
+      "clear": "Clear smart query",
+      "noMatch": "No locations match all recognised filters",
+      "modelToggle": "Language model: also match by meaning (loads a local model)",
+      "rulesTitle": "Built-in rules · always on",
+      "rules": "Looks for known words: parameter and area names, dates and month names (also with typos or in Dutch), formats such as CSV. Fast and predictable, but only understands words it has been given.",
+      "matchingTitle": "Smart matching · {state}",
+      "on": "on",
+      "off": "off",
+      "matching": "Compares the meaning of your words with the catalogue, so “the welsh hills” finds Severn Uplands and “after the new year floods” finds Storm Henk. It only fills in what the rules left open, marked ✦.",
+      "model": "A small language model (MiniLM sentence embeddings, ~23 MB) running in your browser. Nothing is sent to a server.",
+      "status": {
+        "checking": "Checking model files...",
+        "loading": "Loading language model...",
+        "loadingFile": "Loading {file}: {percent}%",
+        "indexing": "Indexing {name}...",
+        "indexingProgress": "Indexing {done} / {total}...",
+        "ready": "Smart matching is on",
+        "notInstalled": "The language model is not installed. Run \"npm run nlp:assets\" and reload.",
+        "workerFailed": "Model worker failed"
+      },
+      "groups": {
+        "parameters": "parameters",
+        "locations": "locations"
+      }
+    },
+    "selection": {
+      "changes": "Selection changes",
+      "unchanged": "The selection did not change.",
+      "reset": "Reset selection",
+      "manualEdit": "Manual edit",
+      "interpreted": "Interpreted “{query}”",
+      "stillRequired": "Still required: {items}"
+    },
+    "fields": {
+      "what": "WHAT",
+      "where": "WHERE",
+      "when": "WHEN",
+      "format": "FORMAT"
+    },
+    "format": "Format",
+    "locations": "Locations",
+    "noParameters": "No parameters available",
+    "noValues": "No values available",
+    "noLocationsFound": "No locations found",
+    "noParametersSelected": "No parameters selected",
+    "noPeriod": "No period set",
+    "periodOrder": "End date should be after start date",
+    "tooMany": "Too many parameters or locations selected",
+    "clearWhat": "Clear what",
+    "clearWhere": "Clear where",
+    "clearPeriod": "Clear period",
+    "clearFormat": "Clear format",
+    "clearLocations": "Clear locations",
+    "searchAttributes": "Search {names}",
+    "selectShown": "Select all {count} shown location(s)",
+    "hiddenSelected": "{count} selected location(s) are hidden by the search",
+    "basket": {
+      "button": "Basket ({count})",
+      "title": "Download basket",
+      "add": "Add to basket",
+      "close": "Close basket",
+      "clear": "Clear basket",
+      "empty": "The basket is empty. Add selections to download them together.",
+      "fileName": "File name",
+      "headersOnly": "Only download meta-data",
+      "entry": "{locations} location(s), {parameters} parameter(s)",
+      "summary": "{count} data request(s) · estimated size unavailable. Dates are inclusive, {zone}."
     }
   },
   "search": {
@@ -376,7 +598,37 @@
     "locationId": "ID",
     "searchForLocations": "Search for locations",
     "searchLocation": "Search locations",
-    "showLocations": "Show locations"
+    "showLocations": "Show locations",
+    "locationAndMore": "{name} + {count} more",
+    "dialog": {
+      "title": "Search",
+      "inputLabel": "Search locations and routes",
+      "searchingLocations": "Searching locations",
+      "searchingRoutes": "Searching routes",
+      "allGroups": "Search all groups",
+      "mode": "Search mode",
+      "onlyLocations": "Search only locations",
+      "onlyRoutes": "Search only routes",
+      "locations": "Locations",
+      "routes": "Routes",
+      "removePrefix": "Remove {key} to search for anything",
+      "open": "Open",
+      "collapse": "Collapse",
+      "expand": "Expand",
+      "deselectSubtree": "Deselect subtree",
+      "deselectLocation": "Deselect location",
+      "selectSubtree": "Select subtree",
+      "selectLocation": "Select location",
+      "removeLocation": "Remove location",
+      "addLocation": "Add location",
+      "noResults": "No results found",
+      "navigate": "Navigate",
+      "collapseOrExpand": "(De)collapse",
+      "clearThenClose": "Clear, then close",
+      "placeholder": "Search... ({locationKey} locations, {routeKey} routes)",
+      "placeholderLocations": "Search locations...",
+      "placeholderRoutes": "Search routes..."
+    }
   },
   "mapFilters": {
     "title": "Filters on the map",
@@ -413,6 +665,7 @@
     "restoreDefaults": "Restore defaults",
     "favorite": "Favorite",
     "settings": "Settings",
+    "openSettings": "User Settings",
     "permissions": "Permissions",
     "excludingPermissionsDisallowed": "Simulating disabled permissions is not allowed by the server.",
     "groups": {
@@ -635,6 +888,7 @@
     "outside": "No drawing for {time}.",
     "showingLatest": "Showing the latest.",
     "listFailed": "Could not load the list of drawings.",
+    "actionNotSupported": "Action '{type}' not supported yet.",
     "actionFailed": "Could not load the action of “{object}”. Try again.",
     "retry": "Retry"
   },
@@ -781,7 +1035,27 @@
     "belowScale": "Below the scale",
     "belowRange": "Below {value}",
     "aboveRange": "Above {value}",
-    "valuesAbove": "Values above {value} at this time"
+    "valuesAbove": "Values above {value} at this time",
+    "analysisTimeNotAvailable": "Analysis time not available",
+    "noDataAvailable": "Currently no data available",
+    "unknownTask": "Unknown task",
+    "scaleMin": "Min",
+    "scaleMax": "Max",
+    "fieldRequired": "Field is required",
+    "smallerThanMax": "Value must be smaller than max",
+    "biggerThanMin": "Value must be bigger than min",
+    "elevation": "Elevation",
+    "increaseElevation": "Increase elevation",
+    "decreaseElevation": "Decrease elevation",
+    "boundingBoxControl": "Bounding Box Control",
+    "selectedBoundingBox": "Selected bounding box coordinates",
+    "coordinateControl": "Coordinate Selector Control",
+    "selectedCoordinates": "Selected coordinates"
+  },
+  "snapshots": {
+    "select": "Select snapshot at {time}",
+    "image": "Snapshot at {time}",
+    "close": "Close snapshots"
   },
   "sidePanel": {
     "resize": "Resize side panel",
@@ -794,6 +1068,8 @@
     "back": "Back",
     "home": "Home",
     "documentFile": "More info",
+    "informationDocument": "Information Document",
+    "noInformationDocument": "No information document configured",
     "importStatus": "Import status",
     "importExportStatus": "Import/Export status",
     "exportStatus": "Export status",
@@ -808,6 +1084,36 @@
     "taskOverview": "Task overview",
     "thresholds": "Thresholds overview",
     "unpin": "Unpin panel"
+  },
+  "sharedRequests": {
+    "inFlightCount": "{count} in flight",
+    "recent": "{count} / {max} recent",
+    "clearEnded": "Clear ended requests",
+    "history": "Request history",
+    "dataSize": "Data size: 1 unit/request (placeholder)",
+    "chartLabel": "Request history over time. Each request is shown as one placeholder unit.",
+    "noHistory": "No request history to chart.",
+    "queryParameters": "{count} query parameters",
+    "inFlight": "In flight",
+    "ended": "Ended",
+    "elapsed": "{duration} elapsed",
+    "subscriberCounts": "{active} active / {peak} peak subscribers",
+    "subscriberCountsShort": "{active} active / {peak} peak",
+    "request": "Request",
+    "method": "Method",
+    "notExposed": "Not exposed by the shared request registry",
+    "endpoint": "Endpoint",
+    "started": "Started",
+    "subscribers": "Subscribers",
+    "queryParameter": "Query parameter",
+    "value": "Value",
+    "response": "Response",
+    "lifecycle": "Lifecycle",
+    "duration": "Duration",
+    "outcome": "Outcome / fields",
+    "notRetained": "Not retained by the shared request registry",
+    "none": "No shared requests have been observed in this session.",
+    "unit": "1 unit (placeholder)"
   },
   "workflow": {
     "expectedRuntime": "Expected runtime",
@@ -879,7 +1185,16 @@
       "failed": "{count} failed",
       "runCount": "{count} run | {count} runs",
       "runsDispatched": "{count} run dispatched | {count} runs dispatched"
-    }
+    },
+    "runtime": {
+      "days": "{value} days",
+      "hours": "{value} hours",
+      "minutes": "{value} minutes",
+      "seconds": "{value} seconds"
+    },
+    "scenarioConfiguration": "What-if scenario configuration",
+    "yes": "yes",
+    "no": "no"
   },
   "whatIfRuns": {
     "label": "Sent scenarios",
@@ -1025,6 +1340,9 @@
   "timeSeries": {
     "close": "Close time series",
     "display": "Display",
+    "plotSelection": "Plot selection",
+    "plotSelectionInput": "Plot selection input",
+    "plots": "Plots",
     "fullPeriodNotLoaded": "The full period of the data could not be loaded. The overview under the chart has a default period.",
     "map": "Map",
     "maximize": "Maximize time series",
@@ -1035,7 +1353,9 @@
     "resize": "Resize time series",
     "restore": "Restore time series",
     "searchPlots": "Search plots",
-    "title": "Time series"
+    "title": "Time series",
+    "unsavedChanges": "Unsaved Changes",
+    "unsavedChangesQuestion": "You have unsaved changes. Are you sure you want to leave?"
   },
   "share": {
     "shareAs": "Share as",
@@ -1046,6 +1366,11 @@
     "link": "Link",
     "linkCopied": "Copied",
     "linkCopyFailed": "Failed to copy link",
+    "width": "Width",
+    "height": "Height",
+    "queryParameters": "Query parameters: {count}",
+    "parameterKey": "Key",
+    "parameterValue": "Value",
     "map": "Map",
     "chart": "Chart",
     "runs": {
@@ -1072,11 +1397,101 @@
     "createFailed": "The new product could not be created.",
     "uploadFailed": "The product could not be uploaded.",
     "deleteProduct": "Delete product",
-    "deleteConfirmation": "Delete “{name}”?"
+    "deleteConfirmation": "Delete “{name}”?",
+    "product": "Product",
+    "products": "Products",
+    "toggle": "Toggle products",
+    "documentViewer": "Document Viewer",
+    "productViewer": "Product Viewer",
+    "unknownAuthor": "Unknown",
+    "upload": "Upload",
+    "new": "New",
+    "create": "Create",
+    "edit": "edit",
+    "actions": "Product actions",
+    "openInEmail": "Open in Email Client...",
+    "downloads": "Product downloads",
+    "search": "Search",
+    "searchProducts": "Search products",
+    "types": {
+      "images": "Images",
+      "html": "HTML Documents"
+    },
+    "groupBy": "Group by",
+    "viewColumns": "View columns",
+    "actionsColumn": "Actions",
+    "noRows": "No rows",
+    "syncing": "Syncing product to server",
+    "createProduct": "Create new product",
+    "headers": {
+      "name": "Name",
+      "author": "Author",
+      "creationTime": "Creation Time"
+    },
+    "form": {
+      "uploadFile": "Upload file",
+      "fileRequired": "File is required",
+      "productName": "Product Name",
+      "nameRequired": "Product name is required",
+      "author": "Author",
+      "authorRequired": "Author name is required",
+      "template": "Select Template",
+      "templateRequired": "Template is required"
+    },
+    "version": "{time} · Version {version}"
   },
   "logDisplay": {
     "deleteMessage": "Delete message",
     "deleteConfirmation": "Delete this message?",
+    "you": "You",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "actions": "Log actions",
+    "goToNode": "Go to node",
+    "disseminateConfirmation": "Are you sure you want to disseminate this log?",
+    "confirm": "Confirm",
+    "filters": "Log filters",
+    "showFilters": "Show filters",
+    "hideFilters": "Hide filters",
+    "types": "Types",
+    "logTypes": "Log Types",
+    "type": {
+      "system": "system",
+      "manual": "manual"
+    },
+    "levels": "Levels",
+    "date": "Date",
+    "daysBack": "Days back",
+    "limit": "Limit",
+    "total": "Total:",
+    "search": "Search",
+    "searchLogs": "Search logs",
+    "closeSearch": "Close search",
+    "acknowledgeMessage": "Acknowledge message",
+    "removeAcknowledgement": "Remove acknowledgement",
+    "editMessage": "Edit message",
+    "saveChanges": "Save changes",
+    "messages": "Log messages",
+    "column": {
+      "level": "Level",
+      "time": "Time",
+      "message": "Message"
+    },
+    "note": {
+      "level": "Log level",
+      "edit": "Edit log message...",
+      "enter": "Enter log message...",
+      "length": "{lines}/{maxLines} lines, {characters}/{maxCharacters} characters per line",
+      "send": "Send",
+      "insertRoute": "Insert current route",
+      "removeRoute": "Remove current route",
+      "maxLines": "Maximum {count} lines allowed",
+      "maxCharacters": "Maximum {count} characters per line allowed",
+      "saveFailed": "Failed to save new log message"
+    },
+    "taskRun": "Task run",
+    "fssId": "FSS ID",
+    "unknownStatus": "Unknown status",
     "logCount": "{count} message | {count} messages",
     "marks": "Days and messages",
     "marksOfRun": "Messages of this task run",
@@ -1417,6 +1832,16 @@
     "import": "Import",
     "export": "Export",
     "failedOnly": "Failed only",
+    "title": "Import/Export Status",
+    "tableLabel": "Import and export status",
+    "rowsPerPage": "Rows per page",
+    "type": "Type",
+    "typeOf": {
+      "import": "import",
+      "export": "export"
+    },
+    "lastFile": "Last file",
+    "failedFiles": "Failed files",
     "none": {
       "all": "No imports or exports",
       "import": "No imports",
@@ -1462,6 +1887,7 @@
     "validTime": "valid {time}",
     "layoutNotLoaded": "The layout of this dashboard could not be loaded.",
     "tryAgain": "Try again",
+    "notAvailable": "No dashboard available",
     "panelType": {
       "dashboard": "Dashboard",
       "micro-frontend-display": "Micro frontend",
@@ -1490,6 +1916,49 @@
       "unreliable": "Unreliable",
       "persistentUnreliable": "Persistent unreliable",
       "accumulationReset": "Accumulation reset"
+    },
+    "flag": {
+      "persistentUnreliable": "Persistent Unreliable",
+      "accumulationReset": "Accumulation Reset"
+    },
+    "date": "Date",
+    "editing": "Editing",
+    "cellsSelected": "{count} cells selected",
+    "rowsSelected": "{count} rows selected",
+    "staged": "Changes are staged until saved",
+    "selectToEdit": "Select a series to edit, or edit all available data",
+    "discardAll": "Discard all",
+    "saveAll": "Save all changes",
+    "editData": "Edit data",
+    "save": "Save",
+    "edit": "Edit",
+    "editSeries": "Edit {name}",
+    "saveFailed": "Failed to save time series edits.",
+    "insertBefore": "Insert row before selected row",
+    "insertAfter": "Insert row after selected row",
+    "selectOneRow": "Select only one row to insert a row",
+    "selectRowFirst": "First select a row",
+    "newRowDate": "Date for new row",
+    "invalidDate": "Enter a valid date and time. The previous date was restored.",
+    "dateExists": "A row already exists at that time. The previous date was restored.",
+    "field": {
+      "value": "Value",
+      "quality": "Quality",
+      "comment": "Comment",
+      "valuePlaceholder": "value",
+      "commentPlaceholder": "comment",
+      "valueOf": "Value for {name} at {time}",
+      "qualityOf": "Flag quality for {name} at {time}",
+      "commentOf": "Comment for {name} at {time}"
+    },
+    "keys": {
+      "cycleFields": "cycle fields",
+      "moveFields": "move fields",
+      "selectCells": "click / drag: select cells",
+      "extendSelection": "extend selection",
+      "adjustSelection": "adjust selection",
+      "deselectRows": "deselect rows",
+      "saveColumn": "save column"
     },
     "now": "Now",
     "rowFrom": "from {time}",
@@ -1579,5 +2048,45 @@
     "peak": "Peak",
     "onMap": "In this part of the map",
     "more": "{count} more: zoom in to list it | {count} more: zoom in to list them"
+  },
+  "microFrontend": {
+    "title": "Micro Frontends",
+    "never": "Never",
+    "refresh": "Refresh status",
+    "status": {
+      "up": "Online",
+      "down": "Offline",
+      "checking": "Checking...",
+      "unknown": "Unknown"
+    },
+    "unsupported": "Microfrontends are not supported in this build without Module Federation.",
+    "loadFailed": "Failed to load Micro Frontend '{id}'.",
+    "loadFailedReason": "Failed to load Micro Frontend '{id}' ({entry}): {reason}",
+    "noComponent": "Micro Frontend '{id}' ({entry}) did not return a component.",
+    "notFound": "Micro Frontend with ID {id} not found.",
+    "notConfigured": "Module Federation is not configured. VITE_FEWS_WEBOC_MF_MANIFEST_URL is not configured."
+  },
+  "whatIfForm": {
+    "configuration": "Scenario configuration",
+    "selectTemplate": "Select what-if scenario template",
+    "loadingTemplates": "Loading what-if templates",
+    "selectScenario": "Select what-if scenario",
+    "loadingScenarios": "Loading what-if scenarios",
+    "drawBoundingBox": "Draw bounding box on map",
+    "coordinate": "Coordinate",
+    "selectCoordinate": "Select coordinate on map",
+    "runDescription": "Task run description",
+    "submit": "Submit",
+    "timeZero": "Time zero",
+    "previousTimeZero": "Previous time zero",
+    "nextTimeZero": "Next time zero",
+    "noWorkflow": "No workflow selected",
+    "noTemplate": "No what-if template selected",
+    "downloadCompleted": "File download completed",
+    "submitted": "Workflow submitted successfully. You can monitor the task progress using the Task Overview.",
+    "postScenarioFailed": "Error while posting what-if scenario",
+    "postRunTaskFailed": "Error while posting Run Task",
+    "invalidBoundingBox": "Bounding box is invalid",
+    "noPeriod": "Start time or end time has not been set."
   }
 }

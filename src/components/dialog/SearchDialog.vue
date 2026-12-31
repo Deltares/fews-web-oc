@@ -9,7 +9,9 @@
       data-name="ui-dialog"
       class="search-dialog"
     >
-      <DialogTitle class="tw:sr-only">Search</DialogTitle>
+      <DialogTitle class="tw:sr-only">{{
+        t('search.dialog.title')
+      }}</DialogTitle>
       <Command
         v-model:query="searchContext.search"
         v-model:value="highlightedId"
@@ -24,7 +26,7 @@
           <CommandInput
             ref="searchInput"
             :placeholder="searchPlaceholder"
-            aria-label="Search locations and routes"
+            :aria-label="t('search.dialog.inputLabel')"
             class="search-dialog__input tw:ms-2"
             @keydown="onInputKeydown"
           />
@@ -37,37 +39,38 @@
         <div class="search-dialog__mode-hint">
           <span :class="{ 'search-dialog__mode-hint-current': searchMode }">{{
             searchMode === 'location'
-              ? 'Searching locations'
+              ? t('search.dialog.searchingLocations')
               : searchMode === 'route'
-                ? 'Searching routes'
-                : 'Search all groups'
+                ? t('search.dialog.searchingRoutes')
+                : t('search.dialog.allGroups')
           }}</span>
 
           <UiToggleGroup
             :model-value="searchMode ?? null"
             variant="text"
             size="sm"
-            aria-label="Search mode"
+            :aria-label="t('search.dialog.mode')"
             @update:model-value="onSearchModeChange"
           >
-            <UiToggle value="location" aria-label="Search only locations">
+            <UiToggle
+              value="location"
+              :aria-label="t('search.dialog.onlyLocations')"
+            >
               <kbd>{{ LOCATION_SEARCH_SHORTCUT }}</kbd>
-              Locations
+              {{ t('search.dialog.locations') }}
             </UiToggle>
-            <UiToggle value="route" aria-label="Search only routes">
+            <UiToggle value="route" :aria-label="t('search.dialog.onlyRoutes')">
               <kbd>{{ ROUTE_SEARCH_SHORTCUT }}</kbd>
-              Routes
+              {{ t('search.dialog.routes') }}
             </UiToggle>
           </UiToggleGroup>
 
           <span v-if="searchMode">
-            Remove
             {{
-              searchMode === 'location'
-                ? LOCATION_SEARCH_SHORTCUT
-                : ROUTE_SEARCH_SHORTCUT
+              t('search.dialog.removePrefix', {
+                key: searchModePrefixes[searchMode],
+              })
             }}
-            to search for anything
           </span>
         </div>
 
@@ -197,7 +200,7 @@
                           "
                           class="search-dialog__id-match"
                         >
-                          ID:
+                          {{ t('search.locationId') }}:
                           <HighlightMatch
                             :value="row.item.id"
                             :query="searchQuery"
@@ -213,7 +216,7 @@
                       >
                         <span v-if="state.highlighted">
                           <kbd>Enter</kbd>
-                          Open
+                          {{ t('search.dialog.open') }}
                         </span>
 
                         {{ routeForItem(row.item).fullPath }}
@@ -225,9 +228,11 @@
                       >
                         <template v-if="row.item.children?.length">
                           <span v-if="isTreeItemExpanded(row.item)">
-                            <kbd>←</kbd> Collapse
+                            <kbd>←</kbd> {{ t('search.dialog.collapse') }}
                           </span>
-                          <span v-else> <kbd>→</kbd> Expand </span>
+                          <span v-else>
+                            <kbd>→</kbd> {{ t('search.dialog.expand') }}
+                          </span>
                         </template>
                         <template v-if="row.item.type === 'location'">
                           <span>
@@ -235,11 +240,11 @@
                             {{
                               isExclusivelySelected(row.item)
                                 ? row.item.children?.length
-                                  ? 'Deselect subtree'
-                                  : 'Deselect location'
+                                  ? t('search.dialog.deselectSubtree')
+                                  : t('search.dialog.deselectLocation')
                                 : row.item.children?.length
-                                  ? 'Select subtree'
-                                  : 'Select location'
+                                  ? t('search.dialog.selectSubtree')
+                                  : t('search.dialog.selectLocation')
                             }}
                           </span>
 
@@ -247,8 +252,8 @@
                             <kbd>Shift</kbd>+<kbd>Enter</kbd>
                             {{
                               isLocationSelected(row.item)
-                                ? 'Remove location'
-                                : 'Add location'
+                                ? t('search.dialog.removeLocation')
+                                : t('search.dialog.addLocation')
                             }}
                           </span>
                         </template>
@@ -263,7 +268,7 @@
 
         <CommandEmpty class="tw:p-8 tw:text-center tw:text-(--ui-muted)">
           <UiIcon name="mdi-magnify-close" :size="40" class="tw:mb-2" />
-          <div>No results found</div>
+          <div>{{ t('search.dialog.noResults') }}</div>
         </CommandEmpty>
       </Command>
 
@@ -275,17 +280,17 @@
         <span>
           <kbd>↑</kbd>
           <kbd>↓</kbd>
-          Navigate
+          {{ t('search.dialog.navigate') }}
         </span>
 
         <span>
           <kbd>←</kbd>
           <kbd>→</kbd>
-          (De)collapse
+          {{ t('search.dialog.collapseOrExpand') }}
         </span>
         <span>
           <kbd>Esc</kbd>
-          Clear, then close
+          {{ t('search.dialog.clearThenClose') }}
         </span>
       </div>
     </DialogContent>
@@ -417,11 +422,14 @@ function onSearchModeChange(value: ToggleValue): void {
 const searchPlaceholder = computed(() => {
   switch (searchMode.value) {
     case 'location':
-      return 'Search locations...'
+      return t('search.dialog.placeholderLocations')
     case 'route':
-      return 'Search routes...'
+      return t('search.dialog.placeholderRoutes')
     default:
-      return `Search... (${LOCATION_SEARCH_SHORTCUT} locations, ${ROUTE_SEARCH_SHORTCUT} routes)`
+      return t('search.dialog.placeholder', {
+        locationKey: LOCATION_SEARCH_SHORTCUT,
+        routeKey: ROUTE_SEARCH_SHORTCUT,
+      })
   }
 })
 
@@ -481,8 +489,14 @@ const visibleRows = computed<VisibleRow[]>(() => {
   const locationRoots = treeMatches.value.matchedRoots.filter(
     (item) => item.type === 'location',
   )
-  appendGroup(rows, 'topology', 'Routes', topologyRoots, query)
-  appendGroup(rows, 'location', 'Locations', locationRoots, query)
+  appendGroup(rows, 'topology', t('search.dialog.routes'), topologyRoots, query)
+  appendGroup(
+    rows,
+    'location',
+    t('search.dialog.locations'),
+    locationRoots,
+    query,
+  )
   let index = 0
   for (const row of rows) {
     if (row.kind === 'item') row.index = index++

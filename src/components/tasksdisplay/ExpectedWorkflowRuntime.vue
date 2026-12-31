@@ -43,6 +43,6 @@ const formattedRuntime = computed<string>(() => {
     unit = 'seconds'
   }
   const formattedRunTimeString = (runtime * factor).toFixed(1)
-  return `${formattedRunTimeString} ${unit}`
+  return t(`workflow.runtime.${unit}`, { value: formattedRunTimeString })
 })
 </script>

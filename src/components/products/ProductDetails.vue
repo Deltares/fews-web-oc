@@ -6,7 +6,7 @@
     <UiCard variant="outlined">
       <UiCardText class="tw:py-2 tw:h-full">
         <div>
-          {{ product.attributes.author ?? 'Unknown' }}
+          {{ product.attributes.author ?? t('products.unknownAuthor') }}
         </div>
         <UiCardSubtitle class="tw:self-end">
           {{ product.attributes.name ?? product.key }}
@@ -19,6 +19,7 @@
   >
 </template>
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { formatDisplayDateOrText } from '@/lib/date/formatDisplayDate'
 import UiCardText from '@/components/ui/card/UiCardText.vue'
 import UiCardSubtitle from '@/components/ui/card/UiCardSubtitle.vue'
@@ -30,6 +31,7 @@ interface Props {
 }
 
 defineProps<Props>()
+const { t } = useI18n()
 
 function routeForProduct(product: ProductMetaDataType) {
   return {

@@ -2,7 +2,7 @@
   <UiTable
     :table="table"
     virtualized
-    aria-label="Log messages"
+    :aria-label="t('logDisplay.messages')"
     :marks-room="hasMarks"
   >
     <template #marks="{ headerHeight, list }">
@@ -92,14 +92,14 @@ const columns = computed<ColumnDef<typeof sortableTableFeatures, LogMessage>[]>(
           ]
         : []
     return [
-      { accessorKey: 'level', header: 'Level' },
+      { accessorKey: 'level', header: t('logDisplay.column.level') },
       {
         id: 'entryTime',
         accessorFn: (item) => item.entryTime,
-        header: 'Time',
+        header: t('logDisplay.column.time'),
         sortFn: 'datetime',
       },
-      { accessorKey: 'text', header: 'Message' },
+      { accessorKey: 'text', header: t('logDisplay.column.message') },
       ...actionsColumn,
     ]
   },

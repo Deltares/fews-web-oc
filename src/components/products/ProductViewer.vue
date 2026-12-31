@@ -1,7 +1,7 @@
 <template>
   <section
     ref="productArea"
-    aria-label="Product"
+    :aria-label="t('products.product')"
     tabindex="-1"
     class="tw:flex tw:flex-1 tw:flex-col tw:min-w-0 tw:h-full tw:relative tw:focus-visible:outline-solid tw:focus-visible:outline-(length:--ui-ring-width) tw:focus-visible:-outline-offset-2 tw:focus-visible:outline-(--ui-ring)"
   >
@@ -23,7 +23,7 @@
             :loading="isSaving"
             @click="isEditing = !isEditing"
           >
-            edit
+            {{ t('products.edit') }}
           </UiButton>
           <UiMenu>
             <MenuTrigger>
@@ -33,7 +33,7 @@
                   v-bind="triggerProps"
                   :loading="actionIsActive"
                   icon="mdi-dots-horizontal"
-                  label="Product actions"
+                  :label="t('products.actions')"
                 />
               </template>
             </MenuTrigger>
@@ -47,7 +47,7 @@
                   )
                 "
               >
-                <UiIcon name="mdi-email" />Open in Email Client...
+                <UiIcon name="mdi-email" />{{ t('products.openInEmail') }}
               </UiMenuItem>
               <UiMenuItem
                 v-for="action in logDisplay?.logDissemination
@@ -66,12 +66,12 @@
           v-if="isDimmable && src && !hasError"
           :compact="mobile"
         />
-        <UiToolbarItems label="Product downloads">
+        <UiToolbarItems :label="t('products.downloads')">
           <UiIconButton
             icon="mdi-download"
             :disabled="!product"
             @click="downloadProduct()"
-            label="Download"
+            :label="t('download.download')"
           />
         </UiToolbarItems>
         <slot name="toolbar-end" />
@@ -79,7 +79,7 @@
       <iframe
         v-if="viewMode === 'iframe' || viewMode === 'pdf'"
         :src="src"
-        title="Document Viewer"
+        :title="t('products.documentViewer')"
         class="pdf-iframe tw:min-h-0 tw:w-full tw:flex-1"
         :class="paperClass"
         @load="(restoreFrameStyles($event), onPaperLoad($event))"
@@ -96,7 +96,7 @@
         <img
           v-else-if="viewMode === 'img'"
           :src="src"
-          :alt="product?.attributes.name ?? 'Product'"
+          :alt="product?.attributes.name ?? t('products.product')"
           :class="paperClass"
           @load="onPaperLoad"
         />

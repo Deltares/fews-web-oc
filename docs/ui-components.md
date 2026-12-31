@@ -101,8 +101,8 @@ theme, density, shape and preset for the whole page.
   an `axeInEveryCombination` call when it is interactive.
 - Use `analyze` or `expectNoViolations` from `tests/components/axe.ts` in
   other specs. It waits for overlay animations and ignores the known issues
-  listed there: the contrast of some coloured text (a design decision that is
-  still open) and a false positive of axe for expanded tree items. Do not add
+  listed there: the contrast of one colour of the chip stories and a false
+  positive of axe for expanded tree items. Do not add
   to that list to make a new test pass; fix the component.
 - Run them with `npm run test:component:ui`, or only the accessibility tests
   with `npm run test:component:a11y`. In CI they only run for pull requests

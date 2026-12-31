@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import {
   buildType,
   initializeModuleFederation,
@@ -11,6 +11,7 @@ import {
   nodeHasMF,
   topologyNodeIsVisible,
 } from '../../../src/lib/topology/nodes'
+import { loadLocale } from '../../../src/plugins/i18n'
 
 vi.mock(
   '@weboc/module-federation',
@@ -20,6 +21,8 @@ vi.mock('vue', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue')>()),
   inject: vi.fn(() => null),
 }))
+
+beforeAll(() => loadLocale('en-GB'))
 
 afterEach(() => {
   vi.restoreAllMocks()

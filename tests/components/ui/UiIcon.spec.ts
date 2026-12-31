@@ -109,7 +109,7 @@ test('draws in the text colour', async ({ mount }) => {
     ])
     expect(glyphColor).toBe(textColor)
     expect(glyphColor).toBe(
-      theme === 'light' ? 'rgb(176, 0, 32)' : 'rgb(207, 102, 121)',
+      theme === 'light' ? 'rgb(176, 0, 32)' : 'rgb(214, 115, 133)',
     )
   }
 })
@@ -119,7 +119,7 @@ test('maps colours to the theme tokens', async ({ mount }) => {
   const colour = (caption: string) =>
     icon(component, caption).evaluate((el) => getComputedStyle(el).color)
   expect(await colour('primary')).toBe('rgb(33, 150, 243)')
-  expect(await colour('error')).toBe('rgb(207, 102, 121)')
+  expect(await colour('error')).toBe('rgb(214, 115, 133)')
   expect(await colour('muted')).toBe('rgba(255, 255, 255, 0.7)')
 })
 

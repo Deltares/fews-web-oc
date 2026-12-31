@@ -356,7 +356,7 @@ function onAction(event: CustomEvent<SsdActionEventPayload>): void {
     default:
       alertsStore.addAlert({
         type: 'error',
-        message: `Action '${result.type}' not supported yet.`,
+        message: t('ssd.actionNotSupported', { type: result.type }),
       })
   }
 }

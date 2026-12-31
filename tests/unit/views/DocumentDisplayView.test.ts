@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
+import { i18n } from '@/plugins/i18n'
 import DocumentDisplayView from '@/views/DocumentDisplayView.vue'
 
 const documentDisplay = shallowRef({ id: 'a', type: 'report', days: 1 })
@@ -21,7 +22,7 @@ vi.mock('@/views/ProductReportView.vue', () => ({
 
 test('starts a new report page for another display only', async () => {
   const app = createApp(() => h(DocumentDisplayView))
-  app.mount(document.createElement('div'))
+  app.use(i18n).mount(document.createElement('div'))
   documentDisplay.value = { id: 'a', type: 'report', days: 2 }
   await nextTick()
   expect(setups).toHaveBeenCalledTimes(1)

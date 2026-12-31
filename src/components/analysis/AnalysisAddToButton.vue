@@ -1,7 +1,7 @@
 <template>
   <AnalysisAddButton
     :disabled="numberOfNewCharts === 0"
-    title="Create new charts"
+    :title="t('analysis.createCharts')"
     :loading="loadingNewCharts"
     class="tw:mr-2"
     @click="emit('addToChart')"
@@ -14,7 +14,7 @@
     >
       <UiProgressCircular v-if="loadingAddToChart" indeterminate />
       <UiIcon v-else name="mdi-playlist-plus" />
-      Add to chart
+      {{ t('analysis.addToChart') }}
     </UiMenuTrigger>
     <UiMenuContent>
       <UiMenuItem
@@ -31,6 +31,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiProgressCircular from '@/components/ui/progress/UiProgressCircular.vue'
 import UiMenuTrigger from '@/components/ui/menu/UiMenuTrigger.vue'
 import UiMenuItem from '@/components/ui/menu/UiMenuItem.vue'
@@ -54,6 +55,7 @@ interface Emits {
   addToChart: [chart?: Chart]
 }
 const emit = defineEmits<Emits>()
+const { t } = useI18n()
 
 const filterCharts = computed(() => {
   if (props.filters.length === 0) return []

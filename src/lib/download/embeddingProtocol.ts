@@ -2,8 +2,14 @@ export type EmbeddingRequest =
   | { type: 'init'; requestId: string }
   | { type: 'embed'; requestId: string; texts: string[] }
 
+/** A status as a message key: the worker has no translations */
+export interface StatusText {
+  key: string
+  params?: Record<string, string | number>
+}
+
 export type EmbeddingReply =
-  | { type: 'progress'; requestId: string; message: string }
+  | { type: 'progress'; requestId: string; status: StatusText }
   | { type: 'ready'; requestId: string }
   | { type: 'embedded'; requestId: string; vectors: Float32Array[] }
   | { type: 'error'; requestId: string; message: string }

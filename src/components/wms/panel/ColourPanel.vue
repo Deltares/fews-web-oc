@@ -42,7 +42,7 @@
     >
       <UiTextField
         v-model="minText"
-        label="Min"
+        :label="t('wms.scaleMin')"
         inputmode="decimal"
         :errors="minErrors"
         class="tw:min-w-0 tw:flex-1"
@@ -51,7 +51,7 @@
       />
       <UiTextField
         v-model="maxText"
-        label="Max"
+        :label="t('wms.scaleMax')"
         inputmode="decimal"
         :errors="maxErrors"
         class="tw:min-w-0 tw:flex-1"
@@ -125,17 +125,17 @@ const enteredMin = computed(() => toNumber(minText.value))
 const enteredMax = computed(() => toNumber(maxText.value))
 
 const minErrors = computed(() => {
-  if (enteredMin.value === undefined) return ['Field is required']
+  if (enteredMin.value === undefined) return [t('wms.fieldRequired')]
   if (enteredMax.value !== undefined && enteredMin.value >= enteredMax.value) {
-    return ['Value must be smaller than max']
+    return [t('wms.smallerThanMax')]
   }
   return []
 })
 
 const maxErrors = computed(() => {
-  if (enteredMax.value === undefined) return ['Field is required']
+  if (enteredMax.value === undefined) return [t('wms.fieldRequired')]
   if (enteredMin.value !== undefined && enteredMax.value <= enteredMin.value) {
-    return ['Value must be bigger than min']
+    return [t('wms.biggerThanMin')]
   }
   return []
 })

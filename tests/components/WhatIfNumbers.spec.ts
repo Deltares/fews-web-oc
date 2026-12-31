@@ -52,6 +52,11 @@ async function mockWebservice(page: Page) {
   return posted
 }
 
+const submitLabel: Record<string, string> = {
+  'en-GB': 'Submit',
+  de: 'Absenden',
+}
+
 for (const { locale, right, wrong, message } of [
   {
     locale: 'en-GB',
@@ -75,7 +80,7 @@ for (const { locale, right, wrong, message } of [
       locale,
     })
     const level = component.getByRole('textbox', { name: 'Level*' })
-    const submit = component.getByRole('button', { name: 'Submit' })
+    const submit = component.getByRole('button', { name: submitLabel[locale] })
     await expect(level).toHaveValue(locale === 'de' ? '2,5' : '2.5')
     await expect(submit).toBeEnabled()
 
@@ -147,7 +152,7 @@ for (const locale of ['en-GB', 'de']) {
     await expect(members).toHaveValue('4000')
     await expect(level).toHaveValue(locale === 'de' ? '7,5' : '7.5')
 
-    await component.getByRole('button', { name: 'Submit' }).click()
+    await component.getByRole('button', { name: submitLabel[locale] }).click()
     await expect.poll(() => posted.length).toBe(1)
     const sent = String(posted[0].text)
     expect(sent).toMatch(/"?level"?[^,}]*[:=]"?7\.5\b/)

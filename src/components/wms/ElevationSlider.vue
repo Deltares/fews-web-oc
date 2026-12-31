@@ -3,7 +3,7 @@
     <div class="tw:relative" @keydown.capture="onSliderKeydown">
       <UiSlider
         orientation="vertical"
-        aria-label="Elevation"
+        :aria-label="t('wms.elevation')"
         :model-value="sliderModelValue"
         :max="sliderMax"
         :min="sliderMin"
@@ -27,9 +27,9 @@
             v-if="isEditing"
             ref="tooltipInput"
             v-model="editValue"
-            label="Elevation"
-            increment-label="Increase elevation"
-            decrement-label="Decrease elevation"
+            :label="t('wms.elevation')"
+            :increment-label="t('wms.increaseElevation')"
+            :decrement-label="t('wms.decreaseElevation')"
             @step="stepEditValue"
             @blur="onEditBlur"
             @keydown.stop="onKeydown"
@@ -54,10 +54,13 @@
 <script setup lang="ts">
 import UiSlider from '@/components/ui/field/UiSlider.vue'
 import { computed, nextTick, ref, watch, watchEffect } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { scaleLinear } from 'd3-scale'
 import { clamp, floatPrecision } from '@/lib/utils/math'
 import NumberStepperField from '@/components/general/NumberStepperField.vue'
 import '@/assets/slider.css'
+
+const { t } = useI18n()
 
 interface Props {
   modelValue?: number

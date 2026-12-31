@@ -4,7 +4,7 @@
       v-model="selectedFunction"
       class="tw:h-full"
       align="center"
-      label="Analysis workflows"
+      :label="t('analysis.workflows')"
       :items="tabs"
     >
       <UiTabPanel
@@ -28,6 +28,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiTabs from '@/components/ui/tabs/UiTabs.vue'
 import UiTabPanel from '@/components/ui/tabs/UiTabPanel.vue'
 import AnalysisWorkflow from '@/components/analysis/workflows/AnalysisWorkflow.vue'
@@ -40,6 +41,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 const emit = defineEmits<CollectionEmits>()
 

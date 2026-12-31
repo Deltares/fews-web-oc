@@ -11,7 +11,7 @@
           variant="tonal"
           class="tw:m-4"
         >
-          Unfortunately, you do not have access
+          {{ t('about.noAccess') }}
           <UiIcon name="mdi-emoticon-sad-outline" size="1.5em" />
         </UiAlert>
 
@@ -61,7 +61,7 @@
                 v-if="webServiceVersion.buildType === 'development'"
                 prepend-icon="mdi-source-branch"
               >
-                development
+                {{ t('about.development') }}
               </UiChip>
             </div>
           </div>

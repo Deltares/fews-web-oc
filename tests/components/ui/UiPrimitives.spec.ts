@@ -452,7 +452,7 @@ test.describe('UiAlert', () => {
   test('has the colour of its type in both themes', async ({ mount }) => {
     for (const [theme, error, onError] of [
       ['light', 'rgb(176, 0, 32)', 'rgb(255, 255, 255)'],
-      ['dark', 'rgb(207, 102, 121)', 'rgb(0, 0, 0)'],
+      ['dark', 'rgb(214, 115, 133)', 'rgb(0, 0, 0)'],
     ]) {
       const component = await mount('ui/alert/UiAlert/Alerts', { theme })
       const filled = component.getByTestId('filled-error')
@@ -514,7 +514,7 @@ test.describe('Colour contrast of chips and alerts', () => {
       theme: 'dark',
       primary: 'rgb(33, 150, 243)',
       onPrimary: 'rgb(0, 0, 0)',
-      error: 'rgb(207, 102, 121)',
+      error: 'rgb(214, 115, 133)',
       onError: 'rgb(0, 0, 0)',
     },
   ]) {

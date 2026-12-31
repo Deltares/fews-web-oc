@@ -5,6 +5,7 @@ import { createI18n } from 'vue-i18n'
 import { createAgent } from '@ui-sdk/vue/agent'
 import WhatIfScenarioSelect from '@/components/tasksdisplay/WhatIfScenarioSelect.vue'
 import type { RelativePeriod } from '@/lib/period'
+import en from '@/locales/en.json'
 import PeriodFilterControl from '@/components/tasks/PeriodFilterControl.vue'
 
 vi.mock('@/services/application-config', () => ({
@@ -79,9 +80,7 @@ function mount() {
     createI18n({
       legacy: false,
       locale: 'en',
-      messages: {
-        en: { periodFilter: { all: 'All', last: 'Last {duration}' } },
-      },
+      messages: { en },
     }),
   )
   app.mount(document.body.appendChild(document.createElement('div')))

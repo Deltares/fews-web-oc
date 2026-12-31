@@ -64,7 +64,7 @@ const taskRunColorsStore = useTaskRunColorsStore()
 const { getWorkflowName, getWhatIfName } = useRunName()
 
 const workflowName = computed(() =>
-  item ? getWorkflowName(item) : 'Unknown task',
+  item ? getWorkflowName(item) : t('wms.unknownTask'),
 )
 
 /** T0, and as in the panel what sets the run apart from others */

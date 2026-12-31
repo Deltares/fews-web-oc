@@ -74,6 +74,12 @@ const props = withDefaults(
     /** One tab stop, arrow keys between the rows */
     nav?: boolean
     ariaLabel?: string
+    /**
+     * When the items change, the row in view with the highest rank stays at its
+     * place, the first one of those with the same rank. With 0 for all, or
+     * without this, the list stays where it was scrolled to. Needs `itemKey`.
+     */
+    placeRank?: (item: T, isAtTop: boolean) => number
   }>(),
   {
     itemKey: undefined,
@@ -84,6 +90,7 @@ const props = withDefaults(
     list: true,
     nav: false,
     ariaLabel: undefined,
+    placeRank: undefined,
   },
 )
 
@@ -130,6 +137,8 @@ const {
   keep: () => (props.nav ? [tabStop.value] : []),
   onEnd: () => emit('end'),
   deps: () => props.items,
+  placeRank: (index, isAtTop) =>
+    props.placeRank?.(props.items[index], isAtTop) ?? 0,
 })
 
 const scrollerStyle = computed<StyleValue>(() => ({

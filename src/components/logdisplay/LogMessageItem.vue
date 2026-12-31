@@ -17,7 +17,7 @@
       <template #title>
         <div class="tw:flex tw:items-center tw:gap-2">
           <span class="tw:text-sm tw:text-(--ui-muted)">
-            {{ logToUser(log, userName) }}
+            {{ logToUser(log, userName, t) }}
           </span>
           <span class="tw:text-sm tw:text-(--ui-muted)">
             {{ toHumanReadableTime(log.entryTime) }}
@@ -34,24 +34,28 @@
               v-if="!isAcknowledged"
               @select="emit('acknowledgeLog', log)"
             >
-              <UiIcon name="mdi-check" />Acknowledge message
+              <UiIcon name="mdi-check" />{{
+                t('logDisplay.acknowledgeMessage')
+              }}
             </UiMenuItem>
             <UiMenuItem v-else @select="emit('unacknowledgeLog', log)">
-              <UiIcon name="mdi-undo" />Remove acknowledgement
+              <UiIcon name="mdi-undo" />{{
+                t('logDisplay.removeAcknowledgement')
+              }}
             </UiMenuItem>
             <template v-if="canEdit">
               <UiMenuItem @select="toggleEditing">
-                <UiIcon name="mdi-pencil" />Edit message
+                <UiIcon name="mdi-pencil" />{{ t('logDisplay.editMessage') }}
               </UiMenuItem>
               <UiMenuItem @select="isDeleteDialogOpen = true">
-                <UiIcon name="mdi-delete" />Delete message
+                <UiIcon name="mdi-delete" />{{ t('logDisplay.deleteMessage') }}
               </UiMenuItem>
             </template>
           </LogActionsMenu>
           <UiIconButton
             v-if="!isEditing && isAcknowledged"
             size="sm"
-            label="Remove acknowledgement"
+            :label="t('logDisplay.removeAcknowledgement')"
             icon="mdi-check"
             @click="emit('unacknowledgeLog', log)"
           />
@@ -64,7 +68,7 @@
         :note-group="noteGroup"
         :initial-text="log.text"
         :initial-log-level="editedLogLevel"
-        save-button-label="Save changes"
+        :save-button-label="t('logDisplay.saveChanges')"
         @save="saveEdit"
         @discard="toggleEditing"
       />
@@ -91,7 +95,7 @@
           size="1.25em"
           :color="logToColor(log)"
           :label="levelToTitle(logToLevel(log), t)"
-          :style="isAcknowledged ? { opacity: 0.38 } : undefined"
+          :style="isAcknowledged ? { opacity: 0.75 } : undefined"
         />
       </template>
     </UiCard>

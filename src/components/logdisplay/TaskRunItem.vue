@@ -66,7 +66,7 @@
               v-bind="triggerProps"
               class="tw:shrink-0"
               :icon="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
-              :label="title ?? 'Task run'"
+              :label="title ?? t('logDisplay.taskRun')"
               @click.stop
             />
           </template>
@@ -109,7 +109,7 @@ import {
   logLevelToPiLogLevel,
   manualLogLevels,
 } from '@/lib/log'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   toDateAbsDifferenceString,
@@ -120,9 +120,9 @@ import {
 } from '@/lib/date'
 import { toDisplayDateTime } from '@/lib/date/timeZone'
 import {
-  convertTaskStatusToString,
   getColorForTaskStatus,
   getIconForTaskStatus,
+  getTaskStatusLabelKey,
   isTaskStatus,
   type TaskRun,
 } from '@/lib/taskruns'
@@ -137,7 +137,7 @@ interface Props {
 const props = defineProps<Props>()
 const { t } = useI18n()
 
-const expanded = ref(false)
+const expanded = defineModel<boolean>('expanded', { default: false })
 
 const fullEntryTime = computed(() => toHumanReadableDateTime(props.entryTime))
 const fullTimeZero = computed(() =>
@@ -176,15 +176,15 @@ const tableData = computed(() => {
     {
       columns: [
         {
-          header: 'User',
-          value: props.taskRun?.userId ?? 'No user',
+          header: t('workflow.user'),
+          value: props.taskRun?.userId ?? t('workflow.noUser'),
         },
         {
-          header: 'Task run ID',
+          header: t('workflow.taskRunId'),
           value: props.taskRun?.taskRunId,
         },
         {
-          header: 'FSS ID',
+          header: t('logDisplay.fssId'),
           value: props.taskRun?.fssId,
         },
       ],
@@ -200,7 +200,7 @@ const tableData = computed(() => {
     {
       columns: [
         {
-          header: `Output time span`,
+          header: t('workflow.outputTimeSpan'),
           subHeader: toDateAbsDifferenceString(outputStart, outputEnd),
           value: toDateRangeString(outputStart, outputEnd),
         },
@@ -209,7 +209,7 @@ const tableData = computed(() => {
     {
       columns: [
         {
-          header: 'Task duration',
+          header: t('workflow.taskDuration'),
           subHeader: toDateAbsDifferenceString(
             props.taskRun?.dispatchTimestamp,
             props.taskRun?.completionTimestamp,
@@ -232,8 +232,8 @@ function getIconForStatus(status: string | undefined) {
 
 function getStringForStatus(status: string | undefined) {
   return status && isTaskStatus(status)
-    ? convertTaskStatusToString(status)
-    : 'Unknown status'
+    ? t(getTaskStatusLabelKey(status))
+    : t('logDisplay.unknownStatus')
 }
 
 function getColorForStatus(status: string | undefined) {

@@ -1,7 +1,7 @@
 <template>
   <UiTable
     :table="table"
-    aria-label="Import and export status"
+    :aria-label="t('importExportStatus.tableLabel')"
     :marks-room="hasMarks"
   >
     <template #marks="{ headerHeight, list }">
@@ -12,6 +12,9 @@
         :list="list"
         :inset="headerHeight"
       />
+    </template>
+    <template #cell-statusType="{ row }">
+      {{ t(`importExportStatus.typeOf.${row.statusType}`) }}
     </template>
     <template #cell-lastSuccessfulTime="{ row }">
       <UiChip :color="row.lastSuccessfulTimeBackgroundColor" variant="filled">{{
@@ -27,7 +30,7 @@
     </template>
     <template #footer>
       <UiSelect
-        aria-label="Rows per page"
+        :aria-label="t('importExportStatus.rowsPerPage')"
         :items="
           [100, 200, 300].map((n) => ({ label: String(n), value: String(n) }))
         "
@@ -35,7 +38,7 @@
         @update:model-value="table.setPageSize(Number($event))"
       />
       <UiIconButton
-        label="Previous page"
+        :label="t('common.previousPage')"
         icon="mdi-chevron-left"
         :disabled="!table.getCanPreviousPage()"
         @click="table.previousPage()"
@@ -43,7 +46,7 @@
       {{ table.atoms.pagination.get().pageIndex + 1 }} /
       {{ Math.max(1, table.getPageCount()) }}
       <UiIconButton
-        label="Next page"
+        :label="t('common.nextPage')"
         icon="mdi-chevron-right"
         :disabled="!table.getCanNextPage()"
         @click="table.nextPage()"
@@ -83,15 +86,27 @@ const table = useTable<typeof features, ImportExportStatusItem>({
   features,
   data: statusItems,
   initialState: { pagination: { pageIndex: 0, pageSize: 100 } },
-  columns: [
-    { header: 'Type', accessorKey: 'statusType' },
-    { header: 'Source', accessorKey: 'dataFeed' },
-    { header: 'Directory', accessorKey: 'directory' },
-    { header: 'Last successful time', accessorKey: 'lastSuccessfulTime' },
-    { header: 'Last file', accessorKey: 'lastSuccessfulFile' },
-    { header: 'Files successful', accessorKey: 'filesSuccessfulCount' },
-    { header: 'Failed files', accessorKey: 'filesFailedCount' },
-  ],
+  columns: computed(() => [
+    { header: t('importExportStatus.type'), accessorKey: 'statusType' },
+    { header: t('importExportStatus.source'), accessorKey: 'dataFeed' },
+    { header: t('importExportStatus.directory'), accessorKey: 'directory' },
+    {
+      header: t('importExportStatus.lastSuccessfulTime'),
+      accessorKey: 'lastSuccessfulTime',
+    },
+    {
+      header: t('importExportStatus.lastFile'),
+      accessorKey: 'lastSuccessfulFile',
+    },
+    {
+      header: t('importExportStatus.filesSuccessful'),
+      accessorKey: 'filesSuccessfulCount',
+    },
+    {
+      header: t('importExportStatus.failedFiles'),
+      accessorKey: 'filesFailedCount',
+    },
+  ]),
 })
 // Of the page that is shown, in its order
 const sections = useStatusSections(

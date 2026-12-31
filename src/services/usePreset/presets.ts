@@ -358,7 +358,8 @@ const fluent: PresetDefinition = {
     'table-editor-focus-bg': 'var(--ui-surface)',
     secondary: '#adadad',
     'on-secondary': '#000000',
-    error: '#dc626d',
+    // Lighter than #dc626d of Fluent, for 4.5:1 as text
+    error: '#e37d80',
     'on-error': '#000000',
     warning: '#faa06b',
     'on-warning': '#000000',

@@ -38,6 +38,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import ProductViewer from '@/components/products/ProductViewer.vue'
 import { sortProducts } from '@/components/products/productTools'
@@ -66,6 +67,7 @@ interface Props {
 const { showAllVersions = false, config } = defineProps<Props>()
 
 const viewer = useTemplateRef('viewer')
+const { t } = useI18n()
 
 const viewPeriod = computed(() =>
   config?.relativeViewPeriod
@@ -118,7 +120,7 @@ function showSaved(relativePathMetaDataFile: string) {
 
 function productLabel(product: ProductMetaDataType) {
   const time = formatDisplayDateOrText(product.timeZero, 'dateTime')
-  return `${time} · Version ${product.version}`
+  return t('products.version', { time, version: product.version })
 }
 
 function placeholderState(isProductLoading: boolean): ReportViewStatus {

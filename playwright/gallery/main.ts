@@ -77,6 +77,9 @@ let app: App | undefined
   }
 }
 
+// For tests of another language, also with the screen already open
+;(window as any).setLanguage = (locale: string) => setI18nLanguage(i18n, locale)
+
 ;(window as any).unmount = async () => {
   app?.unmount()
   app = undefined

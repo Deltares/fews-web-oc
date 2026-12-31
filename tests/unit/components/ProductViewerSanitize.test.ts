@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { createPinia } from 'pinia'
-import { afterEach, expect, test, vi } from 'vite-plus/test'
+import { afterEach, beforeAll, expect, test, vi } from 'vite-plus/test'
 import { createApp, h, ref } from 'vue'
 import ProductViewer from '@/components/products/ProductViewer.vue'
-import { i18n } from '@/plugins/i18n'
+import { i18n, loadLocale } from '@/plugins/i18n'
 
 vi.mock('@/services/application-config', () => ({
   configManager: { get: () => 'https://fews.test/' },
@@ -23,6 +23,8 @@ vi.mock('@/components/reports/EditReport.vue', () => ({
     },
   },
 }))
+
+beforeAll(() => loadLocale('en-GB'))
 
 let unmount = () => {}
 afterEach(() => {

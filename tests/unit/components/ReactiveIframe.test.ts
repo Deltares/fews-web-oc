@@ -1,7 +1,17 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
+import {
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vite-plus/test'
 import { createApp, h, nextTick, ref } from 'vue'
 import ReactiveIframe from '@/components/products/ReactiveIframe.vue'
+import { i18n, loadLocale } from '@/plugins/i18n'
+
+beforeAll(() => loadLocale('en-GB'))
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -13,6 +23,7 @@ function mountFrame(src = ref('blob:report-1')) {
   const app = createApp({
     render: () => h(ReactiveIframe, { src: src.value }),
   })
+  app.use(i18n)
   app.mount(root)
   const iframe = root.querySelector('iframe')!
   const ownWindow = {} as Window
@@ -50,6 +61,7 @@ describe('ReactiveIframe', () => {
       render: () =>
         h(ReactiveIframe, { src: 'blob:report-1', title: title.value }),
     })
+    app.use(i18n)
     app.mount(root)
 
     const iframe = root.querySelector('iframe')!
@@ -69,6 +81,7 @@ describe('ReactiveIframe', () => {
     const app = createApp({
       render: () => h(ReactiveIframe, { src: src.value }),
     })
+    app.use(i18n)
     app.mount(root)
 
     const iframe = root.querySelector('iframe')!
@@ -185,6 +198,7 @@ describe('ReactiveIframe', () => {
     const app = createApp({
       render: () => h(ReactiveIframe, { src: 'blob:report-1' }),
     })
+    app.use(i18n)
     app.mount(root)
 
     const iframe = root.querySelector('iframe')!

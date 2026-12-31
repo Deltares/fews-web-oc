@@ -254,14 +254,12 @@ function onSelectLocationIds(ids: string[]) {
 function formatLocationsText(locations: Location[]) {
   if (!locations.length) return
   if (locations.length > 1) {
-    return (
-      locations
-        .slice(0, 1)
-        .map((l) => l.shortName)
-        .join(', ') + ` + ${locations.length - 1} more`
-    )
+    return t('search.locationAndMore', {
+      name: locations[0].shortName,
+      count: locations.length - 1,
+    })
   }
-  return locations.map((l) => l.shortName).join(', ')
+  return locations[0].shortName
 }
 </script>
 
