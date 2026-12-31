@@ -13,6 +13,8 @@ import {
   watch,
   watchEffect,
   computed,
+  vShow,
+  withDirectives,
 } from 'vue'
 import TimeSeriesChartBrushV5 from './TimeSeriesChartBrushV5.vue'
 import TimeSeriesChartV5 from './TimeSeriesChartV5.vue'
@@ -1020,6 +1022,112 @@ export const LiveStates = defineComponent({
           ),
         ),
       ])
+  },
+})
+
+interface ChangingChart {
+  /** Which series the first chart has */
+  names: 'first' | 'other' | 'both'
+  maximized?: 'first' | 'second'
+  /** In pixels */
+  width: number
+  density: FrameProps['density']
+  locale: string
+}
+
+declare global {
+  interface Window {
+    changeChart?: (change: Partial<ChangingChart>) => void
+  }
+}
+
+/**
+ * Two charts, of which a test changes the series of the first one, as in the
+ * analysis display. The legend of the others needs more rows.
+ */
+export const ChangingSeries = defineComponent({
+  setup() {
+    setDisplayTimeZone('UTC')
+    provideHostWebserviceContext({
+      getBaseUrl: () => `${location.origin}/story-fews`,
+      getAuthorizationHeaders: () => Promise.resolve(new Headers()),
+    })
+    provideHostRefreshContext({ systemTick: ref(undefined) })
+    const settings = getDefaultSettings().charts.timeSeriesChart
+    settings.legend.placement = 'above chart'
+    const chart = ref<ChangingChart>({
+      names: 'first',
+      width: 900,
+      density: 'compact',
+      locale: 'en-GB',
+    })
+    window.changeChart = (change) => Object.assign(chart.value, change)
+    watch(
+      () => chart.value.locale,
+      (locale) => void setI18nLanguage(i18n, locale),
+      { immediate: true },
+    )
+    const createLevel = (id: string) => ({
+      ...levelChart(id).series[0],
+      name: id === 'first' ? 'First level' : `Added place ${id.slice(6)} level`,
+    })
+    const added = Array.from({ length: 12 }, (_, index) => `added-${index}`)
+    const configs = computed(() => {
+      const { names } = chart.value
+      const keys = [
+        ...(names === 'other' ? [] : ['first']),
+        ...(names === 'first' ? [] : added),
+      ]
+      return [
+        { ...levelChart('first'), series: keys.map(createLevel) },
+        levelChart('second'),
+      ]
+    })
+    const requests = computed(() =>
+      configs.value.flatMap(({ series }) =>
+        series.map(({ id }) => ({
+          key: id,
+          request: `timeseries?locationIds=${id}`,
+        })),
+      ),
+    )
+    const [startTime, endTime] = statePeriod
+    const { series, loadStatus } = useTimeSeries(requests, () => ({
+      startTime,
+      endTime,
+    }))
+
+    return () => {
+      const { density, width, maximized } = chart.value
+      return frame({ density }, () =>
+        h(
+          'div',
+          {
+            style: {
+              height: '700px',
+              width: `${width}px`,
+              display: 'flex',
+              flexDirection: 'column',
+              containerType: 'size',
+            },
+          },
+          configs.value.map((config) =>
+            withDirectives(
+              h(TimeSeriesChartV5, {
+                key: config.id,
+                config,
+                series: series.value,
+                settings,
+                loadStatus: loadStatus.value,
+                canMaximize: true,
+                maximized: maximized === config.id,
+              }),
+              [[vShow, !maximized || maximized === config.id]],
+            ),
+          ),
+        ),
+      )
+    }
   },
 })
 

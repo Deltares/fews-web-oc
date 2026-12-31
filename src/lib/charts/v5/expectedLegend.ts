@@ -49,13 +49,16 @@ export function getExpectedLegend(
 
 /** An answer can have several series: of the members or places in a grid */
 export function hasSeries(
-  { dataResources }: ChartSeries,
+  { type, dataResources }: ChartSeries,
   series: Record<string, Series>,
 ): boolean {
   const ids = Object.keys(series)
-  return dataResources.some(
-    (key) => key in series || ids.some((id) => id.startsWith(`${key}[`)),
-  )
+  const isThere = (key: string) =>
+    key in series || ids.some((id) => id.startsWith(`${key}[`))
+  // The plot draws an area between two series only with both
+  return type === 'area'
+    ? dataResources.every(isThere)
+    : dataResources.some(isThere)
 }
 
 const createEntry = (id: string, label: string): LegendEntry => ({

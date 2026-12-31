@@ -82,4 +82,11 @@ describe('hasSeries', () => {
   ])('knows %s', (_, id, expected) => {
     expect(hasSeries(item, { [id]: {} as Series })).toBe(expected)
   })
+
+  it('needs both series of an area between them', () => {
+    const area = series('range', { type: 'area', dataResources: ['a', 'b'] })
+    const one = {} as Series
+    expect(hasSeries(area, { a: one })).toBe(false)
+    expect(hasSeries(area, { a: one, b: one })).toBe(true)
+  })
 })

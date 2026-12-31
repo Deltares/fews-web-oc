@@ -966,6 +966,8 @@ watch(
   ],
   ([series, isLoading, isComplete], _before, onCleanup) => {
     if (series === seriesWithLegend.value) return
+    // Not those of before either, when the chart gets them back
+    seriesWithLegend.value = undefined
     if (isLoading) {
       keepsLegendRoom.value = true
       return
@@ -987,7 +989,8 @@ watch(
 )
 /** Until all series are there; the legend of the first ones is smaller */
 const expectedLegend = computed(() => {
-  if (!keepsLegendRoom.value || message.value || isLegendOverlay.value) {
+  // Also below a message over the plot: that chart keeps its legend
+  if (!keepsLegendRoom.value || replacesPlot.value || isLegendOverlay.value) {
     return undefined
   }
   const { items, title } = configuredLegend.value
