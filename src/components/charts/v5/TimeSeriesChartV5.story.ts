@@ -1027,7 +1027,7 @@ export const LiveStates = defineComponent({
 
 interface ChangingChart {
   /** Which series the first chart has */
-  names: 'first' | 'other' | 'both'
+  names: 'first' | 'other' | 'both' | string[]
   maximized?: 'first' | 'second'
   /** In pixels */
   width: number
@@ -1067,17 +1067,23 @@ export const ChangingSeries = defineComponent({
       (locale) => void setI18nLanguage(i18n, locale),
       { immediate: true },
     )
+    const nameOf = (id: string) => {
+      if (id === 'first') return 'First level'
+      return id.startsWith('added') ? `Added place ${id.slice(6)} level` : id
+    }
     const createLevel = (id: string) => ({
       ...levelChart(id).series[0],
-      name: id === 'first' ? 'First level' : `Added place ${id.slice(6)} level`,
+      name: nameOf(id),
     })
     const added = Array.from({ length: 12 }, (_, index) => `added-${index}`)
     const configs = computed(() => {
       const { names } = chart.value
-      const keys = [
-        ...(names === 'other' ? [] : ['first']),
-        ...(names === 'first' ? [] : added),
-      ]
+      const keys = Array.isArray(names)
+        ? names
+        : [
+            ...(names === 'other' ? [] : ['first']),
+            ...(names === 'first' ? [] : added),
+          ]
       return [
         { ...levelChart('first'), series: keys.map(createLevel) },
         levelChart('second'),

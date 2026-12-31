@@ -270,3 +270,45 @@ test.describe('the room is given back', () => {
     })
   }
 })
+
+for (const width of [900, 500]) {
+  test(`the legend is not over the plot while a series is added, ${width} px`, async ({
+    mount,
+    page,
+  }) => {
+    await page.route('**/story-fews/**', async (route) => {
+      // This one does not answer
+      if (route.request().url().includes('silent')) return
+      await answerLevels(route)
+    })
+    await mount(chartStory)
+    // A title and rows; with the other name there is no title
+    const names = Array.from({ length: 12 }, (_, i) => `Level Station ${i}`)
+    await page.evaluate((value) => window.changeChart!(value), { names, width })
+    const chart = page.locator('.chart-v5').first()
+    await expect(chart.locator('.chart-legend-title')).toContainText('Level')
+    const before = await settledPlot(page)
+    /** How far the shown entries are over the plot */
+    const getOverlap = () =>
+      chart.evaluate((el) => {
+        const plot = el.querySelector('.chart-container')!
+        const entries = [...el.querySelectorAll('.chart-legend button')]
+        const bottoms = entries.map((it) => it.getBoundingClientRect().bottom)
+        return Math.max(...bottoms) - plot.getBoundingClientRect().top
+      })
+    expect(await getOverlap()).toBeLessThanOrEqual(0)
+
+    await page.evaluate(
+      (names) => window.changeChart!({ names }),
+      [...names, 'silent'],
+    )
+    const room = chart.locator('[data-legend-room]')
+    await expect(room).toHaveCount(1)
+    await page.waitForTimeout(300)
+    await expect(chart.locator('.chart-legend-title')).toContainText('Level')
+    expect(await getOverlap()).toBeLessThanOrEqual(0)
+
+    await page.evaluate((names) => window.changeChart!({ names }), names)
+    expect(await settledPlot(page)).toBe(before)
+  })
+}

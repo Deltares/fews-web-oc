@@ -56,6 +56,8 @@
       <!-- Only its room, so the charts below do not move when it is there -->
       <ChartLegendV5
         v-if="expectedLegend"
+        class="tw:box-border"
+        :style="{ minHeight: `${formerLegendHeight}px` }"
         room-only
         data-legend-room
         :legend="expectedLegend"
@@ -956,6 +958,8 @@ const INCOMPLETE_LEGEND_DELAY = 1000
 const seriesWithLegend = ref<string>()
 /** Not when the series are there at once */
 const keepsLegendRoom = ref(false)
+/** Of the series before, whose legend is still shown while the others load */
+const formerLegendHeight = ref(0)
 watch(
   [
     () => JSON.stringify(props.config.series.map(getLabel)),
@@ -966,6 +970,9 @@ watch(
   ],
   ([series, isLoading, isComplete], _before, onCleanup) => {
     if (series === seriesWithLegend.value) return
+    if (seriesWithLegend.value !== undefined) {
+      formerLegendHeight.value = legendContainerHeight.value
+    }
     // Not those of before either, when the chart gets them back
     seriesWithLegend.value = undefined
     if (isLoading) {
