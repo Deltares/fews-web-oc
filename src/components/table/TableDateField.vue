@@ -13,19 +13,22 @@
       granularity="second"
       :hour-cycle="24"
       :readonly="readonly"
-      aria-label="Date for new row"
+      :aria-label="t('timeSeriesTable.newRowDate')"
     />
   </div>
 </template>
 
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { UiDateInput } from '@/components/ui/date-time'
 import {
   fromDisplayDateTimeInputValue,
   getDisplayTimeZone,
   toDisplayDateTimeInputValue,
 } from '@/lib/date/timeZone'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   date: Date

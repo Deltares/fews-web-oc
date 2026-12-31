@@ -2,7 +2,7 @@
   <UiNavigationDrawer
     v-model:open="drawer"
     tag="nav"
-    label="Main navigation"
+    :label="t('layout.mainNavigation')"
     :temporary="mode === 'hidden'"
     :width="320"
     rail-width="var(--ui-rail-width)"
@@ -22,8 +22,12 @@
 </template>
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { UiNavigationDrawer } from '@/components/ui/drawer'
 import type { NavigationMode } from './navigationMode'
+
+const { t } = useI18n()
+
 defineProps<{ mode: NavigationMode }>()
 const drawer = defineModel<boolean>({ required: true })
 const sidebarHost = useTemplateRef('sidebarHost')

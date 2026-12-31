@@ -4,17 +4,17 @@
       class="tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:gap-2 tw:p-2"
     >
       <UiChip variant="tonal" color="primary">
-        {{ activeCount }} in flight
+        {{ t('sharedRequests.inFlightCount', { count: activeCount }) }}
       </UiChip>
       <span class="tw:text-xs tw:text-muted">
-        {{ history.length }} / 100 recent
+        {{ t('sharedRequests.recent', { count: history.length, max: 100 }) }}
       </span>
       <UiSpacer />
       <UiIconButton
         icon="mdi-delete-sweep-outline"
         size="sm"
         variant="text"
-        label="Clear ended requests"
+        :label="t('sharedRequests.clearEnded')"
         :disabled="!hasEndedRequests"
         @click="clearEndedSharedRequestHistory"
       />
@@ -22,9 +22,11 @@
     <UiDivider />
     <section class="request-history-chart-section">
       <div class="tw:flex tw:items-center tw:justify-between tw:px-3 tw:pt-2">
-        <span class="tw:text-xs tw:font-medium">Request history</span>
+        <span class="tw:text-xs tw:font-medium">{{
+          t('sharedRequests.history')
+        }}</span>
         <span class="tw:text-xs tw:text-muted">
-          Data size: 1 unit/request (placeholder)
+          {{ t('sharedRequests.dataSize') }}
         </span>
       </div>
       <div ref="chartContainer" class="request-history-chart-container">
@@ -34,10 +36,10 @@
           class="request-history-chart"
           :viewBox="`0 0 ${chartWidth} ${chartHeight}`"
           role="img"
-          aria-label="Request history over time. Each request is shown as one placeholder unit."
+          :aria-label="t('sharedRequests.chartLabel')"
         />
         <p v-else class="tw:text-xs tw:text-muted tw:m-0 tw:px-3 tw:py-2">
-          No request history to chart.
+          {{ t('sharedRequests.noHistory') }}
         </p>
       </div>
     </section>
@@ -61,7 +63,11 @@
                 <UiChip
                   square
                   class="tw:shrink-0"
-                  :aria-label="`${getUrlMetadata(entry.key).query.length} query parameters`"
+                  :aria-label="
+                    t('sharedRequests.queryParameters', {
+                      count: getUrlMetadata(entry.key).query.length,
+                    })
+                  "
                 >
                   <UiIcon size="sm" name="mdi-filter-variant" />
                   {{ getUrlMetadata(entry.key).query.length || '' }}
@@ -70,39 +76,47 @@
               <div
                 class="shared-request-title__status tw:text-xs tw:text-muted"
               >
+                <span>{{ getStateText(entry) }}</span>
                 <span>{{
-                  entry.state === 'in-flight' ? 'In flight' : 'Ended'
+                  t('sharedRequests.elapsed', { duration: getDuration(entry) })
                 }}</span>
-                <span>{{ getDuration(entry) }} elapsed</span>
-                <span>
-                  {{ entry.subscriberCount }} active /
-                  {{ entry.peakSubscriberCount }} peak subscribers
-                </span>
+                <span>{{
+                  t('sharedRequests.subscriberCounts', {
+                    active: entry.subscriberCount,
+                    peak: entry.peakSubscriberCount,
+                  })
+                }}</span>
               </div>
             </div>
           </template>
 
           <section class="shared-request-section">
-            <h3 class="shared-request-section__title">Request</h3>
+            <h3 class="shared-request-section__title">
+              {{ t('sharedRequests.request') }}
+            </h3>
             <table class="shared-request-table tw:text-xs">
               <tbody>
                 <tr>
-                  <th>Method</th>
-                  <td>Not exposed by the shared request registry</td>
+                  <th>{{ t('sharedRequests.method') }}</th>
+                  <td>{{ t('sharedRequests.notExposed') }}</td>
                 </tr>
                 <tr>
-                  <th>Endpoint</th>
+                  <th>{{ t('sharedRequests.endpoint') }}</th>
                   <td>{{ getUrlMetadata(entry.key).path }}</td>
                 </tr>
                 <tr>
-                  <th>Started</th>
+                  <th>{{ t('sharedRequests.started') }}</th>
                   <td>{{ formatTimestamp(entry.startedAt) }}</td>
                 </tr>
                 <tr>
-                  <th>Subscribers</th>
+                  <th>{{ t('sharedRequests.subscribers') }}</th>
                   <td>
-                    {{ entry.subscriberCount }} active /
-                    {{ entry.peakSubscriberCount }} peak
+                    {{
+                      t('sharedRequests.subscriberCountsShort', {
+                        active: entry.subscriberCount,
+                        peak: entry.peakSubscriberCount,
+                      })
+                    }}
                   </td>
                 </tr>
               </tbody>
@@ -113,8 +127,8 @@
             >
               <thead>
                 <tr>
-                  <th>Query parameter</th>
-                  <th>Value</th>
+                  <th>{{ t('sharedRequests.queryParameter') }}</th>
+                  <th>{{ t('sharedRequests.value') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -131,26 +145,28 @@
             </table>
           </section>
           <section class="shared-request-section">
-            <h3 class="shared-request-section__title">Response</h3>
+            <h3 class="shared-request-section__title">
+              {{ t('sharedRequests.response') }}
+            </h3>
             <table class="shared-request-table tw:text-xs">
               <tbody>
                 <tr>
-                  <th>Lifecycle</th>
+                  <th>{{ t('sharedRequests.lifecycle') }}</th>
                   <td>
-                    {{ entry.state === 'in-flight' ? 'In flight' : 'Ended' }}
+                    {{ getStateText(entry) }}
                   </td>
                 </tr>
                 <tr v-if="entry.endedAt !== undefined">
-                  <th>Ended</th>
+                  <th>{{ t('sharedRequests.ended') }}</th>
                   <td>{{ formatTimestamp(entry.endedAt) }}</td>
                 </tr>
                 <tr>
-                  <th>Duration</th>
+                  <th>{{ t('sharedRequests.duration') }}</th>
                   <td>{{ getDuration(entry) }}</td>
                 </tr>
                 <tr>
-                  <th>Outcome / fields</th>
-                  <td>Not retained by the shared request registry</td>
+                  <th>{{ t('sharedRequests.outcome') }}</th>
+                  <td>{{ t('sharedRequests.notRetained') }}</td>
                 </tr>
               </tbody>
             </table>
@@ -158,7 +174,7 @@
         </UiExpansionPanel>
       </UiExpansionPanels>
       <div v-else class="tw:text-muted">
-        No shared requests have been observed in this session.
+        {{ t('sharedRequests.none') }}
       </div>
     </div>
   </div>
@@ -177,12 +193,16 @@ import { getDisplayTimeZone, toDisplayDateTime } from '@/lib/date/timeZone'
 import { toHumanReadableDateTime } from '@/lib/date'
 import { axisBottom, axisLeft, line, scaleLinear, scaleTime, select } from 'd3'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useResizeObserver } from '@vueuse/core'
+import { localeMessagesRevision } from '@/plugins/i18n'
 import {
   clearEndedSharedRequestHistory,
   sharedRequestHistory,
   type SharedRequestHistoryEntry,
 } from '@/services/useSharedRequestHistory'
+
+const { t, locale } = useI18n()
 
 const history = sharedRequestHistory
 // oxlint-disable-next-line weboc/no-computer-clock -- how long requests of this browser take
@@ -201,9 +221,18 @@ useResizeObserver(chartContainer, ([entry]) => {
   chartWidth.value = Math.floor(entry.contentRect.width)
 })
 
-watch([history, chartWidth, getDisplayTimeZone], drawRequestHistoryChart, {
-  flush: 'post',
-})
+watch(
+  [
+    history,
+    chartWidth,
+    getDisplayTimeZone,
+    locale,
+    // The texts of a language can come after the switch to it
+    localeMessagesRevision,
+  ],
+  drawRequestHistoryChart,
+  { flush: 'post' },
+)
 
 let timer: ReturnType<typeof setInterval> | undefined
 
@@ -243,6 +272,12 @@ function getUrlMetadata(key: string) {
       query: [],
     }
   }
+}
+
+function getStateText(entry: SharedRequestHistoryEntry): string {
+  return entry.state === 'in-flight'
+    ? t('sharedRequests.inFlight')
+    : t('sharedRequests.ended')
 }
 
 function getDuration(entry: SharedRequestHistoryEntry): string {
@@ -344,7 +379,7 @@ function drawRequestHistoryChart(): void {
     .append('title')
     .text(
       (point) =>
-        `${point.path}\n${formatTimestamp(point.startedAt.getTime())}\n1 unit (placeholder)`,
+        `${point.path}\n${formatTimestamp(point.startedAt.getTime())}\n${t('sharedRequests.unit')}`,
     )
 }
 </script>

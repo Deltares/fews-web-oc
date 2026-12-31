@@ -12,8 +12,8 @@
     >
       <DialogTitle class="tw:sr-only">Delft-FEWS WebOC</DialogTitle>
       <img :src="imgUrl" alt="" class="tw:block tw:w-full tw:h-auto" />
-      <div class="info-overlay" aria-label="Version Information">
-        <div v-if="version">Delft-FEWS WebOC Version {{ version }}</div>
+      <div class="info-overlay" :aria-label="t('about.versionInformation')">
+        <div v-if="version">{{ t('about.version', { version }) }}</div>
         <a
           v-if="termsComponent"
           href="#"
@@ -29,6 +29,7 @@
 <script lang="ts" setup>
 import { useConfigStore } from '@/stores/config'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import {
   Dialog,
@@ -40,6 +41,8 @@ import {
   dialogBackdropClasses,
   dialogContentClasses,
 } from '@/components/ui/dialog/classes'
+
+const { t } = useI18n()
 
 interface Props {
   imgUrl: string

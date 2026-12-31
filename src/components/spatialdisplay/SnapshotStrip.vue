@@ -31,7 +31,9 @@
             v-if="frame.hasImage"
             type="button"
             class="datetime-slider__snapshot-select-button"
-            :aria-label="`Select snapshot at ${formatSnapshotTime(frame.time)}`"
+            :aria-label="
+              t('snapshots.select', { time: formatSnapshotTime(frame.time) })
+            "
             :aria-pressed="frame.index === selectedSnapshotIndex"
             @click.stop="selectSnapshotFrame(frame.time)"
           >
@@ -39,7 +41,9 @@
               v-if="getResolvedSnapshotImageUrl(frame.url)"
               class="datetime-slider__snapshot-image"
               :src="getResolvedSnapshotImageUrl(frame.url)"
-              :alt="`Snapshot at ${formatSnapshotTime(frame.time)}`"
+              :alt="
+                t('snapshots.image', { time: formatSnapshotTime(frame.time) })
+              "
               loading="lazy"
               draggable="false"
             />
@@ -104,7 +108,7 @@
       size="sm"
       variant="text"
       icon="mdi-close"
-      label="Close snapshots"
+      :label="t('snapshots.close')"
       @click.stop="emit('close')"
     />
   </div>
@@ -418,7 +422,7 @@ const maxSelectableLayerStep = computed(() => {
   )
 })
 
-const { locale } = useI18n()
+const { locale, t } = useI18n()
 const { d } = useDisplayDateFormat()
 
 function formatInDisplayTimeZone(time: Date, format: string): string {

@@ -19,9 +19,8 @@ export function cleanTaskRunId(taskRunId: string): string {
   return taskRunId.replace(/ -1$/, '')
 }
 
-export function getTitleForLog(
+function getTitleForLog(
   log: LogMessage,
-  userName: string,
   taskRuns: TaskRun[],
   workflows: WorkflowItem[],
 ) {
@@ -32,7 +31,7 @@ export function getTitleForLog(
   const workflow = workflowId
     ? workflows.find((w) => w.id === workflowId)
     : undefined
-  return workflow?.name ?? logToUser(log, userName)
+  return workflow?.name ?? getAuthor(log)
 }
 
 export function filterLog(
@@ -64,7 +63,7 @@ export function filterLog(
   const taskRunId = log.taskRunId?.toLowerCase()
   const taskRun = taskRuns.find((tr) => tr.taskRunId === log.taskRunId)
   const taskRunUser = taskRun?.userId?.toLowerCase()
-  const title = getTitleForLog(log, '', taskRuns, workflows)?.toLowerCase()
+  const title = getTitleForLog(log, taskRuns, workflows)?.toLowerCase()
   return (
     (!searchText ||
       user?.includes(searchText) ||
@@ -203,13 +202,24 @@ export function parseLogTextSegments(text: string): LogTextSegment[] {
   return segments
 }
 
-export function logToUser(log: LogMessage, userName: string) {
-  if (log.type === 'system') return log.code
-  return isLogMessageByCurrentUser(log, userName) ? 'You' : log.user
+/** Who wrote a message, as it is shown: with "You" for the current user */
+export function logToUser(
+  log: LogMessage,
+  userName: string,
+  translate: (key: string) => string,
+) {
+  return isLogMessageByCurrentUser(log, userName)
+    ? translate('logDisplay.you')
+    : getAuthor(log)
+}
+
+function getAuthor(log: LogMessage) {
+  return log.type === 'system' ? log.code : log.user
 }
 
 export function logToUserColor(log: LogMessage, userName: string, opacity = 1) {
-  const user = logToUser(log, userName)
+  // The same colour in every language
+  const user = isLogMessageByCurrentUser(log, userName) ? 'You' : getAuthor(log)
   return nameToNiceColor(user ?? '', opacity)
 }
 

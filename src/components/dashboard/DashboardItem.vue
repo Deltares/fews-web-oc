@@ -39,7 +39,6 @@ import type {
 import {
   type ComponentType,
   componentTypeToIconMap,
-  componentTypeToTitleMap,
 } from '@/lib/topology/component'
 import {
   componentTypeToComponentMap,
@@ -87,7 +86,6 @@ import UnsavedWorkQuestion from '@/components/reports/UnsavedWorkQuestion.vue'
 import { isEqual } from 'lodash-es'
 
 interface ComponentItem {
-  title: string
   icon: string
   component: Component
   componentProps: PropsForComponentType<ComponentType> | undefined
@@ -120,15 +118,14 @@ const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const topologyNodesStore = useTopologyNodesStore()
 const routeParams = ref<RouteParamsGeneric>({})
 
-const { t, te } = useI18n()
+const { t } = useI18n()
 const headingId = useId()
 const region = useTemplateRef<HTMLElement>('region')
 const { width: panelWidth } = useElementSize(region)
 
-const panelTypeTitle = computed(() => {
-  const key = `dashboard.panelType.${props.item.component}`
-  return te(key) ? t(key) : componentTypeToTitleMap[props.item.component]
-})
+const panelTypeTitle = computed(() =>
+  t(`dashboard.panelType.${props.item.component}`),
+)
 // What names the panel, see namePanels
 const description = computed<PanelDescription>(() => {
   const nodeId = props.item.topologyNodeId
@@ -234,12 +231,10 @@ async function convertItemToComponentItem(
     routeParams,
     actionParams,
   )
-  const title = topologyNode?.name ?? componentTypeToTitleMap[componentName]
   const icon =
     (topologyNode && getTopologyNodeIcon(topologyNode)) ??
     componentTypeToIconMap[componentName]
   return {
-    title,
     icon,
     component,
     componentProps,

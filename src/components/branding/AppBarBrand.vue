@@ -22,11 +22,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useConfigStore } from '@/stores/config'
 import { appBarLogo, useBranding } from '@/services/useBranding'
 
 defineProps<{ to: RouteLocationRaw }>()
 
+const { t } = useI18n()
 const configStore = useConfigStore()
 const { appName, appBarLogo: brandLogo, showAppNameInAppBar } = useBranding()
 
@@ -37,7 +39,7 @@ const logoSrc = computed(() =>
 )
 // With the name next to it the logo is decorative
 const logoAlt = computed(() =>
-  showAppNameInAppBar.value ? '' : `${appName.value} logo`,
+  showAppNameInAppBar.value ? '' : t('auth.logo', { name: appName.value }),
 )
 </script>
 

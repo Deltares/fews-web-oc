@@ -9,7 +9,7 @@
         <img
           v-if="logo"
           :src="logo"
-          :alt="`${appName} logo`"
+          :alt="t('auth.logo', { name: appName })"
           class="weboc-login__logo"
         />
         <!-- The screen says it with the button -->
@@ -23,7 +23,7 @@
           :style="buttonStyle"
           class="weboc-login__button"
         >
-          {{ buttonProps.text }}</UiButton
+          {{ buttonProps.text ?? t('auth.login') }}</UiButton
         >
       </div>
     </UiMain>
@@ -47,9 +47,13 @@ const { t } = useI18n()
 const route = useRoute()
 const { signIn } = useSignIn()
 
-const buttonProps = ref({
+const buttonProps = ref<{
+  prependIcon: string
+  text?: string
+  color: string
+  variant: string
+}>({
   prependIcon: 'mdi-login',
-  text: 'Login',
   color: 'primary',
   variant: 'elevated',
 })

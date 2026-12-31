@@ -19,7 +19,7 @@
         v-if="props.noteGroup || props.mode === 'edit'"
         v-model="logLevel"
         :items="logLevelItems"
-        aria-label="Log level"
+        :aria-label="t('logDisplay.note.level')"
         :density="isTouch ? undefined : 'compact'"
         class="tw:[--ui-select-width:10rem]"
         :class="{ 'new-log-card__level': isTouch }"
@@ -45,7 +45,7 @@
         class="new-log-card__button"
         :disabled="isPosting"
         @click="discard"
-        label="Close"
+        :label="t('common.close')"
       />
     </UiCardActions>
     <div
@@ -56,9 +56,9 @@
         v-model="text"
         :placeholder="
           props.mode === 'edit'
-            ? 'Edit log message...'
+            ? t('logDisplay.note.edit')
             : (props.noteGroup?.note.messageTemplate?.message ??
-              'Enter log message...')
+              t('logDisplay.note.enter'))
         "
         :rows="1"
         :maxlength="maxLines * maxChars"
@@ -77,8 +77,14 @@
       />
       <div class="new-log-card__send tw:flex tw:items-center tw:mx-2">
         <span v-if="showExpandedUi" class="tw:text-(--ui-muted) tw:text-xs">
-          {{ lineCount }}/{{ maxLines }} lines, {{ charCount }}/{{ maxChars }}
-          characters per line
+          {{
+            t('logDisplay.note.length', {
+              lines: lineCount,
+              maxLines,
+              characters: charCount,
+              maxCharacters: maxChars,
+            })
+          }}
         </span>
         <UiSpacer />
         <UiButton
@@ -146,7 +152,6 @@ const props = withDefaults(defineProps<Props>(), {
   mode: 'create',
   initialText: '',
   initialLogLevel: 'INFO',
-  saveButtonLabel: 'Send',
   inline: false,
 })
 const emit = defineEmits<{
@@ -180,7 +185,10 @@ const logLevel = computed({
   },
 })
 
-const postErrorMessage = ref<string>()
+const hasPostFailed = ref(false)
+const postErrorMessage = computed(() =>
+  hasPostFailed.value ? t('logDisplay.note.saveFailed') : undefined,
+)
 const isPosting = ref(false)
 const isUiExpanded = ref(false)
 const route = useRoute()
@@ -189,7 +197,9 @@ const hasCurrentRouteToken = computed(() =>
   text.value.includes(currentRouteToken.value),
 )
 const routeButtonTooltip = computed(() =>
-  hasCurrentRouteToken.value ? 'Remove current route' : 'Insert current route',
+  hasCurrentRouteToken.value
+    ? t('logDisplay.note.removeRoute')
+    : t('logDisplay.note.insertRoute'),
 )
 const routeButtonIcon = computed(() =>
   hasCurrentRouteToken.value ? 'mdi-link-off' : 'mdi-link',
@@ -208,9 +218,9 @@ const isError = computed(
 const errorMessage = computed(() => {
   if (!props.noteGroup) return ''
   if (lineCount.value > maxLines.value)
-    return `Maximum ${maxLines.value} lines allowed`
+    return t('logDisplay.note.maxLines', maxLines.value)
   if (charCount.value > maxChars.value)
-    return `Maximum ${maxChars.value} characters per line allowed`
+    return t('logDisplay.note.maxCharacters', { count: maxChars.value })
   return ''
 })
 
@@ -268,7 +278,7 @@ async function saveMessage() {
   }
 
   if (!props.noteGroup) return
-  postErrorMessage.value = undefined
+  hasPostFailed.value = false
   isPosting.value = true
   const response = await postNewLogMessage(
     props.noteGroup.id,
@@ -282,14 +292,14 @@ async function saveMessage() {
     isUiExpanded.value = false
     emit('newNote')
   } else {
-    postErrorMessage.value = response.error
+    hasPostFailed.value = true
   }
 }
 
 function discard() {
   text.value = props.mode === 'edit' ? props.initialText : ''
   newLogLevel.value = props.initialLogLevel
-  postErrorMessage.value = undefined
+  hasPostFailed.value = false
   isUiExpanded.value = false
   const activeEl = document.activeElement
   if (activeEl instanceof HTMLElement) {
@@ -307,7 +317,9 @@ const showExpandedUi = computed(
     !!postErrorMessage.value,
 )
 
-const saveButtonLabel = computed(() => props.saveButtonLabel)
+const saveButtonLabel = computed(
+  () => props.saveButtonLabel ?? t('logDisplay.note.send'),
+)
 
 async function postNewLogMessage(
   noteGroupId: string,
@@ -324,7 +336,7 @@ async function postNewLogMessage(
     return { success: true }
   } catch (e) {
     console.error(`Failed to save new log message: ${e}`)
-    return { error: 'Failed to save new log message' }
+    return { success: false }
   }
 }
 </script>

@@ -253,7 +253,7 @@ test.describe('columns of the time series table', () => {
       const component = await mount(story, { ...props, editable: true })
       const button = component
         .locator('thead')
-        .getByRole('button', { name: /^Edit / })
+        .getByRole('button', { name: /^Edit | bearbeiten$/ })
         .nth(1)
       await expect(button).toBeVisible()
       const before = await headerEdges(component)
@@ -265,7 +265,7 @@ test.describe('columns of the time series table', () => {
       // the names of the series and the buttons stay where they were
       await button.click()
       const save = component.locator('thead').getByRole('button', {
-        name: 'Save',
+        name: /^(Save|Speichern)$/,
       })
       await expect(save).toBeVisible()
       const after = await headerEdges(component)

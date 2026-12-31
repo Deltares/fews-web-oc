@@ -9,7 +9,7 @@
         class="log-search-button"
         size="bar"
         icon="mdi-magnify"
-        label="Search"
+        :label="t('logDisplay.search')"
       />
       <LogTypeFilter
         v-if="manualFilters.length && systemFilters.length"
@@ -23,8 +23,8 @@
     <UiTextField
       v-else
       v-model="search"
-      aria-label="Search logs"
-      placeholder="Search"
+      :aria-label="t('logDisplay.searchLogs')"
+      :placeholder="t('logDisplay.search')"
       clearable
       class="log-search tw:px-1"
       @keydown.esc="toggleSearch"
@@ -33,7 +33,7 @@
         <UiIconButton
           icon="mdi-arrow-left"
           size="sm"
-          label="Close search"
+          :label="t('logDisplay.closeSearch')"
           @click="toggleSearch"
         />
       </template>

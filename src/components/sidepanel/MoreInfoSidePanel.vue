@@ -2,7 +2,7 @@
   <Teleport v-if="url !== null" to="#sidepanel-prepend-teleport-target" defer>
     <UiIconButton
       icon="mdi-home"
-      :label="$t('sidePanel.home')"
+      :label="t('sidePanel.home')"
       size="bar"
       @click="goHome"
     />
@@ -13,13 +13,13 @@
     ref="frame"
     v-if="url !== null"
     :src="url"
-    title="Information Document"
+    :title="t('sidePanel.informationDocument')"
     class="tw:w-full tw:h-full tw:m-0 tw:p-0 tw:border-none"
     :class="paperClass"
     @load="(restoreFrameStyles($event), onPaperLoad($event))"
   ></iframe>
   <div v-else class="tw:p-4 tw:text-muted">
-    <span>No information document configured</span>
+    <span>{{ t('sidePanel.noInformationDocument') }}</span>
   </div>
 </template>
 <script setup lang="ts">
@@ -28,10 +28,13 @@ import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 
 import type { TopologyNode } from '@deltares/fews-pi-requests'
 import { computed, ref, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { restoreFrameStyles } from '@/lib/css/blockedStyles'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
 import { useDocumentPaper } from '@/services/useDocumentPaper'
+
+const { t } = useI18n()
 
 interface Props {
   topologyNode?: TopologyNode

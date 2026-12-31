@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import UiTooltip from '@/components/ui/tooltip/UiTooltip.vue'
+import { useI18n } from 'vue-i18n'
 import UiButton from '@/components/ui/button/UiButton.vue'
 import { vRestoreStyles } from '@/directives/restoreStyles'
 import type { Tag } from '@/lib/charts/tags'
+
+const { t } = useI18n()
 
 defineProps<{ tag: Tag; overlay?: boolean }>()
 const emit = defineEmits<{ toggle: [event: MouseEvent | KeyboardEvent] }>()
@@ -28,7 +31,9 @@ const emit = defineEmits<{ toggle: [event: MouseEvent | KeyboardEvent] }>()
           v-restore-styles
         />
 
-        <span class="tw:truncate">{{ tag.name }}</span>
+        <span class="tw:truncate">{{
+          tag.nameKey ? t(tag.nameKey) : tag.name
+        }}</span>
       </UiButton>
     </template>
   </UiTooltip>

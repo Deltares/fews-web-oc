@@ -222,15 +222,17 @@
       persistent
       :closable="false"
       :max-width="500"
-      title="Unsaved Changes"
-      description="You have unsaved changes. Are you sure you want to leave?"
+      :title="t('timeSeries.unsavedChanges')"
+      :description="t('timeSeries.unsavedChangesQuestion')"
     >
       <template #actions>
-        <UiButton variant="text" @click="onConfirmationCancel">Cancel</UiButton>
+        <UiButton variant="text" @click="onConfirmationCancel">{{
+          t('common.cancel')
+        }}</UiButton>
         <UiButton
           class="tw:bg-error! tw:text-on-error!"
           @click="onConfirmationLeave"
-          >Leave</UiButton
+          >{{ t('common.leave') }}</UiButton
         >
       </template>
     </UiDialog>
@@ -251,6 +253,7 @@ import {
   watch,
   type ComponentPublicInstance,
 } from 'vue'
+import { useI18n } from 'vue-i18n'
 import TimeSeriesChart from '../charts/TimeSeriesChartSwitch.vue'
 import { getChartImageTitle } from '@/lib/charts/v5/plotImage'
 import TimeSeriesChartBrush from '../charts/TimeSeriesChartBrushSwitch.vue'
@@ -311,6 +314,8 @@ import { convertFewsPiDateTimeToJsDate } from '@/lib/date'
 import { getBrushDomain } from '@/lib/charts/brush.ts'
 import { getRequestsWithThresholds } from '@/lib/charts/v5/thresholdGroups'
 import { useEnsembleChartConfig } from '@/services/useEnsembleChartConfig'
+
+const { t } = useI18n()
 
 interface Props {
   config?: DisplayConfig

@@ -18,7 +18,7 @@
         type="button"
         class="copy-url-link__query-toggle"
         :aria-expanded="expanded ? 'true' : 'false'"
-        :aria-label="`Query parameters: ${queryParams.length}`"
+        :aria-label="t('share.queryParameters', { count: queryParams.length })"
         :disabled="!url"
         @click="expanded = !expanded"
       >
@@ -42,8 +42,8 @@
     <table v-if="expanded" class="copy-url-link__query-table tw:text-xs">
       <thead>
         <tr>
-          <th class="tw:sr-only">Key</th>
-          <th class="tw:sr-only">Value</th>
+          <th class="tw:sr-only">{{ t('share.parameterKey') }}</th>
+          <th class="tw:sr-only">{{ t('share.parameterValue') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -63,6 +63,9 @@ import UiChip from '@/components/ui/chip/UiChip.vue'
 import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
 import CopyUrlButton from './CopyUrlButton.vue'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 interface Props {
   url: string

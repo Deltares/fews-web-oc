@@ -1013,7 +1013,7 @@ function setSpeed(speed: number) {
 }
 
 function formatSpeed(speed: number) {
-  return speed === defaultSpeed ? 'Normal' : `${speed}x`
+  return speed === defaultSpeed ? t('timeControl.normalSpeed') : `${speed}x`
 }
 
 const timeKeys = useTimeSliderShortcuts(useTemplateRef('root'), {

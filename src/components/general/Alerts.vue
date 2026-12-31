@@ -11,7 +11,7 @@
       :type="alert.type"
       :text="alert.message"
       closable
-      :close-label="'Close alert: ' + alert.message"
+      :close-label="t('alerts.close', { message: alert.message })"
       @close="onCloseAlert(alert)"
     >
       <template v-if="alert.result && canShowRuns" #actions>
