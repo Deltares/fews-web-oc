@@ -11,6 +11,10 @@ import { mockFewsRequests } from '@/components/general/storyRequests'
 declare global {
   interface Window {
     acknowledgeErrors?: () => void
+    addLogs?: () => void
+    changeLogs?: (change: LogChange) => void
+    /** How many answers with logs there were */
+    logAnswers?: number
   }
 }
 
@@ -127,6 +131,195 @@ export const RefreshSidePanel = defineComponent({
             }),
           ],
         ),
+      )
+  },
+})
+
+const createNewLogs = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    ...logs[0],
+    id: `new-${i}`,
+    taskRunId: `new-${i}`,
+    text: `New message ${i + 1}`,
+    entryTime: `2026-01-14T12:0${i + 1}:00Z`,
+  }))
+
+function newLogsStory(component: Component, style: string) {
+  return defineComponent({
+    props: frameProps,
+    setup(props) {
+      let added = 0
+      window.addLogs = () => (added += 3)
+      window.logAnswers = 0
+      mockFewsRequests(() => {
+        window.logAnswers!++
+        return {
+          logs: [...createNewLogs(added), ...logs],
+          taskRuns: [],
+          workflows: [],
+        }
+      })
+      return () =>
+        frame(props as FrameProps, () =>
+          h('div', { style: `display: flex; ${style}` }, [
+            h(component, { logDisplay }),
+          ]),
+        )
+    },
+  })
+}
+
+/** Three more messages each time the test asks, shown after a refresh */
+export const NewLogs = newLogsStory(LogDisplayComponent, 'height: 600px')
+
+export const NewLogsSidePanel = newLogsStory(
+  LogSidePanelComponent,
+  'flex-direction: column; width: 420px; height: 640px',
+)
+
+/**
+ * Task runs with notes of the user between them. A new note is there after a
+ * refresh, together with three more messages each time the test asks.
+ */
+function notesStory(component: Component, style: string) {
+  return defineComponent({
+    props: frameProps,
+    setup(props) {
+      let added = 0
+      window.addLogs = () => (added += 3)
+      const createNote = (id: string, text: string, entryTime: string) => ({
+        ...logs[0],
+        id,
+        taskRunId: 'notes',
+        user: 'Current User Preferred Username',
+        text,
+        entryTime,
+      })
+      const notes = [3, 11, 19].map((index) =>
+        createNote(
+          `note-${index}`,
+          `Note ${index}`,
+          logs[index].entryTime.replace(':00Z', ':30Z'),
+        ),
+      )
+      mockFewsRequests((url) => {
+        if (url.includes('forecasternote')) {
+          notes.unshift(
+            createNote('own', 'My new note', '2026-01-14T12:30:00Z'),
+          )
+          return {}
+        }
+        const system = [...createNewLogs(added), ...logs]
+        return {
+          logs: url.includes('logType=manual') ? notes : system,
+          taskRuns: [],
+          workflows: [],
+        }
+      })
+      return () =>
+        frame(props as FrameProps, () =>
+          h('div', { style: `display: flex; ${style}` }, [
+            h(component, {
+              logDisplay: {
+                ...logDisplay,
+                manualLog: { noteGroupId: 'notes' },
+              },
+              noteGroup: {
+                id: 'notes',
+                name: 'Notes',
+                note: {
+                  eventCodeId: 'note',
+                  maxNumberOfLines: 5,
+                  maxNumberOfCharactersInLine: 80,
+                },
+              },
+            }),
+          ]),
+        )
+    },
+  })
+}
+
+export const Notes = notesStory(LogDisplayComponent, 'height: 600px')
+
+export const NotesSidePanel = notesStory(
+  LogSidePanelComponent,
+  'flex-direction: column; width: 420px; height: 640px',
+)
+
+interface LogChange {
+  /** New notes above the others */
+  added?: number
+  /** Of every fourth note, of three lines before */
+  lines?: number
+  /** Messages of the newest run, of two before */
+  messages?: number
+}
+
+/** Runs and notes, each at its own time, which change as the test asks */
+export const ChangingRows = defineComponent({
+  props: frameProps,
+  setup(props) {
+    let state: Required<LogChange> = { added: 0, lines: 3, messages: 2 }
+    window.changeLogs = (change) => (state = { ...state, ...change })
+    window.logAnswers = 0
+    const NEWEST = Date.UTC(2026, 0, 14, 20)
+    const timeOf = (minutes: number) =>
+      new Date(NEWEST + minutes * 60_000).toISOString().replace('.000Z', 'Z')
+    const createLog = (id: string, minutes: number, text: string) => ({
+      ...logs[0],
+      id,
+      taskRunId: id,
+      user: 'Forecaster',
+      text,
+      entryTime: timeOf(minutes),
+    })
+    const linesOf = (count: number) =>
+      Array.from({ length: count }, (_, i) => `Line ${i + 1}`).join('\n')
+    const indexes = Array.from({ length: 80 }, (_, i) => i)
+    mockFewsRequests((url) => {
+      if (url.includes('logType=')) window.logAnswers!++
+      const { added, lines, messages } = state
+      const notes = [
+        ...Array.from({ length: added }, (_, i) =>
+          createLog(`new-${i}`, i + 1, 'New note'),
+        ),
+        ...indexes
+          .filter((i) => i % 2 === 1)
+          .map((i) =>
+            createLog(`note-${i}`, -i, linesOf(i % 8 === 1 ? lines : 1)),
+          ),
+      ]
+      const runs = indexes
+        .filter((i) => i % 2 === 0)
+        .flatMap((i) =>
+          Array.from({ length: i === 2 ? messages : 1 }, (_, part) => ({
+            ...createLog(`run-${i}`, -i, `Message ${part + 1}`),
+            id: `run-${i}-${part}`,
+          })),
+        )
+      return {
+        logs: url.includes('logType=manual') ? notes : runs,
+        taskRuns: [],
+        workflows: [],
+      }
+    })
+    return () =>
+      frame(props as FrameProps, () =>
+        h('div', { style: 'display: flex; height: 600px' }, [
+          h(LogDisplayComponent, {
+            logDisplay: { ...logDisplay, manualLog: { noteGroupId: 'notes' } },
+            noteGroup: {
+              id: 'notes',
+              name: 'Notes',
+              note: {
+                eventCodeId: 'note',
+                maxNumberOfLines: 5,
+                maxNumberOfCharactersInLine: 80,
+              },
+            } as unknown as ForecasterNoteGroup,
+          }),
+        ]),
       )
   },
 })

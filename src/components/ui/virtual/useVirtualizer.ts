@@ -113,6 +113,11 @@ export interface UseVirtualizerOptions {
   findable?: (index: number) => string
   /** Changes that move rows without changing their count, like a new sort */
   deps?: WatchSource
+  /**
+   * When the rows change, the one in view with the highest rank above 0 stays
+   * at its place. Its key has to be the same after the change.
+   */
+  placeRank?: (index: number, isAtTop: boolean) => number
 }
 
 /**
@@ -127,6 +132,7 @@ export interface UseVirtualizerOptions {
 export function useVirtualizer(options: UseVirtualizerOptions) {
   const scroller: Ref<HTMLElement | null> = ref(null)
   const focused = ref<number | null>(null)
+  let focusedKey: string | undefined
 
   const virtualizer = createVirtualizer({
     count: options.count,
@@ -142,13 +148,19 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
   })
 
   const snapshot = shallowRef<VirtualItem[]>(virtualizer.items())
-  // The virtualizer refreshes after a render: until then, rows past a count
-  // that shrank must not render
+  // The virtualizer refreshes after a render. Until then each row has the index
+  // that its key has now, else it would render as another one and lose its focus
+  // and state. Rows that are gone must not render.
   const rows = computed(() => {
     const count = options.count()
-    return snapshot.value.every((row) => row.index < count)
-      ? snapshot.value
-      : snapshot.value.filter((row) => row.index < count)
+    const isCurrent = ({ index, key }: VirtualItem) =>
+      index < count && rowKey(index) === key
+    if (snapshot.value.every(isCurrent)) return snapshot.value
+    const indexes = indexesOf(snapshot.value.map(({ key }) => key))
+    return snapshot.value.flatMap((row) => {
+      const index = indexes.get(row.key)
+      return index === undefined ? [] : [{ ...row, index }]
+    })
   })
   const size = ref(virtualizer.size())
   // The virtualizer only tells the position of the rows it renders. Keep the
@@ -156,6 +168,17 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
   const sizes = shallowRef(new Map<string, number>())
   function rowKey(index: number): string {
     return options.key?.(index) ?? String(index)
+  }
+  /** Where the rows with these keys are now, for those that are there */
+  function indexesOf(keys: readonly string[]): Map<string, number> {
+    const wanted = new Set(keys)
+    const indexes = new Map<string, number>()
+    const count = options.count()
+    for (let i = 0; i < count && indexes.size < wanted.size; i++) {
+      const key = rowKey(i)
+      if (wanted.has(key) && !indexes.has(key)) indexes.set(key, i)
+    }
+    return indexes
   }
   function rememberSizes() {
     const count = options.count()
@@ -196,7 +219,14 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
     return Number.isInteger(index) ? index : null
   }
   function onFocusin(event: FocusEvent) {
-    focused.value = rowIndex(event.target)
+    const index = rowIndex(event.target)
+    focused.value = index
+    focusedKey = index === null ? undefined : rowKey(index)
+  }
+  /** The row with the focus can have another index when the rows change */
+  function followFocus() {
+    if (focused.value === null || focusedKey === undefined) return
+    focused.value = indexesOf([focusedKey]).get(focusedKey) ?? null
   }
   function onFocusout(event: FocusEvent) {
     if (!scroller.value?.contains(event.relatedTarget as Node | null)) {
@@ -230,14 +260,81 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
     rememberSizes()
   }
 
+  const changes = [options.count, options.deps ?? (() => undefined)]
+  let place: ReturnType<typeof findPlace>
+  let change = 0
+  // Before the render: that measures rows again, which can already move them
+  watch(changes, () => {
+    change++
+    // Until it is restored, the list is not at its place
+    place ??= findPlace()
+    followFocus()
+  })
   watch(
-    [options.count, options.deps ?? (() => undefined)],
-    () => {
+    changes,
+    async () => {
       virtualizer.refresh()
       syncSize()
+      if (!place) return
+      const current = change
+      // Once the list has its new height, to be able to scroll that far
+      await nextTick()
+      if (!place || current !== change) return
+      // A row that is measured later, and starts above the view, would move
+      measureRendered()
+      restorePlace(place)
+      place = undefined
     },
     { flush: 'post' },
   )
+
+  /** The row that stays at its place, by its key, and its px from the top */
+  function findPlace() {
+    const el = scroller.value
+    const { key, placeRank } = options
+    if (!el || !key || !placeRank) return undefined
+    const { scrollTop, clientHeight } = el
+    // Still those from before the change
+    const inView = new Map(
+      snapshot.value
+        .filter(
+          ({ start, size }) =>
+            start + size > scrollTop && start < scrollTop + clientHeight,
+        )
+        .map((row) => [row.key, row]),
+    )
+    let best = { rank: 0, start: 0, key: '' }
+    for (let index = 0; index < options.count(); index++) {
+      const row = inView.get(key(index))
+      if (!row) continue
+      const rank = placeRank(index, scrollTop <= 0)
+      const isFirst = rank === best.rank && row.start < best.start
+      if (rank > best.rank || (rank > 0 && isFirst)) {
+        best = { rank, start: row.start, key: row.key }
+      }
+    }
+    return best.rank > 0
+      ? { key: best.key, top: best.start - scrollTop }
+      : undefined
+  }
+
+  function restorePlace({ key, top }: { key: string; top: number }) {
+    const el = scroller.value
+    const index = indexesOf([key]).get(key)
+    if (!el || index === undefined) return
+    cancelAnimationFrame(settleFrame)
+    const findStart = () =>
+      virtualizer.items().find((row) => row.key === key)?.start
+    const scrollTo = (start: number) => {
+      el.scrollTop = start - top
+      virtualizer.refresh()
+    }
+    // Where the virtualizer has it, which knows more sizes than `offsets`; but
+    // only of the rows that it renders
+    if (findStart() === undefined) scrollTo(offsets.value[index])
+    scrollTo(findStart() ?? offsets.value[index])
+    syncSize()
+  }
 
   // Rows are measured once per element and index. Vue unsets a row's ref when
   // the row unmounts, also when the rows render in a child's slot and this
@@ -285,16 +382,20 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
   }
   onUpdated(sweep)
 
-  watch(options.estimate, () => {
-    virtualizer.reset()
-    sizes.value = new Map()
-    // reset() forgets every measured size, and a row is measured again only
-    // when it resizes: measure the rendered rows now. Skip rows past a count
-    // that shrank in the same tick, their item is gone.
+  /** Skips rows past a count that shrank in the same tick: their item is gone */
+  function measureRendered() {
     const count = options.count()
     for (const [el, { index }] of measured) {
       if (el.isConnected && index < count) virtualizer.measure(index, el)
     }
+  }
+
+  watch(options.estimate, () => {
+    virtualizer.reset()
+    sizes.value = new Map()
+    // reset() forgets every measured size, and a row is measured again only
+    // when it resizes: measure the rendered rows now
+    measureRendered()
     syncSize()
   })
 

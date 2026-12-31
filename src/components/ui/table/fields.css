@@ -98,7 +98,7 @@
   padding: 3px 7px;
   border-radius: var(--ui-radius-control);
   background: var(--ui-active);
-  color: var(--ui-primary);
+  color: var(--ui-active-text);
   font-size: 0.6875rem;
   font-weight: 500;
 }

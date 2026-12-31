@@ -92,7 +92,7 @@
             <NewLogMessage
               v-if="noteGroup"
               :noteGroup="noteGroup"
-              @newNote="refreshLogs"
+              @newNote="onNewNote"
             />
             <UiTextField
               v-model="search"
@@ -108,6 +108,8 @@
             class="tw:min-w-0 tw:flex-1 tw:ps-6 tw:md:pe-6"
             :items="groupedByTaskRunId"
             :item-height="50"
+            item-key="key"
+            :place-rank="placeRank"
           >
             <template #default="{ item }">
               <DateSeparator
@@ -117,6 +119,8 @@
               <LogItem
                 v-else-if="item.type === 'logItem'"
                 :logs="item.logs"
+                :expanded="isOpen(item)"
+                @update:expanded="toggleOpen(item)"
                 :taskRuns="taskRuns"
                 :disseminations="disseminations"
                 :disseminationStatus="disseminationStatus"
@@ -155,7 +159,7 @@ import UiButton from '@/components/ui/button/UiButton.vue'
 import { DateTime } from 'luxon'
 import { UiNavigationDrawer } from '@/components/ui/drawer'
 import UiIcon from '@/components/ui/icon/UiIcon.vue'
-import { ref, computed, useTemplateRef, watch } from 'vue'
+import { ref, computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBreakpoints } from '@/services/useBreakpoints'
 import LogItem from './LogItem.vue'
@@ -192,6 +196,8 @@ import { useLogTaskRuns } from '@/services/useTaskRuns/useLogTaskRuns'
 import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import { useDaySections } from './useDaySections'
 import { useLogActions } from './useLogActions'
+import { useOpenRuns } from './useOpenRuns'
+import { useOwnNote } from './useOwnNote'
 import { useLogFilters } from '@/services/useLogFilters'
 
 interface Props {
@@ -229,12 +235,8 @@ function updateEndDate(value: unknown) {
   }
 }
 
-const expandedItems = ref<Record<string, boolean>>({})
-watch(
-  () => props.logDisplay,
-  () => {
-    expandedItems.value = {}
-  },
+const { isOpen, toggleOpen, getPlaceRank } = useOpenRuns(
+  () => props.logDisplay.id,
 )
 
 const { preferredUsername } = useCurrentUser()
@@ -302,6 +304,17 @@ const isFirstLoad = computed(
 
 const logList = useTemplateRef('logList')
 const daySections = useDaySections(groupedByTaskRunId)
+const { expectNote, getPlaceRank: placeRank } = useOwnNote({
+  items: groupedByTaskRunId,
+  isLoading,
+  userName: preferredUsername,
+  scrollToIndex: (index) => logList.value?.scrollToIndex(index),
+  getPlaceRank,
+})
+function onNewNote() {
+  expectNote()
+  refreshLogs()
+}
 
 const { taskRuns } = useLogTaskRuns(logMessages, isLoading)
 

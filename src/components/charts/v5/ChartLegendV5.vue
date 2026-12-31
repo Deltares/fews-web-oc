@@ -2,8 +2,10 @@
   <div
     v-if="legend.items.length > 0 && maxRows > 0"
     ref="root"
-    class="chart-legend"
+    :inert="roomOnly"
+    :aria-hidden="roomOnly || undefined"
     :class="[
+      roomOnly ? 'tw:invisible' : 'chart-legend',
       overlay
         ? 'overlay tw:border tw:border-solid tw:border-(--ui-border) tw:bg-surface tw:rounded-control'
         : 'tw:relative tw:px-2 tw:py-0.5',
@@ -14,8 +16,12 @@
   >
     <div
       v-if="legend.title && !collapsed"
-      class="chart-legend-title tw:flex tw:min-w-0 tw:whitespace-pre tw:font-bold tw:leading-normal"
-      :class="{ 'tw:px-2': overlay, 'tw:shrink-0': isTitleBeside && !kept }"
+      class="tw:flex tw:min-w-0 tw:whitespace-pre tw:font-bold tw:leading-normal"
+      :class="{
+        'chart-legend-title': !roomOnly,
+        'tw:px-2': overlay,
+        'tw:shrink-0': isTitleBeside && !kept,
+      }"
       :title="legend.title"
     >
       <span class="tw:truncate">{{ title.start }}</span
@@ -47,11 +53,17 @@
           ...now.shown.value.get(item.id),
         }"
         :overlay="overlay"
+        :measured="roomOnly"
         @toggle="emit('toggle', item.id)"
         @isolate="emit('isolate', item.id)"
       />
+      <span
+        v-if="hasMore && roomOnly"
+        :class="buttonClasses('outlined', { size: 'sm' })"
+        >+{{ hiddenCount }}</span
+      >
       <UiPopover
-        v-if="hasMore"
+        v-else-if="hasMore"
         v-model:open="open"
         :label="legend.title ?? t('charts.legend')"
         max-width="32rem"
@@ -235,6 +247,8 @@ const props = defineProps<{
   titleBeside?: boolean
   /** The width of the buttons in the corner that it leaves room for */
   cornerWidth?: number
+  /** Not to be seen or used, only as high as the legend with these items */
+  roomOnly?: boolean
   /** When the series are above the levels; only called for an open list */
   getLevelReport?: () => LevelReport | undefined
 }>()
@@ -828,14 +842,10 @@ watch(
   translate: none;
 }
 
-/* The rows of a list have nothing between them */
-.chart-legend.overlay :deep([data-legend-entry]::before) {
-  --beside: 0px;
-}
-
 .overlay {
   max-width: 100%;
-  overflow: hidden;
+  /* Not below it, where the touch area of the last row goes on over the plot */
+  overflow-x: clip;
   /* Inside the buttons, else it is cut off */
   --ui-ring-offset: calc(-1 * var(--ui-ring-width));
 }

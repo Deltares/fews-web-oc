@@ -1111,7 +1111,7 @@ function seriesLabel(item: ChartSeries) {
 }
 
 /** With what it says of the run, when the display has several */
-const getLabel = ({ name, runLabel }: ChartSeries) =>
+export const getLabel = ({ name, runLabel }: ChartSeries) =>
   runLabel ? addRunToName(name, runLabel) : name
 
 function nonEmptyLabel(label: string) {

@@ -173,7 +173,8 @@
 
     --ui-secondary: #54b6b2;
     --ui-on-secondary: #000000;
-    --ui-error: #cf6679;
+    /* Lighter than that of Vuetify, for 4.5:1 as text, also on a hovered row */
+    --ui-error: #d67385;
     --ui-on-error: #000000;
     --ui-warning: #fb8c00;
     --ui-on-warning: #000000;

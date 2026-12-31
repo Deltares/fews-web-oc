@@ -14,10 +14,6 @@ type Node = Violation['nodes'][number]
 const knownContrastIssues = new Set<string>([
   // white on the pink of the chip stories
   '#ffffff on #e91e63',
-  // primary text of an open or selected item in the dark theme (4.38:1)
-  '#2196f3 on #212f3a',
-  // error text in the dark theme (4.47:1)
-  '#cf6679 on #212121',
 ])
 
 function isKnownIssue(rule: string, node: Node) {
