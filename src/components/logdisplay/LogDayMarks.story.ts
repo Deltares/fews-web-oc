@@ -12,6 +12,8 @@ declare global {
   interface Window {
     acknowledgeErrors?: () => void
     addLogs?: () => void
+    /** How many answers with logs there were */
+    logAnswers?: number
   }
 }
 
@@ -132,26 +134,30 @@ export const RefreshSidePanel = defineComponent({
   },
 })
 
+const createNewLogs = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    ...logs[0],
+    id: `new-${i}`,
+    taskRunId: `new-${i}`,
+    text: `New message ${i + 1}`,
+    entryTime: `2026-01-14T12:0${i + 1}:00Z`,
+  }))
+
 function newLogsStory(component: Component, style: string) {
   return defineComponent({
     props: frameProps,
     setup(props) {
       let added = 0
       window.addLogs = () => (added += 3)
-      mockFewsRequests(() => ({
-        logs: [
-          ...Array.from({ length: added }, (_, i) => ({
-            ...logs[0],
-            id: `new-${i}`,
-            taskRunId: `new-${i}`,
-            text: `New message ${i + 1}`,
-            entryTime: `2026-01-14T12:0${i + 1}:00Z`,
-          })),
-          ...logs,
-        ],
-        taskRuns: [],
-        workflows: [],
-      }))
+      window.logAnswers = 0
+      mockFewsRequests(() => {
+        window.logAnswers!++
+        return {
+          logs: [...createNewLogs(added), ...logs],
+          taskRuns: [],
+          workflows: [],
+        }
+      })
       return () =>
         frame(props as FrameProps, () =>
           h('div', { style: `display: flex; ${style}` }, [
@@ -166,6 +172,76 @@ function newLogsStory(component: Component, style: string) {
 export const NewLogs = newLogsStory(LogDisplayComponent, 'height: 600px')
 
 export const NewLogsSidePanel = newLogsStory(
+  LogSidePanelComponent,
+  'flex-direction: column; width: 420px; height: 640px',
+)
+
+/**
+ * Task runs with notes of the user between them. A new note is there after a
+ * refresh, together with three more messages each time the test asks.
+ */
+function notesStory(component: Component, style: string) {
+  return defineComponent({
+    props: frameProps,
+    setup(props) {
+      let added = 0
+      window.addLogs = () => (added += 3)
+      const createNote = (id: string, text: string, entryTime: string) => ({
+        ...logs[0],
+        id,
+        taskRunId: 'notes',
+        user: 'Current User Preferred Username',
+        text,
+        entryTime,
+      })
+      const notes = [3, 11, 19].map((index) =>
+        createNote(
+          `note-${index}`,
+          `Note ${index}`,
+          logs[index].entryTime.replace(':00Z', ':30Z'),
+        ),
+      )
+      mockFewsRequests((url) => {
+        if (url.includes('forecasternote')) {
+          notes.unshift(
+            createNote('own', 'My new note', '2026-01-14T12:30:00Z'),
+          )
+          return {}
+        }
+        const system = [...createNewLogs(added), ...logs]
+        return {
+          logs: url.includes('logType=manual') ? notes : system,
+          taskRuns: [],
+          workflows: [],
+        }
+      })
+      return () =>
+        frame(props as FrameProps, () =>
+          h('div', { style: `display: flex; ${style}` }, [
+            h(component, {
+              logDisplay: {
+                ...logDisplay,
+                manualLog: { noteGroupId: 'notes' },
+              },
+              noteGroup: {
+                id: 'notes',
+                name: 'Notes',
+                note: {
+                  eventCodeId: 'note',
+                  maxNumberOfLines: 5,
+                  maxNumberOfCharactersInLine: 80,
+                },
+              },
+            }),
+          ]),
+        )
+    },
+  })
+}
+
+export const Notes = notesStory(LogDisplayComponent, 'height: 600px')
+
+export const NotesSidePanel = notesStory(
   LogSidePanelComponent,
   'flex-direction: column; width: 420px; height: 640px',
 )

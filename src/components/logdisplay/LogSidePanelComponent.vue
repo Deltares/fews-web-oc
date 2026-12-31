@@ -50,7 +50,7 @@
       :items="groupedByTaskRunId"
       :item-height="50"
       item-key="key"
-      :place-rank="getPlaceRank"
+      :place-rank="placeRank"
     >
       <template #default="{ item }">
         <DateSeparator v-if="item.type === 'dateSeparator'" :date="item.date" />
@@ -79,7 +79,7 @@
     />
   </div>
   <div v-if="noteGroup" class="tw:p-2">
-    <NewLogMessage :noteGroup="noteGroup" @newNote="refreshLogs" />
+    <NewLogMessage :noteGroup="noteGroup" @newNote="onNewNote" />
   </div>
   <PanelRefreshFooter
     :timestamp="lastUpdatedTimestamp"
@@ -117,6 +117,7 @@ import { RelativePeriod } from '@/lib/period/types.ts'
 import { useDaySections } from '@/components/logdisplay/useDaySections'
 import { useLogActions } from '@/components/logdisplay/useLogActions'
 import { useOpenRuns } from '@/components/logdisplay/useOpenRuns'
+import { useOwnNote } from '@/components/logdisplay/useOwnNote'
 import {
   ForecasterNoteGroup,
   LogDisplayDisseminationAction,
@@ -224,6 +225,17 @@ const { isOpen, toggleOpen, getPlaceRank } = useOpenRuns(
   () => props.logDisplay.id,
 )
 const daySections = useDaySections(groupedByTaskRunId)
+const { expectNote, getPlaceRank: placeRank } = useOwnNote({
+  items: groupedByTaskRunId,
+  isLoading,
+  userName: preferredUsername,
+  scrollToIndex: (index) => virtualScroll.value?.scrollToIndex(index),
+  getPlaceRank,
+})
+function onNewNote() {
+  expectNote()
+  refreshLogs()
+}
 
 const { taskRuns } = useLogTaskRuns(logMessages, isLoading)
 

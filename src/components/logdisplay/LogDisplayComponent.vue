@@ -85,7 +85,7 @@
             <NewLogMessage
               v-if="noteGroup"
               :noteGroup="noteGroup"
-              @newNote="refreshLogs"
+              @newNote="onNewNote"
             />
             <UiTextField
               v-model="search"
@@ -102,7 +102,7 @@
             :items="groupedByTaskRunId"
             :item-height="50"
             item-key="key"
-            :place-rank="getPlaceRank"
+            :place-rank="placeRank"
           >
             <template #default="{ item }">
               <DateSeparator
@@ -190,6 +190,7 @@ import { useAvailableWorkflowsStore } from '@/stores/availableWorkflows'
 import { useDaySections } from './useDaySections'
 import { useLogActions } from './useLogActions'
 import { useOpenRuns } from './useOpenRuns'
+import { useOwnNote } from './useOwnNote'
 import { useLogFilters } from '@/services/useLogFilters'
 
 interface Props {
@@ -296,6 +297,17 @@ const isFirstLoad = computed(
 
 const logList = useTemplateRef('logList')
 const daySections = useDaySections(groupedByTaskRunId)
+const { expectNote, getPlaceRank: placeRank } = useOwnNote({
+  items: groupedByTaskRunId,
+  isLoading,
+  userName: preferredUsername,
+  scrollToIndex: (index) => logList.value?.scrollToIndex(index),
+  getPlaceRank,
+})
+function onNewNote() {
+  expectNote()
+  refreshLogs()
+}
 
 const { taskRuns } = useLogTaskRuns(logMessages, isLoading)
 

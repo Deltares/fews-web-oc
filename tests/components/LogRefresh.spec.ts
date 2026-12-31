@@ -66,3 +66,98 @@ for (const story of ['NewLogs', 'NewLogsSidePanel']) {
     await expect(list.locator('[data-index="17"]')).toContainText(time)
   })
 }
+
+const listOf = (page: Page) => page.locator('[data-name="ui-virtual-list"]')
+const frames = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  )
+
+for (const story of ['NewLogs', 'NewLogsSidePanel']) {
+  test(`${story}: a refresh without news does not move the list`, async ({
+    mount,
+    page,
+  }) => {
+    await mount(`components/logdisplay/LogDayMarks/${story}`)
+    const list = listOf(page)
+    await expect(runOf(list, '12:00')).toBeVisible()
+    // Past rows that were never drawn, as with the scrollbar
+    await list.evaluate((el) => (el.scrollTop = 1400))
+    await frames(page)
+    const before = await list.evaluate((el) => el.scrollTop)
+    for (let time = 0; time < 3; time++) {
+      const answers = await page.evaluate(() => window.logAnswers!)
+      await page
+        .getByRole('button', { name: 'Refresh' })
+        .evaluate((button: HTMLElement) => button.click())
+      await expect
+        .poll(() => page.evaluate(() => window.logAnswers!))
+        .toBeGreaterThan(answers)
+      await frames(page)
+      expect(await list.evaluate((el) => el.scrollTop)).toBe(before)
+    }
+  })
+}
+
+for (const { what, name, scrolls } of [
+  {
+    what: 'a run out of view',
+    name: /Message 4 of day 1|11:57/,
+    scrolls: true,
+  },
+  { what: 'a note out of view', name: /Note 3/, scrolls: true },
+  { what: 'a note in view', name: /Note 3/, scrolls: false },
+]) {
+  test(`${what} keeps the focus when messages arrive`, async ({
+    mount,
+    page,
+  }) => {
+    await mount('components/logdisplay/LogDayMarks/Notes')
+    const list = listOf(page)
+    await list
+      .locator('[data-index]', { hasText: name })
+      .first()
+      .getByRole('button')
+      .first()
+      .focus()
+    if (scrolls) {
+      await list.evaluate((el) => (el.scrollTop = 1400))
+      await frames(page)
+    }
+    await refresh(page, 12)
+    await frames(page)
+    const row = await page.evaluate(
+      () => document.activeElement?.closest('[data-index]')?.textContent,
+    )
+    expect(row).toMatch(name)
+  })
+}
+
+for (const story of ['Notes', 'NotesSidePanel']) {
+  test(`${story}: a note that the user adds comes into view`, async ({
+    mount,
+    page,
+  }) => {
+    await mount(`components/logdisplay/LogDayMarks/${story}`)
+    const list = listOf(page)
+    const run = runOf(list, '12:00')
+    await run.getByRole('button').click()
+    await expect(list.locator('[aria-expanded="true"]')).toHaveCount(1)
+    // A message of others does not move the run, which is read
+    const top = await topOf(run)
+    await refresh(page, 12)
+    await expect.poll(() => topOf(run)).toBe(top)
+
+    await page.evaluate(() => window.addLogs!())
+    await page.getByRole('textbox', { name: 'Enter log message' }).fill('My')
+    await page.getByRole('button', { name: 'Send' }).click()
+    const note = list.getByText('My new note')
+    await expect(note).toBeInViewport({ ratio: 1 })
+    await frames(page)
+    await expect(note).toBeInViewport({ ratio: 1 })
+    await expect(list.locator('[data-index]').first()).toBeAttached()
+  })
+}
