@@ -161,3 +161,110 @@ for (const story of ['Notes', 'NotesSidePanel']) {
     await expect(list.locator('[data-index]').first()).toBeAttached()
   })
 }
+
+type LogChange = Parameters<NonNullable<Window['changeLogs']>>[0]
+
+async function changeLogs(page: Page, change: LogChange) {
+  const answers = await page.evaluate((change) => {
+    window.changeLogs!(change)
+    return window.logAnswers!
+  }, change)
+  await page
+    .getByRole('button', { name: 'Refresh' })
+    .evaluate((button: HTMLElement) => button.click())
+  await expect
+    .poll(() => page.evaluate(() => window.logAnswers!))
+    .toBe(answers + 2)
+  await frames(page)
+  await frames(page)
+}
+
+/** The rows with a message that are in view, by their time */
+const rowsInView = (list: Locator) =>
+  list.evaluate((el) => {
+    const { top, bottom } = el.getBoundingClientRect()
+    return [...el.querySelectorAll<HTMLElement>('[data-index]')]
+      .map((row) => {
+        const rect = row.getBoundingClientRect()
+        const time = /\d\d:\d\d/.exec(row.textContent)?.[0]
+        return { time, top: rect.top - top, bottom: rect.bottom - top }
+      })
+      .filter((row) => row.time && row.bottom > 0 && row.top < bottom - top)
+      .toSorted((a, b) => a.top - b.top)
+  })
+
+for (const place of ['top part', 'middle', 'end']) {
+  for (const added of [0, 3, 100]) {
+    for (const { what, lines } of [
+      { what: 'no change', lines: 3 },
+      { what: 'rows taller', lines: 5 },
+      { what: 'rows lower', lines: 1 },
+    ]) {
+      test(`${place}: ${added} new rows, ${what}`, async ({ mount, page }) => {
+        await mount('components/logdisplay/LogDayMarks/ChangingRows')
+        const list = listOf(page)
+        await expect(list.locator('[data-index="2"]')).toBeVisible()
+        await list.evaluate((el, place) => {
+          const end = el.scrollHeight - el.clientHeight
+          el.scrollTop = { 'top part': 130, middle: end / 2 }[place] ?? end
+        }, place)
+        await frames(page)
+        if (place === 'end') {
+          await list.evaluate((el) => (el.scrollTop = el.scrollHeight))
+          await frames(page)
+        }
+        const before = await rowsInView(list)
+        const kept = before[0]
+        // Another row than the one that keeps its place
+        const focused = before[3].time!
+        await list
+          .locator('[data-index]', { hasText: focused })
+          .getByRole('button')
+          .first()
+          .evaluate((el: HTMLElement) => el.focus({ preventScroll: true }))
+
+        await changeLogs(page, { added, lines })
+        const after = await rowsInView(list)
+        const row = after.find(({ time }) => time === kept.time)
+        const isAtEnd = await list.evaluate(
+          (el) => el.scrollHeight - el.clientHeight - el.scrollTop < 1,
+        )
+        // With lower rows there can be nothing left to scroll to
+        if (!(isAtEnd && lines === 1)) {
+          expect(row?.top).toBeCloseTo(kept.top, 0)
+        }
+        expect(
+          await page.evaluate(
+            () => document.activeElement?.closest('[data-index]')?.textContent,
+          ),
+        ).toContain(focused)
+      })
+    }
+  }
+}
+
+for (const added of [0, 3, 100]) {
+  for (const offset of [150, 5, -10]) {
+    test(`an open run at ${offset} px grows, ${added} new rows`, async ({
+      mount,
+      page,
+    }) => {
+      await mount('components/logdisplay/LogDayMarks/ChangingRows')
+      const list = listOf(page)
+      const run = list.locator('[data-index]', { hasText: '19:58' }).first()
+      await run.getByRole('button').click()
+      await expect(run.getByText('Message 2')).toBeVisible()
+      const topInList = async () => (await topOf(run)) - (await topOf(list))
+      await list.evaluate(
+        (el, by) => el.scrollBy({ top: by }),
+        (await topInList()) - offset,
+      )
+      await frames(page)
+      const top = await topInList()
+      await changeLogs(page, { added, messages: 6 })
+      await expect(run.getByText('Message 6')).toBeAttached()
+      await frames(page)
+      expect(Math.abs((await topInList()) - top)).toBeLessThanOrEqual(1)
+    })
+  }
+}

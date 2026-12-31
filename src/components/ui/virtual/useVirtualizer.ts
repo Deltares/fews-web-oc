@@ -260,17 +260,30 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
     rememberSizes()
   }
 
+  const changes = [options.count, options.deps ?? (() => undefined)]
+  let place: ReturnType<typeof findPlace>
+  let change = 0
+  // Before the render: that measures rows again, which can already move them
+  watch(changes, () => {
+    change++
+    // Until it is restored, the list is not at its place
+    place ??= findPlace()
+    followFocus()
+  })
   watch(
-    [options.count, options.deps ?? (() => undefined)],
+    changes,
     async () => {
-      const place = findPlace()
-      followFocus()
       virtualizer.refresh()
       syncSize()
       if (!place) return
+      const current = change
       // Once the list has its new height, to be able to scroll that far
       await nextTick()
+      if (!place || current !== change) return
+      // A row that is measured later, and starts above the view, would move
+      measureRendered()
       restorePlace(place)
+      place = undefined
     },
     { flush: 'post' },
   )
@@ -369,16 +382,20 @@ export function useVirtualizer(options: UseVirtualizerOptions) {
   }
   onUpdated(sweep)
 
-  watch(options.estimate, () => {
-    virtualizer.reset()
-    sizes.value = new Map()
-    // reset() forgets every measured size, and a row is measured again only
-    // when it resizes: measure the rendered rows now. Skip rows past a count
-    // that shrank in the same tick, their item is gone.
+  /** Skips rows past a count that shrank in the same tick: their item is gone */
+  function measureRendered() {
     const count = options.count()
     for (const [el, { index }] of measured) {
       if (el.isConnected && index < count) virtualizer.measure(index, el)
     }
+  }
+
+  watch(options.estimate, () => {
+    virtualizer.reset()
+    sizes.value = new Map()
+    // reset() forgets every measured size, and a row is measured again only
+    // when it resizes: measure the rendered rows now
+    measureRendered()
     syncSize()
   })
 
