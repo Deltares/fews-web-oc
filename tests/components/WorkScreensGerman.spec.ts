@@ -156,7 +156,8 @@ test('data analysis', async ({ mount, page }) => {
   expect(
     await keptInGerman(
       page,
-      /Story collection|Water level( .*)?|Discharge|Rivers|Coast|(North|South)( gauge)?/g,
+      // A narrow legend puts the last word of a series name on its own
+      /Story collection|Water level( .*)?|^observed$|Discharge|Rivers|Coast|(North|South)( gauge)?/g,
     ),
   ).toEqual([])
 })
@@ -212,7 +213,7 @@ test('the form to upload a product', async ({ mount, page }) => {
 
 for (const [name, tab] of [
   ['correlation', 'Correlation'],
-  ['resampling', 'Time Resampling'],
+  ['resampling', 'Time resampling'],
 ]) {
   test(`the ${name} tool of data analysis`, async ({ mount, page }) => {
     await mockWebService(page)
@@ -228,7 +229,7 @@ for (const [name, tab] of [
       await keptInGerman(
         page,
         // Minimum and Maximum are the same in German
-        /Story collection|Water level( .*)?|Discharge|(North|South)( gauge)?|Minimum|Maximum/g,
+        /Story collection|Water level( .*)?|^observed$|Discharge|(North|South)( gauge)?|Minimum|Maximum/g,
       ),
     ).toEqual([])
     // The labels of the tabs change, the chosen one stays

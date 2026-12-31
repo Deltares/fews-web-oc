@@ -81,7 +81,7 @@
     },
     "selectionPanel": "Analysis selection",
     "tabs": {
-      "dataSelection": "Data Selection",
+      "dataSelection": "Data selection",
       "analysis": "Analysis",
       "workflows": "Analysis workflows"
     },
@@ -139,10 +139,10 @@
     "workflows": "Analysis workflows",
     "configuration": "Configuration",
     "resampling": {
-      "title": "Time Resampling",
+      "title": "Time resampling",
       "timeSeries": "Time series",
-      "methodsLabel": "Resampling Methods",
-      "timeSteps": "Time Steps",
+      "methodsLabel": "Resampling methods",
+      "timeSteps": "Time steps",
       "includeOriginal": "Include original time series",
       "methods": {
         "minimum": "Minimum",
@@ -241,7 +241,7 @@
       "dynamic-report-display": "Dynamic report",
       "runtask-display": "Run task",
       "log-display": "Log",
-      "documents-display": "Documents Browser",
+      "documents-display": "Documents browser",
       "embed-url": "Embedded content"
     }
   },
@@ -586,7 +586,7 @@
       "empty": "The basket is empty. Add selections to download them together.",
       "fileName": "File name",
       "headersOnly": "Only download meta-data",
-      "entry": "{locations} location(s), {parameters} parameter(s)",
+      "entry": "Locations: {locations}, parameters: {parameters}",
       "summary": "{count} data request · estimated size unavailable. Dates are inclusive, {zone}. | {count} data requests · estimated size unavailable. Dates are inclusive, {zone}."
     }
   },

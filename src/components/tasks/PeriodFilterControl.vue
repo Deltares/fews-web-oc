@@ -36,12 +36,12 @@ const { type } = defineProps<Props>()
 
 const period = defineModel<RelativePeriod | null>({ required: true })
 
-const { locale, t } = useI18n()
+const { locale, t, te } = useI18n()
 
 const options = computed(() =>
   relativePeriodOptions.map((option) => ({
     ...option,
-    title: formatPeriodTitle(option.duration, t, locale.value),
+    title: formatPeriodTitle(option.duration, t, te, locale.value),
   })),
 )
 

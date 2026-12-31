@@ -4,15 +4,26 @@ import en from '@/locales/en.json'
 import de from '@/locales/de.json'
 import { formatPeriodTitle, relativePeriodOptions } from '@/lib/period/options'
 
-const i18n = createI18n({ legacy: false, locale: 'en', messages: { en, de } })
+// An organisation's own language, with only the text the titles had before
+const nl = { periodFilter: { all: 'Alles', last: 'Laatste {duration}' } }
+const nlWithDay = {
+  periodFilter: { ...nl.periodFilter, lastOne: { days: 'Afgelopen dag' } },
+}
+
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  fallbackLocale: 'en',
+  messages: { en, de, nl, 'nl-BE': nlWithDay },
+})
 
 function titles(
-  locale: 'en' | 'de',
+  locale: 'en' | 'de' | 'nl' | 'nl-BE',
   durations: Parameters<typeof formatPeriodTitle>[0][],
 ): string[] {
   i18n.global.locale.value = locale
   return durations.map((duration) =>
-    formatPeriodTitle(duration, i18n.global.t, locale),
+    formatPeriodTitle(duration, i18n.global.t, i18n.global.te, locale),
   )
 }
 
@@ -60,6 +71,25 @@ describe('the title of a period back from now', () => {
       'Letzte 2 Wochen',
       'Letzte 2 Monate',
       'Letzte 3 Jahre',
+    ])
+  })
+
+  it('keeps the own text of a language without a text for one', () => {
+    expect(titles('nl', options)).toEqual([
+      'Laatste 2 uur',
+      'Laatste 8 uur',
+      'Laatste dag',
+      'Laatste week',
+      'Laatste maand',
+      'Laatste jaar',
+      'Alles',
+    ])
+  })
+
+  it('uses the texts for one that such a language does have', () => {
+    expect(titles('nl-BE', [{ days: 1 }, { weeks: 1 }])).toEqual([
+      'Afgelopen dag',
+      'Laatste week',
     ])
   })
 })
