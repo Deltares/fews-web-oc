@@ -598,7 +598,7 @@ test.describe('the panels of a dashboard', () => {
     const button = enlarge(panelNames.systemMonitor)
     await expect(button).toHaveCount(1)
     const buttonBox = await box(button)
-    const title = await box(monitor.getByText('Import/Export Status'))
+    const title = await box(monitor.getByText('Import/Export status'))
     expect(buttonBox.y).toBeLessThan(title.y + title.height)
     expect(buttonBox.y + buttonBox.height).toBeGreaterThan(title.y)
     const table = await box(monitor.getByRole('table'))

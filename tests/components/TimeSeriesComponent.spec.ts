@@ -7,7 +7,7 @@ test('the question about unsaved table edits can be answered when the chart is i
   await page.route('**/test-fews/**', (route) => route.fulfill({ json: {} }))
   const component = await mount('timeseries/TimeSeriesComponent/HiddenOnPage')
   const goAway = component.getByRole('button', { name: 'Go away' })
-  const dialog = page.getByRole('dialog').filter({ hasText: 'Unsaved Changes' })
+  const dialog = page.getByRole('dialog').filter({ hasText: 'Unsaved changes' })
   await expect(component.getByTestId('panel')).toBeVisible()
   // The chart is loaded
   await expect(component.locator('[data-name="ui-window"]')).toBeAttached()

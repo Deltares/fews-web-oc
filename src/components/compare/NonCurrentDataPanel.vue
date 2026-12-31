@@ -168,7 +168,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {})
 
-const { t, locale } = useI18n()
+const { t, locale, te } = useI18n()
 
 const availableWorkflowsStore = useAvailableWorkflowsStore()
 const taskRunsStore = useTaskRunsStore()
@@ -375,7 +375,7 @@ const hasMarks = ref<boolean>()
 const sections = useRunMarks(rows)
 
 function periodTitle(option: RelativePeriodOption): string {
-  return formatPeriodTitle(option.duration, t, locale.value)
+  return formatPeriodTitle(option.duration, t, te, locale.value)
 }
 
 /** The button that asked for a longer period, until that list is there */

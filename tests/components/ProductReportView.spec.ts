@@ -35,7 +35,7 @@ test('shows another report that is chosen in the menu', async ({
 
 test('opens and closes the editor', async ({ mount, page }) => {
   const component = await mount(story('Default'))
-  await component.getByRole('button', { name: 'edit' }).click()
+  await component.getByRole('button', { name: 'Edit' }).click()
   await expect(component.locator('.tiptap')).toContainText(
     'Bulletin of 24 December',
   )
@@ -49,7 +49,7 @@ test('is read-only while saving, and can be closed', async ({
   page,
 }) => {
   const component = await mount(story('NeverSaves'))
-  await component.getByRole('button', { name: 'edit' }).click()
+  await component.getByRole('button', { name: 'Edit' }).click()
   const editor = component.locator('.tiptap')
   await editor.getByRole('heading').click()
   await page.keyboard.type('Changed ')

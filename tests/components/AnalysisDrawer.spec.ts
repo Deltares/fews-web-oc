@@ -59,7 +59,7 @@ async function mockWebService(page: Page, more = 0) {
 const drawer = (page: Page) =>
   page.locator('[data-name="ui-navigation-drawer"]')
 const railButton = (page: Page) =>
-  page.getByRole('button', { name: 'Data Selection' })
+  page.getByRole('button', { name: 'Data selection' })
 const place = (page: Page) =>
   drawer(page).getByRole('option', { name: 'North gauge' })
 
@@ -228,7 +228,7 @@ test.describe('with a finger', () => {
       await page.setViewportSize({ width, height: 700 })
       await mockWebService(page)
       await mount(story, { withChart: true })
-      for (const name of ['Data Selection', 'Analysis']) {
+      for (const name of ['Data selection', 'Analysis']) {
         await page.getByRole('button', { name, exact: true }).click()
         await expect(drawer(page)).toBeVisible()
         // Once the drawer has slid in

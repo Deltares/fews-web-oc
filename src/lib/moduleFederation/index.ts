@@ -15,7 +15,7 @@ export { loadRemote } from '@module-federation/enhanced/runtime'
 export const isModuleFederationSupported = true
 export const buildType = 'Micro Frontends'
 export const unsupportedMicroFrontendMessage =
-  'Microfrontends are not supported in this build without Module Federation.'
+  'Micro frontends are not supported in this build without Module Federation.'
 
 export async function initializeModuleFederation(
   options: ModuleFederationOptions,

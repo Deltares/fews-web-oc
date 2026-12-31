@@ -239,7 +239,7 @@ describe('usePageName', () => {
     ['/about', 'About'],
     ['/login', 'Sign in'],
     ['/auth/callback', undefined],
-    ['/systemmonitor', 'System Monitor'],
+    ['/systemmonitor', 'System monitor'],
     ['/map/rain', 'Map'],
     ['/topology/t/node/dashboard', 'Dashboard'],
   ])('names the page %s without a node %s', async (path, name) => {

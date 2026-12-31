@@ -214,7 +214,7 @@ type EditorElement = HTMLElement & {
 const editor = () => document.querySelector<EditorElement>('.tiptap')
 
 async function edit(text = 'My edit ') {
-  button('edit')!.click()
+  button('Edit')!.click()
   await vi.waitFor(() => expect(editor()).not.toBeNull())
   editor()!.editor.commands.insertContent(text)
   await nextTick()
@@ -252,7 +252,7 @@ describe('the list of the report page', () => {
     const { root } = await mount(makeConfig())
     expect(root.textContent).toContain('No report available')
     expect(root.querySelector('iframe, img')).toBeNull()
-    expect(button('edit')).toBeUndefined()
+    expect(button('Edit')).toBeUndefined()
     expect(header()).toBeUndefined()
   })
 
@@ -320,14 +320,14 @@ describe('the report', () => {
 
     expect(root.querySelectorAll('iframe, img')).toHaveLength(1)
     expect(root.querySelector(selector)).not.toBeNull()
-    expect(button('edit') !== undefined).toBe(isEditable)
+    expect(button('Edit') !== undefined).toBe(isEditable)
     expect(root.textContent).not.toContain('Loading report')
   })
 
   test('has no edit button without permission', async () => {
     await mount({ ...makeConfig(), editPermissions: false })
     await answer('b.html', '<p>Report B</p>')
-    expect(button('edit')).toBeUndefined()
+    expect(button('Edit')).toBeUndefined()
   })
 
   test('says that a product without a file has no report', async () => {
@@ -341,7 +341,7 @@ describe('the report', () => {
     const { root } = await mount(makeConfig())
     await choose('Feb 3')
     expect(root.textContent).toContain('Loading report')
-    expect(button('edit')).toBeUndefined()
+    expect(button('Edit')).toBeUndefined()
 
     await answer('a.html', '<p>Report A</p>')
     await answer('b.html', '<p>Report B</p>')
@@ -358,7 +358,7 @@ describe('the report', () => {
     await answer('b.html', '<p>Log in</p>', 401)
     expect(root.textContent).toContain('This report could not be loaded.')
     expect(root.querySelector('iframe')).toBeNull()
-    expect(button('edit')).toBeUndefined()
+    expect(button('Edit')).toBeUndefined()
 
     button('Try again')!.click()
     await answer('b.html', '<p>Report B</p>')
@@ -584,7 +584,7 @@ describe('the editor', () => {
   test('can be closed while saving, and another report can be saved', async () => {
     const saving = await leaveWhileSaving('close')
     // Not a second save of the same report at the same time
-    button('edit')!.click()
+    button('Edit')!.click()
     await settle()
     expect(editor()).toBeNull()
 

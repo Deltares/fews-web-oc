@@ -6,7 +6,7 @@ const mapUrl =
   'topology/early_warning/node/viewer_coastal_water_temp/viewer_coastal_water_temp_d3d/map/kzn_z_temperature_d3d'
 
 async function enableDataDownloadTools(page: Page) {
-  await page.getByRole('button', { name: 'User Settings' }).click()
+  await page.getByRole('button', { name: 'User settings' }).click()
   await page.getByRole('button', { name: 'All settings' }).click()
   const toggle = page.getByRole('switch', {
     name: 'Show map data download',

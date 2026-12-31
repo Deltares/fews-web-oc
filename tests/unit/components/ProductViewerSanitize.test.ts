@@ -63,7 +63,7 @@ test.each([
     }
     const editButton = () =>
       [...root.querySelectorAll('button')].find(
-        (button) => button.textContent?.trim() === 'edit',
+        (button) => button.textContent?.trim() === 'Edit',
       )
     await vi.waitFor(() => expect(editButton()).toBeDefined())
     editButton()!.click()

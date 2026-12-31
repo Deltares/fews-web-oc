@@ -176,7 +176,7 @@ test.describe('User settings', () => {
 
   test('opens all settings from the menu', async ({ mount, page }) => {
     const component = await mount('user-settings/UserSettings/Menu')
-    const activator = component.getByRole('button', { name: 'User Settings' })
+    const activator = component.getByRole('button', { name: 'User settings' })
     await activator.click()
     const popover = page.getByRole('dialog', { name: 'Settings' })
     await expect(popover).toBeVisible()
