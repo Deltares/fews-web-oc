@@ -2,7 +2,7 @@
   <UiDialog
     :open="store.isVisible"
     max-width="80%"
-    title="Data usage agreement"
+    :title="t('download.disclaimer.download')"
     persistent
     @update:open="(value) => !value && store.decline()"
   >

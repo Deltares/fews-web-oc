@@ -1,6 +1,6 @@
 <template>
   <UiPopover
-    label="Filter locations"
+    :label="t('analysis.filterLocations')"
     max-width="36rem"
     v-if="Object.keys(locationAttributes).length > 0"
   >
@@ -8,7 +8,7 @@
       <UiIconButton
         v-bind="props"
         icon="mdi-filter"
-        label="Filter locations"
+        :label="t('analysis.filterLocations')"
         variant="text"
         class="tw:ms-1"
       />
@@ -28,7 +28,7 @@
                 )
               "
               :label="attribute.name"
-              placeholder="Select values"
+              :placeholder="t('analysis.selectValues')"
               multiple
               class="tw:w-60"
               clearable
@@ -41,6 +41,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiSelect from '@/components/ui/select/UiSelect.vue'
 import UiPopover from '@/components/ui/popover/UiPopover.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
@@ -57,6 +58,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 const emit = defineEmits(['update:filteredLocationIds'])
 

@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  test,
+  vi,
+} from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 import ProductsBrowserTable from '@/components/products/ProductsBrowserTable.vue'
-import { i18n } from '@/plugins/i18n'
+import { i18n, loadLocale } from '@/plugins/i18n'
 import { postProduct } from '@/lib/products/requests'
 import { setDisplayTimeZone, SYSTEM_TIME_ZONE } from '@/lib/date/timeZone'
 import type { ProductMetaDataType } from '@/services/useProducts/types'
@@ -43,6 +50,7 @@ const products = [
 
 let unmount: () => void
 
+beforeAll(() => loadLocale('en-GB'))
 beforeEach(() => {
   setDisplayTimeZone('UTC')
   vi.stubGlobal('fetch', async () => new Response('<html></html>'))

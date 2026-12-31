@@ -3,35 +3,35 @@
     <UiToolbar>
       <UiTextField
         v-model="search"
-        placeholder="Search"
-        aria-label="Search products"
+        :placeholder="t('products.search')"
+        :aria-label="t('products.searchProducts')"
         class="tw:flex-1"
         append-icon="mdi-magnify"
       />
       <UiSelect
         v-model="fileType"
-        aria-label="Filter"
-        placeholder="Filter"
+        :aria-label="t('common.filter')"
+        :placeholder="t('common.filter')"
         :items="[
           { label: 'PDF', value: 'pdf' },
-          { label: 'Images', value: 'img' },
-          { label: 'HTML Documents', value: 'html' },
+          { label: t('products.types.images'), value: 'img' },
+          { label: t('products.types.html'), value: 'html' },
         ]"
         clearable
       />
       <UiSelect
         v-model="groupByKey"
-        aria-label="Group by"
-        placeholder="Group by"
+        :aria-label="t('products.groupBy')"
+        :placeholder="t('products.groupBy')"
         :items="filteredColumns.map((c) => ({ value: c.key, label: c.title }))"
         clearable
       />
-      <UiPopover label="View columns">
+      <UiPopover :label="t('products.viewColumns')">
         <template #activator="{ props }">
           <UiIconButton
             v-bind="props"
             icon="mdi-dots-vertical"
-            label="View columns"
+            :label="t('products.viewColumns')"
           />
         </template>
         <UiCheckbox
@@ -51,7 +51,7 @@
     <div class="tw:flex-1 tw:overflow-auto">
       <table
         class="tw:w-full tw:border-collapse tw:text-sm"
-        aria-label="Products"
+        :aria-label="t('products.products')"
       >
         <thead
           class="tw:sticky tw:top-0 tw:z-10 tw:bg-(--ui-table-header-bg) tw:text-(--ui-table-header-text)"
@@ -85,14 +85,16 @@
                   "
                 />
               </button>
-              <span v-else class="tw:sr-only">Actions</span>
+              <span v-else class="tw:sr-only">{{
+                t('products.actionsColumn')
+              }}</span>
             </th>
           </tr>
         </thead>
         <tbody>
           <slot name="prepend" :headers="[headers]" />
           <tr v-if="!groups.length && !loading">
-            <td :colspan="headers.length">No rows</td>
+            <td :colspan="headers.length">{{ t('products.noRows') }}</td>
           </tr>
           <template v-for="[name, rows] in groups" :key="name">
             <tr v-if="groupBy.key">
@@ -137,12 +139,12 @@
                     <UiIcon
                       v-if="isLocalProduct(item)"
                       name="mdi-cloud-sync-outline"
-                      title="Syncing product to server"
+                      :title="t('products.syncing')"
                     />
                     <UiIconButton
                       v-if="item.attributes.name !== 'Create new'"
                       icon="mdi-delete"
-                      label="Delete product"
+                      :label="t('products.deleteProduct')"
                       size="sm"
                       @click.stop="askDeleteProduct(item)"
                       :loading="isDeletingProduct[item.key]"
@@ -151,7 +153,7 @@
                     <UiIconButton
                       v-else
                       icon="mdi-plus"
-                      label="Create new product"
+                      :label="t('products.createProduct')"
                       @click.stop="onNewProduct(template ?? item)"
                     />
                   </div>
@@ -264,25 +266,23 @@ watchEffect(() => {
   }
 })
 
-const availableColumns = ref<
+const availableColumns = computed<
   { key: string; title: string; align?: 'start' | 'center' | 'end' }[]
->([])
+>(() =>
+  (props.config?.headers ?? []).map((header) => ({
+    key: isPropertyHeader(header)
+      ? header.property
+      : `attributes.${header.attribute}`,
+    title: header.title,
+  })),
+)
 
+// All columns again when there are other ones, not when only their titles
+// change, as they do with the language
 watch(
-  () => props.config?.headers,
-  (newHeaders) => {
-    if (!newHeaders) {
-      availableColumns.value = []
-      return
-    }
-    const result = newHeaders.map((header) => ({
-      key: isPropertyHeader(header)
-        ? header.property
-        : `attributes.${header.attribute}`,
-      title: header.title,
-    }))
-    availableColumns.value = result
-    selectedColumns.value = result.map((column) => column.key)
+  () => JSON.stringify(availableColumns.value.map((column) => column.key)),
+  () => {
+    selectedColumns.value = availableColumns.value.map((column) => column.key)
   },
   { immediate: true },
 )

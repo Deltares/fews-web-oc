@@ -4,12 +4,14 @@ import {
   embeddingModelFileUrl,
   type EmbeddingReply,
   type EmbeddingRequest,
+  type StatusText,
 } from '@/lib/download/embeddingProtocol'
 import { bestSemanticMatches, splitPhrases } from '@/lib/download/smartQuery'
 import {
   loadCachedVectors,
   saveCachedVectors,
 } from '@/lib/download/embeddingCache'
+import { i18n } from '@/plugins/i18n'
 
 export interface SemanticEntry {
   id: string
@@ -32,8 +34,42 @@ const ATTRIBUTE_SIMILARITY_THRESHOLD = 0.7
 const enabled = ref(false)
 const modelReady = ref(false)
 const modelLoading = ref(false)
-const status = ref('')
-const error = ref('')
+type Message = StatusText | { text: string }
+// Kept as keys, so that they follow the language
+const statusMessage = ref<Message>()
+const errorMessage = ref<Message>()
+
+const GROUP_NAMES = new Set(['parameters', 'locations'])
+
+function toText(message: Message | undefined): string {
+  if (!message) return ''
+  if ('text' in message) return message.text
+  const { key, params = {} } = message
+  const name = String(params.name)
+  return i18n.global.t(key, {
+    ...params,
+    ...(GROUP_NAMES.has(name) && {
+      name: i18n.global.t(`download.smartQuery.groups.${name}`),
+    }),
+  })
+}
+
+const status = computed(() => toText(statusMessage.value))
+const error = computed(() => toText(errorMessage.value))
+
+const statusKey = (key: string) => `download.smartQuery.status.${key}`
+
+/** An error whose text is one of ours */
+class SmartMatchingError extends Error {
+  constructor(readonly key: string) {
+    super(i18n.global.t(key))
+  }
+}
+
+const toMessage = (e: unknown): Message =>
+  e instanceof SmartMatchingError
+    ? { key: e.key }
+    : { text: e instanceof Error ? e.message : String(e) }
 let worker: Worker | undefined
 let sequence = 0
 let modelGeneration = 0
@@ -56,7 +92,7 @@ function failPending(reason: Error) {
 function handleMessage(event: MessageEvent<EmbeddingReply>) {
   const reply = event.data
   if (reply.type === 'progress') {
-    status.value = reply.message
+    statusMessage.value = reply.status
     return
   }
   const entry = pending.get(reply.requestId)
@@ -77,9 +113,7 @@ async function assertAssetsAvailable() {
   const response = await fetch(embeddingModelFileUrl(root, 'config.json'))
   const isJson = response.headers.get('content-type')?.includes('json')
   if (!response.ok || !isJson) {
-    throw new Error(
-      'The language model is not installed. Run "npm run nlp:assets" and reload.',
-    )
+    throw new SmartMatchingError(statusKey('notInstalled'))
   }
 }
 
@@ -91,7 +125,7 @@ function stopModel() {
   enabled.value = false
   modelReady.value = false
   modelLoading.value = false
-  status.value = ''
+  statusMessage.value = undefined
 }
 
 let modelLoad: Promise<void> | undefined
@@ -102,7 +136,7 @@ function loadModel(): Promise<void> {
     const current = modelGeneration
     modelLoading.value = true
     try {
-      status.value = 'Checking model files...'
+      statusMessage.value = { key: statusKey('checking') }
       await assertAssetsAvailable()
       worker = new Worker(
         new URL('@/lib/download/embedding.worker.ts', import.meta.url),
@@ -110,14 +144,17 @@ function loadModel(): Promise<void> {
       )
       worker.onmessage = handleMessage
       worker.onerror = (event) =>
-        failPending(new Error(event.message || 'Model worker failed'))
+        failPending(
+          event.message
+            ? new Error(event.message)
+            : new SmartMatchingError(statusKey('workerFailed')),
+        )
       await call({ type: 'init' })
       if (current === modelGeneration) modelReady.value = true
     } catch (e) {
       if (current === modelGeneration) {
-        const message = e instanceof Error ? e.message : String(e)
         stopModel()
-        error.value = message
+        errorMessage.value = toMessage(e)
       }
       throw e
     } finally {
@@ -154,7 +191,7 @@ export function useSmartMatching() {
     enabled.value = true
     indexing.value = true
     indexed.value = false
-    error.value = ''
+    errorMessage.value = undefined
     try {
       await loadModel()
       for (const [name, entries] of Object.entries(groups)) {
@@ -162,7 +199,10 @@ export function useSmartMatching() {
         const vectors = await loadCachedVectors(unique)
         const missing = unique.filter((text) => !vectors.has(text))
         if (missing.length > 0) {
-          status.value = `Indexing ${name}...`
+          statusMessage.value = {
+            key: statusKey('indexing'),
+            params: { name },
+          }
           const embedded = await embed(missing)
           missing.forEach((text, i) => vectors.set(text, embedded[i]))
           void saveCachedVectors(missing, embedded)
@@ -174,10 +214,10 @@ export function useSmartMatching() {
         })
       }
       indexed.value = true
-      status.value = 'Smart matching is on'
+      statusMessage.value = { key: statusKey('ready') }
     } catch (e) {
       if (current === indexGeneration && enabled.value) {
-        error.value = e instanceof Error ? e.message : String(e)
+        errorMessage.value = toMessage(e)
         stopModel()
       }
     } finally {

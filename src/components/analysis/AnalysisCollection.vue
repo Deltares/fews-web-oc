@@ -4,11 +4,11 @@
       v-model="selectedCollectionName"
       class="tw:w-52"
       :items="collections.map(({ name }) => ({ value: name, label: name }))"
-      label="Collection"
+      :label="t('analysis.collection.label')"
     />
     <UiIconButton
       icon="mdi-plus"
-      label="New Collection"
+      :label="t('analysis.collection.new')"
       @click="dialog = true"
     />
     <UiIconButton
@@ -20,28 +20,37 @@
   </div>
   <DeleteDialog
     v-model:open="deleting"
-    title="Delete Collection"
+    :title="t('analysis.collection.delete')"
     @confirm="confirmDelete"
   >
-    Are you sure you want to delete {{ selectedCollectionName }}?
+    {{
+      t('analysis.collection.deleteConfirmation', {
+        name: selectedCollectionName,
+      })
+    }}
   </DeleteDialog>
-  <UiDialog v-model:open="dialog" title="Add New Collection" max-width="400px">
+  <UiDialog
+    v-model:open="dialog"
+    :title="t('analysis.collection.addTitle')"
+    max-width="400px"
+  >
     <UiTextField
       v-model="newCollectionName"
       autofocus
-      label="Collection Name"
+      :label="t('analysis.collection.name')"
       @keyup.enter="addCollection"
     />
     <template #actions>
-      <UiButton @click="dialog = false">Cancel</UiButton>
+      <UiButton @click="dialog = false">{{ t('common.cancel') }}</UiButton>
       <UiButton :disabled="!canAddName" variant="tonal" @click="addCollection"
-        >Add
+        >{{ t('analysis.collection.add') }}
       </UiButton>
     </template>
   </UiDialog>
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import DeleteDialog from '@/components/general/DeleteDialog.vue'
 import UiTextField from '@/components/ui/field/UiTextField.vue'
 import UiSelect from '@/components/ui/select/UiSelect.vue'
@@ -57,6 +66,7 @@ interface Props {
   config: DataAnalysisDisplayElement
 }
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 const collections = defineModel<Collection[]>('collections', { required: true })
 const selectedCollectionName = defineModel<string>('selectedCollectionName')
@@ -66,8 +76,10 @@ const newCollectionName = ref('')
 
 const deleteLabel = computed(() =>
   selectedCollectionName.value
-    ? `Delete Collection ${selectedCollectionName.value}`
-    : 'Delete Collection',
+    ? t('analysis.collection.deleteNamed', {
+        name: selectedCollectionName.value,
+      })
+    : t('analysis.collection.delete'),
 )
 
 const canAddName = computed(() => {

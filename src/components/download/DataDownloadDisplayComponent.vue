@@ -1,10 +1,12 @@
 <template>
   <div class="download-root tw:flex tw:flex-col tw:gap-3 tw:p-4">
     <UiAlert v-if="loadErrors.length > 0" type="error" variant="tonal">
-      <div v-for="error in loadErrors" :key="error">{{ error }}</div>
-      <div>The data shown is incomplete and cannot be downloaded.</div>
+      <div v-for="error in loadErrors" :key="error">
+        {{ t(`download.loadFailed.${error}`) }}
+      </div>
+      <div>{{ t('download.dataIncomplete') }}</div>
       <template #actions>
-        <UiButton @click="loadAll">Retry</UiButton>
+        <UiButton @click="loadAll">{{ t('download.retry') }}</UiButton>
       </template>
     </UiAlert>
     <UiAlert
@@ -14,7 +16,7 @@
       closable
       @close="errors = []"
     >
-      <div v-for="error in errors" :key="error">{{ error }}</div>
+      <div v-for="(error, index) in errors" :key="index">{{ t(error) }}</div>
     </UiAlert>
 
     <div class="tw:flex tw:items-start tw:gap-2">
@@ -31,11 +33,11 @@
               ? 'mdi-creation'
               : 'mdi-creation-outline'
         "
-        label="Language model: also match by meaning (loads a local model)"
+        :label="t('download.smartQuery.modelToggle')"
         :aria-pressed="smartMatching.enabled.value"
         @click="toggleSmartMatching"
       />
-      <UiField class="tw:flex-1" label="Smart query">
+      <UiField class="tw:flex-1" :label="t('download.smartQuery.label')">
         <div :class="fieldControlBoxClasses">
           <span class="tw:relative tw:flex tw:min-w-0 tw:flex-1">
             <span
@@ -55,8 +57,8 @@
             <input
               v-model="smartQueryText"
               type="text"
-              aria-label="Smart query"
-              placeholder="e.g. water level and discharge at Lobith, last 7 days"
+              :aria-label="t('download.smartQuery.label')"
+              :placeholder="t('download.smartQuery.placeholder')"
               :class="[
                 fieldInputClasses,
                 { 'smart-query--marked': querySegments.length > 0 },
@@ -67,7 +69,7 @@
           <button
             v-if="smartQueryText"
             type="button"
-            aria-label="Clear smart query"
+            :aria-label="t('download.smartQuery.clear')"
             :class="fieldClearClasses"
             @click="clearSmartQuery"
           >
@@ -77,10 +79,10 @@
         <output class="tw:block tw:text-xs tw:text-(--ui-muted)">
           <span
             v-for="message in smartQueryMessages"
-            :key="message.startsWith('Indexing') ? 'indexing' : message"
+            :key="message.id"
             class="tw:block"
           >
-            {{ message }}
+            {{ message.text }}
           </span>
         </output>
       </UiField>
@@ -91,7 +93,7 @@
         :loading="smartQueryBusy"
         @click="applySmartQuery"
       >
-        Apply
+        {{ t('common.apply') }}
       </UiButton>
       <UiButton
         class="tw:mt-6"
@@ -101,7 +103,7 @@
         :aria-expanded="showBasket"
         @click="showBasket = !showBasket"
       >
-        Basket ({{ basket.length }})
+        {{ t('download.basket.button', { count: basket.length }) }}
       </UiButton>
     </div>
 
@@ -112,7 +114,7 @@
     >
       <template v-if="changeTitle">
         <div class="field-title">
-          Selection changes
+          {{ t('download.selection.changes') }}
           <span class="tw:normal-case tw:text-(--ui-muted)">
             {{ changeTitle }}
           </span>
@@ -149,7 +151,7 @@
               :class="`tone-text--${item.field}`"
               class="tw:mr-1 tw:text-xs"
             >
-              {{ fieldNames[item.field] }}
+              {{ t(`download.fields.${item.field}`) }}
             </span>
             <template v-if="item.kind === 'added'">{{ item.to }}</template>
             <s v-else-if="item.kind === 'cleared'" class="tw:text-(--ui-muted)">
@@ -162,7 +164,7 @@
           </span>
         </template>
         <span v-else class="tw:text-sm tw:text-(--ui-muted)">
-          The selection did not change.
+          {{ t('download.selection.unchanged') }}
         </span>
       </template>
       <UiSpacer />
@@ -172,7 +174,7 @@
         prepend-icon="mdi-close"
         @click="clearSelection"
       >
-        Reset selection
+        {{ t('download.selection.reset') }}
       </UiButton>
     </section>
 
@@ -186,7 +188,7 @@
         >
           <div class="tw:flex tw:items-center tw:gap-1">
             <div class="field-title">
-              WHAT
+              {{ t('download.fields.what') }}
               <span v-if="isSuggested('what')" class="suggested">✦</span>
             </div>
             <UiSpacer />
@@ -198,7 +200,7 @@
               v-if="selectedParameterQualifiers.length > 0"
               size="sm"
               icon="mdi-close"
-              label="Clear what"
+              :label="t('download.clearWhat')"
               @click="selectedParameterQualifiers = []"
             />
           </div>
@@ -214,7 +216,7 @@
               <UiListItem
                 v-if="!loading && parameterQualifiers.length === 0"
                 class="tw:text-(--ui-muted)"
-                title="No parameters available"
+                :title="t('download.noParameters')"
               />
             </UiList>
           </div>
@@ -225,7 +227,7 @@
         >
           <div class="tw:flex tw:items-center tw:gap-1">
             <div class="field-title">
-              WHERE
+              {{ t('download.fields.where') }}
               <span v-if="isSuggested('where')" class="suggested">✦</span>
             </div>
             <UiSpacer />
@@ -233,14 +235,14 @@
               v-if="hasAttributeSelection"
               size="sm"
               icon="mdi-close"
-              label="Clear where"
+              :label="t('download.clearWhere')"
               @click="clearAttributes"
             />
           </div>
           <UiTextField
             v-model="whereSearch"
-            :aria-label="`Search ${attributes?.map((item) => item.name).join(', ')}`"
-            :placeholder="`Search ${attributes?.map((item) => item.name).join(', ')}`"
+            :aria-label="searchAttributesLabel"
+            :placeholder="searchAttributesLabel"
             clearable
           />
           <div class="option-list">
@@ -261,7 +263,7 @@
               <UiListItem
                 v-if="!loading && whereItems.length === 0"
                 class="tw:text-(--ui-muted)"
-                title="No values available"
+                :title="t('download.noValues')"
               />
             </UiList>
           </div>
@@ -271,20 +273,23 @@
           :class="{ 'field-card--empty': !tokens.when }"
         >
           <div class="tw:flex tw:items-center tw:gap-1">
-            <div class="field-title">WHEN</div>
+            <div class="field-title">{{ t('download.fields.when') }}</div>
             <UiSpacer />
             <UiIconButton
               v-if="startDate || endDate"
               size="sm"
               icon="mdi-close"
-              label="Clear period"
+              :label="t('download.clearPeriod')"
               @click="clearPeriod"
             />
           </div>
-          <UiDateTimePicker v-model="startDate" label="Start date" />
+          <UiDateTimePicker
+            v-model="startDate"
+            :label="t('common.startDate')"
+          />
           <UiDateTimePicker
             v-model="endDate"
-            label="End date"
+            :label="t('common.endDate')"
             :errors="periodErrors"
           />
         </section>
@@ -293,17 +298,21 @@
           :class="{ 'field-card--empty': !tokens.format }"
         >
           <div class="tw:flex tw:items-center tw:gap-1">
-            <div class="field-title">FORMAT</div>
+            <div class="field-title">{{ t('download.fields.format') }}</div>
             <UiSpacer />
             <UiIconButton
               v-if="selectedFormat"
               size="sm"
               icon="mdi-close"
-              label="Clear format"
+              :label="t('download.clearFormat')"
               @click="selectedFormat = undefined"
             />
           </div>
-          <UiChipGroup v-model="formatChip" column aria-label="Format">
+          <UiChipGroup
+            v-model="formatChip"
+            column
+            :aria-label="t('download.format')"
+          >
             <UiChip
               v-for="format in formatItems"
               :key="format.value"
@@ -322,7 +331,7 @@
           :class="{ 'field-card--empty': selectedLocations.length === 0 }"
         >
           <div class="tw:flex tw:items-center tw:gap-1">
-            <div class="field-title">Locations</div>
+            <div class="field-title">{{ t('download.locations') }}</div>
             <UiSpacer />
             <UiChip>
               {{ selectedLocations.length }} / {{ locations.length }}
@@ -331,19 +340,25 @@
               v-if="selectedLocations.length > 0"
               size="sm"
               icon="mdi-close"
-              label="Clear locations"
+              :label="t('download.clearLocations')"
               @click="selectedLocations = []"
             />
           </div>
           <UiTextField
             v-model="locationSearch"
-            aria-label="Search locations"
-            placeholder="Search locations"
+            :aria-label="t('search.searchLocation')"
+            :placeholder="t('search.searchLocation')"
             clearable
           />
           <UiList>
             <UiListItem
-              :title="`Select all ${filteredLocations.length} shown location(s)`"
+              :title="
+                t(
+                  'download.selectShown',
+                  { count: filteredLocations.length },
+                  filteredLocations.length,
+                )
+              "
               :active="allShownSelected"
               :disabled="filteredLocations.length === 0"
               @click="toggleShownLocations(!allShownSelected)"
@@ -354,14 +369,14 @@
             v-else-if="filteredLocations.length === 0"
             class="tw:text-xs tw:text-(--ui-muted)"
           >
-            No locations found
+            {{ t('download.noLocationsFound') }}
           </div>
           <div v-else class="grow-body">
             <UiVirtualList
               :items="filteredLocations"
               item-key="locationId"
               height="100%"
-              aria-label="Locations"
+              :aria-label="t('download.locations')"
             >
               <template #default="{ item }">
                 <UiListItem
@@ -376,34 +391,32 @@
             v-if="hiddenSelectedCount > 0"
             class="tw:text-xs tw:text-(--ui-muted)"
           >
-            {{ hiddenSelectedCount }} selected location(s) are hidden by the
-            search
+            {{ t('download.hiddenSelected', { count: hiddenSelectedCount }) }}
           </div>
         </section>
         <UiCard v-if="nothingSelected" variant="tonal" class="tw:mt-3">
           <UiCardText>
             <div class="tw:text-xs tw:text-(--ui-muted)">
               <p class="tw:mt-0 tw:mb-2">
-                <strong>Built-in rules · always on</strong><br />
-                Looks for known words: parameter and area names, dates and month
-                names (also with typos or in Dutch), formats such as CSV. Fast
-                and predictable, but only understands words it has been given.
+                <strong>{{ t('download.smartQuery.rulesTitle') }}</strong><br />
+                {{ t('download.smartQuery.rules') }}
               </p>
               <p class="tw:mt-0 tw:mb-2">
                 <strong>
-                  Smart matching ·
-                  {{ smartMatching.state.value === 'on' ? 'on' : 'off' }}
+                  {{
+                    t('download.smartQuery.matchingTitle', {
+                      state: t(
+                        smartMatching.state.value === 'on'
+                          ? 'download.smartQuery.on'
+                          : 'download.smartQuery.off',
+                      ),
+                    })
+                  }}
                 </strong>
                 <br />
-                Compares the meaning of your words with the catalogue, so “the
-                welsh hills” finds Severn Uplands and “after the new year
-                floods” finds Storm Henk. It only fills in what the rules left
-                open, marked ✦.
+                {{ t('download.smartQuery.matching') }}
               </p>
-              <p class="tw:m-0">
-                A small language model (MiniLM sentence embeddings, ~23 MB)
-                running in your browser. Nothing is sent to a server.
-              </p>
+              <p class="tw:m-0">{{ t('download.smartQuery.model') }}</p>
             </div>
           </UiCardText>
         </UiCard>
@@ -412,7 +425,11 @@
             v-if="!nothingSelected && selectionProblems.length > 0"
             class="tw:text-xs tw:text-(--ui-warning-text)"
           >
-            Still required: {{ selectionProblems.join(', ') }}
+            {{
+              t('download.selection.stillRequired', {
+                items: selectionProblems.map((key) => t(key)).join(', '),
+              })
+            }}
           </span>
           <UiSpacer />
           <UiButton
@@ -421,7 +438,7 @@
             :disabled="!canDownload"
             @click="addToBasket"
           >
-            Add to basket
+            {{ t('download.basket.add') }}
           </UiButton>
         </div>
       </div>
@@ -429,21 +446,21 @@
       <aside
         v-if="showBasket"
         class="basket-panel tw:flex tw:min-w-0 tw:flex-col"
-        aria-label="Download basket"
+        :aria-label="t('download.basket.title')"
       >
         <div class="tw:flex tw:items-center">
-          <div class="tw:font-bold">Download basket</div>
+          <div class="tw:font-bold">{{ t('download.basket.title') }}</div>
           <UiSpacer />
           <UiIconButton
             size="sm"
             icon="mdi-close"
-            label="Close basket"
+            :label="t('download.basket.close')"
             @click="showBasket = false"
           />
         </div>
         <div class="tw:mt-2 tw:flex-1">
           <div v-if="basket.length === 0" class="tw:text-(--ui-muted)">
-            The basket is empty. Add selections to download them together.
+            {{ t('download.basket.empty') }}
           </div>
           <div v-else class="tw:flex tw:flex-col tw:gap-2">
             <UiCard
@@ -451,19 +468,29 @@
               :key="entry.id"
               variant="outlined"
               :title="entry.title"
-              :subtitle="entry.detail"
+              :subtitle="periodText(entry.startTime, entry.endTime)"
             >
               <template #append>
                 <UiIconButton
                   size="sm"
                   icon="mdi-close"
-                  :label="`Remove ${entry.title}`"
+                  :label="t('common.removeItem', { item: entry.title })"
                   @click="removeFromBasket(entry.id)"
                 />
               </template>
               <UiCardText class="tw:flex tw:flex-col tw:gap-2">
-                <div class="tw:text-xs">{{ entry.count }}</div>
-                <UiTextField v-model="entry.fileName" label="File name">
+                <div class="tw:text-xs">
+                  {{
+                    t('download.basket.entry', {
+                      locations: entry.locationCount,
+                      parameters: entry.parameterCount,
+                    })
+                  }}
+                </div>
+                <UiTextField
+                  v-model="entry.fileName"
+                  :label="t('download.basket.fileName')"
+                >
                   <template #suffix>
                     <span class="tw:text-(--ui-muted)">
                       .{{ effectiveFormat(entry) }}
@@ -474,19 +501,23 @@
               <UiCardActions>
                 <UiCheckbox
                   v-model="entry.filter.onlyHeaders"
-                  label="Only download meta-data"
+                  :label="t('download.basket.headersOnly')"
                 />
               </UiCardActions>
             </UiCard>
           </div>
           <div v-if="basket.length > 0" class="tw:mt-2 tw:text-xs">
-            {{ basket.length }} data request(s) · estimated size unavailable.
-            Dates are inclusive, {{ getDisplayTimeZone() }}.
+            {{
+              t('download.basket.summary', {
+                count: basket.length,
+                zone: getDisplayTimeZone(),
+              })
+            }}
           </div>
         </div>
         <div class="sticky-footer tw:mt-auto tw:flex tw:items-center">
           <UiButton v-if="basket.length > 0" @click="clearBasket">
-            Clear basket
+            {{ t('download.basket.clear') }}
           </UiButton>
           <UiSpacer />
           <UiButton
@@ -496,7 +527,7 @@
             :loading="downloading"
             @click="downloadBasket"
           >
-            Download
+            {{ t('download.download') }}
           </UiButton>
         </div>
       </aside>
@@ -505,6 +536,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { formatDisplayDate } from '@/lib/date/formatDisplayDate'
 import UiAlert from '@/components/ui/alert/UiAlert.vue'
 import UiButton from '@/components/ui/button/UiButton.vue'
@@ -578,12 +610,13 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 interface BasketEntry {
   id: number
   title: string
-  detail: string
-  count: string
+  locationCount: number
+  parameterCount: number
   fileName: string
   format: string
   filter: DataDownloadFilter
@@ -614,6 +647,7 @@ const allParameters = ref<TimeSeriesParameter[]>([])
 const parameterQualifiers = ref<ParameterQualifiersHeader[]>([])
 const selectedParameterQualifiers = ref<ParameterQualifiersHeader[]>([])
 const selectableAttributes = ref<string[][]>([])
+/** Message keys, so they follow the language */
 const errors = ref<string[]>([])
 
 const selectedAttributes = ref<string[][]>([])
@@ -631,20 +665,21 @@ function formatDate(date: Date | null): string {
 }
 const startDateString = computed(() => formatDate(startDate.value))
 const endDateString = computed(() => formatDate(endDate.value))
-const periodLabel = computed(
-  () =>
-    `${formatDisplayDate(startDate.value, 'dateTime')} – ${formatDisplayDate(endDate.value, 'dateTime')}`,
-)
+function periodText(start: Date | null, end: Date | null): string {
+  return `${formatDisplayDate(start, 'dateTime')} – ${formatDisplayDate(end, 'dateTime')}`
+}
+const periodLabel = computed(() => periodText(startDate.value, endDate.value))
 
 const periodErrors = computed(() =>
   startDate.value && endDate.value && startDate.value >= endDate.value
-    ? ['End date should be after start date']
+    ? [t('download.periodOrder')]
     : [],
 )
 
 const parameterQualifiersHeaders: ParameterQualifiersHeader[] = []
 
 const loading = ref(true)
+/** The parts that failed to load, as keys of download.loadFailed */
 const loadErrors = ref<string[]>([])
 const locationSearch = ref('')
 const selectedFormat = ref<string | undefined>(undefined)
@@ -741,10 +776,10 @@ const selectionProblems = computed(() => {
   if (loading.value) return []
   const problems: string[] = []
   if (selectedLocations.value.length === 0)
-    problems.push('No locations selected')
+    problems.push('search.noSelectedLocation')
   if (selectedParameterQualifiers.value.length === 0)
-    problems.push('No parameters selected')
-  if (!startDate.value || !endDate.value) problems.push('No period set')
+    problems.push('download.noParametersSelected')
+  if (!startDate.value || !endDate.value) problems.push('download.noPeriod')
   return problems
 })
 const canDownload = computed(
@@ -783,12 +818,11 @@ async function loadAll() {
   const tasks: [string, () => Promise<void>][] = [
     ['locations', loadLocations],
     ['parameters', loadParameters],
-    ['time series headers', loadTimeSeriesHeaders],
+    ['headers', loadTimeSeriesHeaders],
   ]
   const results = await Promise.allSettled(tasks.map(([, load]) => load()))
   results.forEach((result, index) => {
-    if (result.status === 'rejected')
-      loadErrors.value.push(`Failed to load ${tasks[index][0]}`)
+    if (result.status === 'rejected') loadErrors.value.push(tasks[index][0])
   })
   loading.value = false
 }
@@ -831,7 +865,7 @@ const smartQueryText = ref('')
 
 function clearSmartQuery() {
   smartQueryText.value = ''
-  smartQueryMessage.value = ''
+  smartQueryWarning.value = undefined
 }
 
 type QueryMark = TextSpan & { name: FieldKey }
@@ -859,15 +893,30 @@ const querySegments = computed(() => {
   if (position < text.length) segments.push({ text: text.slice(position) })
   return segments
 })
-const smartQueryMessage = ref('')
+/** The message key of what the query could not do */
+const smartQueryWarning = ref<string>()
 const smartQueryBusy = ref(false)
 const smartMatching = useSmartMatching()
 const smartQueryMessages = computed(() =>
   [
-    smartMatching.error.value,
-    smartMatching.state.value === 'loading' ? smartMatching.status.value : '',
-    smartQueryMessage.value,
-  ].filter((message) => message !== ''),
+    { id: 'error', text: smartMatching.error.value },
+    {
+      id: 'status',
+      text:
+        smartMatching.state.value === 'loading'
+          ? smartMatching.status.value
+          : '',
+    },
+    {
+      id: 'warning',
+      text: smartQueryWarning.value ? t(smartQueryWarning.value) : '',
+    },
+  ].filter((message) => message.text !== ''),
+)
+const searchAttributesLabel = computed(() =>
+  t('download.searchAttributes', {
+    names: attributes?.map((item) => item.name).join(', ') ?? '',
+  }),
 )
 
 function locationLabel(location: Location): string {
@@ -912,13 +961,6 @@ type Change = {
   to?: string
 }
 const fieldKeys: FieldKey[] = ['what', 'where', 'when', 'format']
-const fieldNames: Record<FieldKey, string> = {
-  what: 'WHAT',
-  where: 'WHERE',
-  when: 'WHEN',
-  format: 'FORMAT',
-}
-
 const compareText = (a: string, b: string) => a.localeCompare(b)
 
 const tokens = computed(() => {
@@ -967,7 +1009,15 @@ function diffTokens(
 }
 
 const changes = ref<Change[]>([])
-const changeTitle = ref('')
+/** Where the changes come from; the query as it was applied */
+const changeSource = ref<{ manual: true } | { query: string }>()
+const changeTitle = computed(() => {
+  const source = changeSource.value
+  if (!source) return ''
+  return 'manual' in source
+    ? t('download.selection.manualEdit')
+    : t('download.selection.interpreted', { query: source.query })
+})
 // Fields filled in by smart matching, kept while the field holds that value.
 const suggested = ref<Partial<Record<FieldKey, string>>>({})
 let previousTokens = tokens.value
@@ -983,8 +1033,9 @@ let manualBaseline = tokens.value
 
 watch(tokens, (next) => {
   if (!interpreting && diffTokens(previousTokens, next).length > 0) {
-    if (changeTitle.value !== 'Manual edit') manualBaseline = previousTokens
-    changeTitle.value = 'Manual edit'
+    if (!changeSource.value || !('manual' in changeSource.value))
+      manualBaseline = previousTokens
+    changeSource.value = { manual: true }
     changes.value = diffTokens(manualBaseline, next)
   }
   previousTokens = next
@@ -1003,7 +1054,7 @@ async function applySmartQuery() {
   } finally {
     await nextTick()
     interpreting = false
-    changeTitle.value = `Interpreted “${smartQueryText.value ?? ''}”`
+    changeSource.value = { query: smartQueryText.value ?? '' }
     changes.value = diffTokens(before, tokens.value)
     previousTokens = tokens.value
     const filledByModel: Partial<Record<FieldKey, string>> = {}
@@ -1166,7 +1217,7 @@ function applyLocationMatches(
     // The recognised filters exclude each other; keep the full list instead.
     selectedAttributes.value = requested.map(() => [])
     updateLocations()
-    return 'No locations match all recognised filters'
+    return 'download.smartQuery.noMatch'
   }
   if (result.locations.length > 0) {
     const selectable = new Set(locations.value)
@@ -1198,7 +1249,7 @@ async function runSmartQuery(): Promise<Set<string>> {
   if (result.parameters.length > 0) {
     selectedParameterQualifiers.value = result.parameters
   }
-  const smartQueryWarning = applyLocationMatches(result, matchedAttributes)
+  const warning = applyLocationMatches(result, matchedAttributes)
   if (result.startDate && result.endDate) {
     startDate.value = result.startDate
     endDate.value = result.endDate
@@ -1206,7 +1257,7 @@ async function runSmartQuery(): Promise<Set<string>> {
   if (result.format) {
     selectedFormat.value = result.format
   }
-  smartQueryMessage.value = smartQueryWarning
+  smartQueryWarning.value = warning || undefined
   return smartFilled
 }
 
@@ -1266,7 +1317,7 @@ function buildRequest(): BasketEntry | undefined {
   }
   const queryParameters = filterToParams(filter)
   if (queryParameters.length > 7500) {
-    errors.value.push('Too many parameters or locations selected')
+    errors.value.push('download.tooMany')
     return undefined
   }
 
@@ -1281,8 +1332,8 @@ function buildRequest(): BasketEntry | undefined {
           ? ` +${selectedParameterQualifiers.value.length - 2}`
           : '',
       ),
-    detail: periodLabel.value,
-    count: `${selectedLocations.value.length} location(s), ${selectedParameterQualifiers.value.length} parameter(s)`,
+    locationCount: selectedLocations.value.length,
+    parameterCount: selectedParameterQualifiers.value.length,
     fileName: `timeseries_${getFilenameTimestamp()}_${basketCounter}`,
     format: selectedFormat.value ?? 'csv',
     filter,
@@ -1341,7 +1392,8 @@ async function downloadBasket() {
       } catch (error) {
         useAlertsStore().addAlert({
           type: 'error',
-          message: error instanceof Error ? error.message : 'Download failed',
+          message:
+            error instanceof Error ? error.message : t('download.failed'),
         })
       }
     }

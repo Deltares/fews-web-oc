@@ -1,7 +1,7 @@
 <template>
   <div v-if="whatIfScenarios.length || isLoadingScenarios" class="tw:shrink-0">
     <UiSelect
-      label="Select what-if scenario"
+      :label="t('whatIfForm.selectScenario')"
       :model-value="selected?.id ?? null"
       :items="
         whatIfScenarios.map((item) => ({ value: item.id, label: item.name }))
@@ -12,12 +12,13 @@
     />
     <UiProgressLinear
       v-if="isLoadingScenarios"
-      label="Loading what-if scenarios"
+      :label="t('whatIfForm.loadingScenarios')"
     />
   </div>
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiProgressLinear from '@/components/ui/progress/UiProgressLinear.vue'
 import UiSelect from '@/components/ui/select/UiSelect.vue'
 import { configManager } from '@/services/application-config'
@@ -30,6 +31,7 @@ interface Props {
   temporaryWhatIfScenarioName: string
 }
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 const selected = defineModel<WhatIfScenarioDescriptor>()
 

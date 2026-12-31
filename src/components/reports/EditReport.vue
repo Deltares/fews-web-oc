@@ -30,7 +30,7 @@
       :disabled="!hasChanges"
       :loading="saving"
     >
-      Save
+      {{ t('reports.save') }}
     </UiButton>
     <UiIconButton
       icon="mdi-close"

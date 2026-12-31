@@ -1,7 +1,7 @@
 <template>
   <WhatIfDisplay
     :workflows
-    configuration-title="Configuration"
+    :configuration-title="t('analysis.configuration')"
     hide-scenario-select
     hide-description
     hide-runs
@@ -10,6 +10,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import WhatIfDisplay from '@/components/tasksdisplay/WhatIfDisplay.vue'
 import { AsyncChart, Chart } from '@/lib/analysis'
 import { uid } from '@/lib/utils/uid'
@@ -21,6 +22,7 @@ interface Props {
   customToolBox: ToolboxWorkflow
 }
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 interface Emits {
   addChart: [chart: Chart]

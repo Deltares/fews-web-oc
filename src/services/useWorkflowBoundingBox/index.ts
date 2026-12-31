@@ -1,3 +1,4 @@
+import { i18n } from '@/plugins/i18n'
 import { computed, watch, nextTick, Ref } from 'vue'
 import { useBoundingBox } from '@/services/useBoundingBox'
 
@@ -137,7 +138,7 @@ export function useWorkflowBoundingBox(data: Ref<ScenarioData>) {
 
   function getProcessDataFilter(workflowId: string): PartialProcessDataFilter {
     if (!boundingBoxIsValid.value) {
-      throw new Error('Bounding box is invalid')
+      throw new Error(i18n.global.t('whatIfForm.invalidBoundingBox'))
     }
     const properties = data.value
     return {

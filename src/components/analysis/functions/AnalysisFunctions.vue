@@ -4,7 +4,7 @@
       v-model="selectedFunction"
       class="tw:h-full"
       align="center"
-      label="Analysis functions"
+      :label="t('analysis.functions')"
       :items="tabs"
     >
       <UiTabPanel
@@ -36,6 +36,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiTabs from '@/components/ui/tabs/UiTabs.vue'
 import UiTabPanel from '@/components/ui/tabs/UiTabPanel.vue'
 import AnalysisCorrelation from '@/components/analysis/functions/AnalysisCorrelation.vue'
@@ -57,6 +58,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 
 const emit = defineEmits<CollectionEmits>()
 
@@ -67,20 +69,21 @@ const tabs = computed(() => {
       enabled: toolboxes?.correlation?.enabled ?? false,
       value: 'correlation',
       icon: 'mdi-function-variant',
-      label: 'Correlation',
+      label: t('analysis.correlation.title'),
     },
     {
       enabled: toolboxes?.resampling?.enabled ?? false,
       value: 'time-resampling',
       icon: 'mdi-sigma',
-      label: 'Time Resampling',
+      label: t('analysis.resampling.title'),
     },
   ].filter((tab) => tab.enabled)
 })
 
 const selectedFunction = ref(tabs.value[0]?.value)
 
-watch(tabs, resetSelectedFunction)
+// Not on the tabs themselves: their labels change with the language
+watch(() => tabs.value.map((tab) => tab.value).join(), resetSelectedFunction)
 watch(() => props.isActive, resetSelectedFunction)
 function resetSelectedFunction() {
   selectedFunction.value = tabs.value[0]?.value

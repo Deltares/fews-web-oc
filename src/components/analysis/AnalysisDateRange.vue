@@ -1,5 +1,9 @@
 <template>
-  <UiPopover label="Date range" max-width="30rem" v-model:open="open">
+  <UiPopover
+    :label="t('analysis.dateRange')"
+    max-width="30rem"
+    v-model:open="open"
+  >
     <template #activator="{ props }">
       <UiButton
         v-bind="props"
@@ -14,17 +18,20 @@
         <UiDatePicker
           v-model="dateRange"
           mode="range"
-          label="Period"
+          :label="t('download.period')"
           :disabled="settings.liveUpdate.enabled"
         />
-        <UiSwitch v-model="settings.liveUpdate.enabled" label="Live Update" />
+        <UiSwitch
+          v-model="settings.liveUpdate.enabled"
+          :label="t('analysis.liveUpdate')"
+        />
         <div class="tw:flex tw:gap-2">
           <UiNumberField
             :model-value="settings.liveUpdate.daysBeforeNow"
             @update:model-value="
               settings.liveUpdate.daysBeforeNow = $event ?? 0
             "
-            label="Days Before Now"
+            :label="t('analysis.daysBeforeNow')"
             :format="{ maximumFractionDigits: 0 }"
             :min="0"
             :disabled="!settings.liveUpdate.enabled"
@@ -32,7 +39,7 @@
           <UiNumberField
             :model-value="settings.liveUpdate.daysAfterNow"
             @update:model-value="settings.liveUpdate.daysAfterNow = $event ?? 0"
-            label="Days After Now"
+            :label="t('analysis.daysAfterNow')"
             :format="{ maximumFractionDigits: 0 }"
             :min="0"
             :disabled="!settings.liveUpdate.enabled"
@@ -70,7 +77,7 @@ const props = defineProps<Props>()
 const settings = defineModel<CollectionSettings>('settings', { required: true })
 
 const open = ref(false)
-const { locale } = useI18n()
+const { locale, t } = useI18n()
 
 const toIsoDate = (date: Date) => toDisplayDateTime(date).toISODate() ?? ''
 

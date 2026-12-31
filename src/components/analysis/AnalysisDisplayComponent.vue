@@ -5,7 +5,7 @@
     <UiNavigationDrawer
       :open="isDrawerOpen"
       :temporary="mdAndDown"
-      label="Analysis selection"
+      :label="t('analysis.selectionPanel')"
       :width="500"
       @update:open="onDrawerOpen"
     >
@@ -88,13 +88,14 @@
           class="tw:flex-1"
           @addChart="addChart"
         />
-        <UiCardText v-else> Select some data to display </UiCardText>
+        <UiCardText v-else>{{ t('analysis.selectData') }}</UiCardText>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiCardTitle from '@/components/ui/card/UiCardTitle.vue'
 import UiCardText from '@/components/ui/card/UiCardText.vue'
@@ -148,6 +149,7 @@ useTaskRunColorsStore()
 useAvailableTimeStepsStore()
 
 const userSettings = useUserSettingsStore()
+const { t } = useI18n()
 
 const selectedCollectionName = ref<string>(collections.value[0].name)
 watch(
@@ -355,18 +357,18 @@ const tabs = computed(() =>
     {
       value: 'data-selection',
       icon: 'mdi-database',
-      text: 'Data Selection',
+      text: t('analysis.tabs.dataSelection'),
     },
     {
       value: 'analysis',
       icon: 'mdi-finance',
-      text: 'Analysis',
+      text: t('analysis.tabs.analysis'),
       disabled: !canDoAnalysis.value,
     },
     {
       value: 'workflows',
       icon: 'mdi-tools',
-      text: 'Analysis Workflows',
+      text: t('analysis.tabs.workflows'),
       enabled: workflows.value.length > 0,
     },
   ].filter((tab) => tab.enabled !== false),
@@ -376,9 +378,9 @@ watch(tabs, () => {
   if (!tab.value) return
 
   // When active tab is disabled, switch to the first enabled tab
-  const activeTab = tabs.value.find((t) => t.value === tab.value)
+  const activeTab = tabs.value.find((item) => item.value === tab.value)
   if (!activeTab || activeTab.disabled) {
-    const firstEnabledTab = tabs.value.find((t) => !t.disabled)
+    const firstEnabledTab = tabs.value.find((item) => !item.disabled)
     tab.value = firstEnabledTab?.value
     if (!firstEnabledTab) isDrawerOpen.value = false
   }

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { getResourcesStaticUrl } from '@/lib/fews-config'
+import { i18n } from '@/plugins/i18n'
 
 export const useDownloadDisclaimerStore = defineStore(
   'downloadDisclaimer',
@@ -12,7 +13,18 @@ export const useDownloadDisclaimerStore = defineStore(
     const isConfigured = ref<boolean | null>(null)
 
     const text = ref<string>()
-    const error = ref<string>()
+    // What failed, so that the text follows the language
+    const failure = ref<{ status?: number; statusText?: string }>()
+    const error = computed(() => {
+      if (!failure.value) return undefined
+      const { status, statusText } = failure.value
+      return status === undefined
+        ? i18n.global.t('download.disclaimer.loadFailed')
+        : i18n.global.t('download.disclaimer.loadFailedStatus', {
+            status,
+            statusText,
+          })
+    })
     const isLoading = ref(false)
 
     let resolveRequest: ((accepted: boolean) => void) | null = null
@@ -36,14 +48,15 @@ export const useDownloadDisclaimerStore = defineStore(
             }
             isConfigured.value = true
             if (!response.ok) {
-              error.value = `Failed to load disclaimer: ${response.status} ${response.statusText}`
+              const { status, statusText } = response
+              failure.value = { status, statusText }
               return
             }
             text.value = await response.text()
           } catch (e) {
             console.error('Error fetching disclaimer:', e)
             isConfigured.value = true
-            error.value = 'Failed to load disclaimer.'
+            failure.value = {}
           } finally {
             isLoading.value = false
           }

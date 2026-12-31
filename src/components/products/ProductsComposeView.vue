@@ -10,6 +10,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import type { DisplayCompose } from '@/lib/products'
 import ProductView from '@/components/products/ProductView.vue'
 import { computed } from 'vue'
@@ -26,22 +27,24 @@ const archiveProducts = computed(() => {
   return config?.compose?.map((item) => item.archiveProduct) ?? []
 })
 
-const tableLayout: ProductBrowserTableConfig = {
+const { t } = useI18n()
+
+const tableLayout = computed<ProductBrowserTableConfig>(() => ({
   preview: false,
   type: 'table',
   headers: [
     {
-      title: 'Name',
+      title: t('products.headers.name'),
       attribute: 'name',
     },
     {
-      title: 'Author',
+      title: t('products.headers.author'),
       attribute: 'author',
     },
     {
-      title: 'Creation Time',
+      title: t('products.headers.creationTime'),
       property: 'timeZero',
     },
   ],
-}
+}))
 </script>

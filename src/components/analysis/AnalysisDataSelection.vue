@@ -5,13 +5,13 @@
       :items="
         (props.filters ?? []).map((f) => ({ value: f.id, label: f.name }))
       "
-      label="Filter"
+      :label="t('common.filter')"
       class="tw:max-w-[250px]"
     />
     <SelectCard
       v-model="selectedParameterIds"
       :items="filteredParameterIds"
-      :label="config.parameterSelection.name ?? 'Parameters'"
+      :label="config.parameterSelection.name ?? t('analysis.parameters')"
       icon="mdi-tag"
       :getItemValue="(item) => item"
       :getItemTitle="parametersStore.getName"
@@ -21,14 +21,14 @@
       v-if="config.moduleInstanceSelection.enabled"
       v-model="selectedModuleInstanceIds"
       :items="filteredModuleInstanceIds"
-      :label="config.moduleInstanceSelection.name ?? 'Sources'"
+      :label="config.moduleInstanceSelection.name ?? t('analysis.sources')"
       icon="mdi-cog"
       :multiple="true"
     />
     <SelectCard
       v-model="selectedLocationIds"
       :items="filteredLocations"
-      :label="config.locationSelection.name ?? 'Locations'"
+      :label="config.locationSelection.name ?? t('analysis.locations')"
       icon="mdi-map-marker-multiple"
       :getItemValue="getLocationId"
       :getItemTitle="getLocationTitle"
@@ -43,7 +43,11 @@
         />
       </template>
       <template #append-title>
-        <UiPopover label="Locations" max-width="28rem" v-model:open="showMap">
+        <UiPopover
+          :label="t('analysis.locations')"
+          max-width="28rem"
+          v-model:open="showMap"
+        >
           <template #activator="{ props }">
             <UiButton
               prepend-icon="mdi-map"
@@ -52,7 +56,7 @@
               :active="showMap"
               v-bind="props"
             >
-              Show map
+              {{ t('analysis.showMap') }}
             </UiButton>
           </template>
 
@@ -79,7 +83,7 @@
         @click="showDownloadDialog = true"
         :disabled="selectedFilters.length === 0"
         icon="mdi-download"
-        label="Download time series"
+        :label="t('download.downloadTimeSeries')"
       />
       <TimeSeriesFileDownloadComponent
         v-model="showDownloadDialog"
@@ -100,6 +104,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiSpacer from '@/components/ui/layout/UiSpacer.vue'
 import UiSelect from '@/components/ui/select/UiSelect.vue'
 import UiPopover from '@/components/ui/popover/UiPopover.vue'
@@ -142,6 +147,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const { t } = useI18n()
 const baseUrl = configManager.get('VITE_FEWS_WEBSERVICES_URL')
 const showMap = ref(false)
 const showDownloadDialog = ref(false)

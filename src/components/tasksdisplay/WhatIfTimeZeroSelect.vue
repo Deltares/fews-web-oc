@@ -2,13 +2,13 @@
   <DateTimeTextField
     v-if="!hidden"
     :model-value="timeZeroDate"
-    label="Time zero"
+    :label="t('whatIfForm.timeZero')"
     @update:model-value="chooseTimeZero"
   >
     <template #append-inner>
       <UiIconButton
         icon="mdi-chevron-left"
-        label="Previous time zero"
+        :label="t('whatIfForm.previousTimeZero')"
         size="sm"
         :disabled="!previousTimeZero"
         focusable-when-disabled
@@ -16,7 +16,7 @@
       />
       <UiIconButton
         icon="mdi-chevron-right"
-        label="Next time zero"
+        :label="t('whatIfForm.nextTimeZero')"
         size="sm"
         :disabled="!nextTimeZero"
         focusable-when-disabled
@@ -27,6 +27,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, ref, watch } from 'vue'
 import { usePiForecastTimes } from '@deltares/fews-web-oc-composables'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
@@ -43,6 +44,7 @@ const { workflowId, hidden = false } = defineProps<Props>()
 // Invalid, so nothing is asked, until the time of now is known
 const timeZeroDate = ref<Date>(new Date(Number.NaN))
 const timeZeroString = defineModel<string>()
+const { t } = useI18n()
 
 let isChosen = false
 useNowDefault((now) => {

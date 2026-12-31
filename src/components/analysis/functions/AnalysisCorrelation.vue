@@ -4,7 +4,7 @@
       class="tw:flex-none"
       v-model="selectedTimeseries"
       :items="allSeries"
-      label="X Axis Time Series"
+      :label="t('analysis.correlation.xAxis')"
       :getItemValue="(item) => item.series"
       :getItemTitle="(item) => item.series.legend ?? ''"
       :getItemColor="(item) => item.series.color ?? 'black'"
@@ -16,7 +16,7 @@
       class="tw:flex-none"
       v-model="selectedSecondTimeseries"
       :items="allSeries"
-      label="Y Axis Time Series"
+      :label="t('analysis.correlation.yAxis')"
       :getItemValue="(item) => item.series"
       :getItemTitle="(item) => item.series.legend ?? ''"
       :getItemColor="(item) => item.series.color ?? 'black'"
@@ -29,9 +29,9 @@
         class="tw:flex-1 tw:w-full"
         v-model="selectedRegressionEquation"
         :items="regressionEquations"
-        label="Regression Equation"
+        :label="t('analysis.correlation.regressionEquation')"
         :getItemValue="(item) => item"
-        :getItemTitle="(item) => item.label"
+        :getItemTitle="getRegressionTitle"
       />
       <div class="tw:flex-1 tw:w-full">
         <div class="tw:h-8">
@@ -40,11 +40,14 @@
 
         <UiNumberField
           v-model="upperThreshold"
-          label="Upper Threshold"
+          :label="t('analysis.correlation.upperThreshold')"
           class="tw:mb-2"
         />
 
-        <UiNumberField v-model="lowerThreshold" label="Lower Threshold" />
+        <UiNumberField
+          v-model="lowerThreshold"
+          :label="t('analysis.correlation.lowerThreshold')"
+        />
       </div>
     </div>
 
@@ -81,6 +84,11 @@ import type { FilterSubplotItem } from '@/lib/analysis/types'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
+
+function getRegressionTitle({ value }: RegressionEquation) {
+  const key = String(value).replace(' ', '_')
+  return t(`analysis.correlation.regressions.${key}`)
+}
 
 interface Props {
   charts: Chart[]

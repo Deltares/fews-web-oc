@@ -7,7 +7,7 @@
     <UiCardText class="tw:pb-0">
       <UiTextField v-model="fileNameInput" :label="t('download.fileName')" />
       <UiSelect
-        label="File type"
+        :label="t('download.fileType')"
         v-model="selectedFileType"
         :items="
           fileTypes.map((ft) => ({
@@ -31,7 +31,7 @@
         :disabled="!canDownload"
         @click="() => downloadFile(fileType.format)"
       >
-        Download
+        {{ t('download.download') }}
       </UiButton>
     </UiCardActions>
   </UiDialog>

@@ -8,7 +8,7 @@
       v-model:open="drawer"
       :width="650"
       :temporary="lgAndDown"
-      label="Products"
+      :label="t('products.products')"
     >
       <ProductsBrowserTable
         v-if="tableConfig"
@@ -22,13 +22,17 @@
         <template #footer>
           <UiDivider />
           <UiListItem>
-            Last updated: {{ toHumanReadableDateTime(lastUpdated) }}
+            {{
+              t('sidePanel.lastUpdated', {
+                time: toHumanReadableDateTime(lastUpdated),
+              })
+            }}
             <template #append>
               <UiIconButton
                 icon="mdi-refresh"
                 :loading="isLoading"
                 @click="refresh()"
-                label="Refresh"
+                :label="t('sidePanel.refresh')"
               />
             </template>
           </UiListItem>
@@ -53,7 +57,7 @@
                 variant="tonal"
                 @click="showUploadProductForm = true"
               >
-                {{ canUpload ? 'Upload' : 'New' }}
+                {{ t(canUpload ? 'products.upload' : 'products.new') }}
               </UiButton>
             </td>
           </tr>
@@ -71,7 +75,7 @@
       <template #toolbar-start>
         <UiIconButton
           :icon="drawer ? 'mdi-menu-open' : 'mdi-menu-close'"
-          label="Toggle products"
+          :label="t('products.toggle')"
           @click="drawer = !drawer"
         />
       </template>
@@ -80,6 +84,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import UiListItem from '@/components/ui/list/UiListItem.vue'
 import UiIconButton from '@/components/ui/button/UiIconButton.vue'
 import UiDivider from '@/components/ui/divider/UiDivider.vue'
@@ -111,6 +116,7 @@ import { useBreakpoints } from '@/services/useBreakpoints'
 import { useRoute, useRouter } from 'vue-router'
 
 const { lgAndDown } = useBreakpoints()
+const { t } = useI18n()
 
 interface Props {
   tableConfig?: ProductBrowserTableConfig

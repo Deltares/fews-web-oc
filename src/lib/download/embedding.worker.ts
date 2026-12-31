@@ -16,7 +16,11 @@ const send = (reply: EmbeddingReply) => self.postMessage(reply)
 
 async function init(requestId: string) {
   if (extractor) return
-  send({ type: 'progress', requestId, message: 'Loading language model...' })
+  send({
+    type: 'progress',
+    requestId,
+    status: { key: 'download.smartQuery.status.loading' },
+  })
   const transformers = await import('@huggingface/transformers')
   const { env } = transformers
   const root = embeddingAssetRoot(
@@ -49,7 +53,13 @@ async function init(requestId: string) {
         send({
           type: 'progress',
           requestId,
-          message: `Loading ${progress.file}: ${Math.round(progress.progress ?? 0)}%`,
+          status: {
+            key: 'download.smartQuery.status.loadingFile',
+            params: {
+              file: progress.file ?? '',
+              percent: Math.round(progress.progress ?? 0),
+            },
+          },
         })
       }
     },
@@ -92,7 +102,13 @@ async function embed(requestId: string, texts: string[]) {
     send({
       type: 'progress',
       requestId,
-      message: `Indexing ${Math.min(i + batch.length, texts.length)} / ${texts.length}...`,
+      status: {
+        key: 'download.smartQuery.status.indexingProgress',
+        params: {
+          done: Math.min(i + batch.length, texts.length),
+          total: texts.length,
+        },
+      },
     })
   }
   send({ type: 'embedded', requestId, vectors })

@@ -16,7 +16,7 @@
       </div>
       <div v-else class="tw:shrink-0">
         <UiSelect
-          label="Select what-if scenario template"
+          :label="t('whatIfForm.selectTemplate')"
           :model-value="selectedWhatIfTemplate?.id ?? null"
           :items="
             whatIfTemplates.map((item) => ({
@@ -32,7 +32,7 @@
         />
         <UiProgressLinear
           v-if="availableWhatIfTemplatesStore.isLoading"
-          label="Loading what-if templates"
+          :label="t('whatIfForm.loadingTemplates')"
         />
       </div>
       <WhatIfScenarioSelect
@@ -43,18 +43,20 @@
       />
       <template v-if="doShowConfiguration">
         <UiCard tag="section" variant="outlined" class="tw:shrink-0 tw:p-4">
-          <div class="tw:mb-2">{{ configurationTitle }}</div>
+          <div class="tw:mb-2">
+            {{ configurationTitle ?? t('whatIfForm.configuration') }}
+          </div>
           <div v-if="isBoundingBoxInForm" class="tw:flex tw:items-end tw:gap-2">
             <UiTextField
               class="tw:grow tw:min-w-0"
               :model-value="boundingBoxString"
               readonly
-              label="Bounding box"
+              :label="t('download.boundingBox')"
             />
             <UiIconButton
               icon="mdi-selection-drag"
               variant="tonal"
-              label="Draw bounding box on map"
+              :label="t('whatIfForm.drawBoundingBox')"
               :active="workflowsStore.isDrawingBoundingBox"
               :aria-pressed="workflowsStore.isDrawingBoundingBox"
               @click="
@@ -68,12 +70,12 @@
               class="tw:grow tw:min-w-0"
               :model-value="coordinateString"
               readonly
-              label="Coordinate"
+              :label="t('whatIfForm.coordinate')"
             />
             <UiIconButton
               icon="mdi-map-marker-radius"
               variant="tonal"
-              label="Select coordinate on map"
+              :label="t('whatIfForm.selectCoordinate')"
               :active="workflowsStore.isSelectingCoordinate"
               :aria-pressed="workflowsStore.isSelectingCoordinate"
               @click="
@@ -102,7 +104,7 @@
         <div v-if="!hideDescription">
           <UiTextarea
             v-model="description"
-            label="Task run description"
+            :label="t('whatIfForm.runDescription')"
             :rows="2"
             :hint="t('whatIfRuns.descriptionHint')"
           />
@@ -125,7 +127,7 @@
         @click="submit"
         :loading="isPosting"
       >
-        Submit
+        {{ t('whatIfForm.submit') }}
       </UiButton>
       <!-- Always there, so a screen reader tells what comes in it -->
       <output
@@ -205,7 +207,7 @@ interface Props {
   hideRuns?: boolean
 }
 const props = withDefaults(defineProps<Props>(), {
-  configurationTitle: 'Scenario configuration',
+  configurationTitle: undefined,
 })
 
 interface Emits {
@@ -418,11 +420,11 @@ function submit(): Promise<void> | undefined {
 async function postScenario() {
   if (isPosting.value) return
   if (!selectedWorkflow.value) {
-    showErrorMessage('No workflow selected')
+    showErrorMessage(t('whatIfForm.noWorkflow'))
     return
   }
   if (!selectedWhatIfTemplate.value) {
-    showErrorMessage('No what-if template selected')
+    showErrorMessage(t('whatIfForm.noTemplate'))
     return
   }
 
@@ -507,7 +509,7 @@ async function download({
     downloadOptions,
   )
   emit('postTask', undefined)
-  showSuccessMessage('File download completed')
+  showSuccessMessage(t('whatIfForm.downloadCompleted'))
 }
 
 async function startRun(
@@ -530,9 +532,7 @@ async function startRun(
   emit('postTask', taskId)
   whatIfRuns.setSent(values, taskId)
   if (taskId) whatIfRuns.add({ ...run, taskId })
-  showStartMessage(
-    'Workflow submitted successfully. You can monitor the task progress using the Task Overview.',
-  )
+  showStartMessage(t('whatIfForm.submitted'))
   setTimeout(() => refreshTaskRuns(), 1500)
 }
 

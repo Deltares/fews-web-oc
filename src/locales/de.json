@@ -61,7 +61,97 @@
     "correlation": {
       "loadError": "Korrelationsdaten konnten nicht geladen werden.",
       "noData": "Für die ausgewählten Zeitreihen und den gewählten Zeitraum sind keine Datenpunkte verfügbar.",
-      "notEnoughData": "Nicht genug Daten, um {y} mit {x} vom {start} bis {end} zu vergleichen."
+      "notEnoughData": "Nicht genug Daten, um {y} mit {x} vom {start} bis {end} zu vergleichen.",
+      "title": "Korrelation",
+      "xAxis": "Zeitreihe der X-Achse",
+      "yAxis": "Zeitreihe der Y-Achse",
+      "regressionEquation": "Regressionsgleichung",
+      "upperThreshold": "Oberer Schwellenwert",
+      "lowerThreshold": "Unterer Schwellenwert",
+      "lineName": "{description} mit r² = {rSquared}",
+      "unknown": "unbekannt",
+      "regressions": {
+        "simple_linear": "Einfach linear",
+        "multiple_linear": "Multipel linear",
+        "logarithmic": "Logarithmisch",
+        "hyperbolic": "Hyperbolisch",
+        "power": "Potenz",
+        "exponential_multiply": "Exponentiell multiplikativ"
+      }
+    },
+    "selectionPanel": "Analyseauswahl",
+    "tabs": {
+      "dataSelection": "Datenauswahl",
+      "analysis": "Analyse",
+      "workflows": "Analyse-Workflows"
+    },
+    "selectData": "Wählen Sie Daten zur Anzeige aus",
+    "collection": {
+      "label": "Sammlung",
+      "new": "Neue Sammlung",
+      "delete": "Sammlung löschen",
+      "deleteNamed": "Sammlung {name} löschen",
+      "deleteConfirmation": "Möchten Sie {name} wirklich löschen?",
+      "addTitle": "Neue Sammlung hinzufügen",
+      "name": "Name der Sammlung",
+      "add": "Hinzufügen"
+    },
+    "dateRange": "Zeitraum",
+    "liveUpdate": "Laufend aktualisieren",
+    "daysBeforeNow": "Tage vor jetzt",
+    "daysAfterNow": "Tage nach jetzt",
+    "createChart": "Neues Diagramm",
+    "createCharts": "Neue Diagramme",
+    "addToChart": "Zum Diagramm hinzufügen",
+    "filterLocations": "Messstellen filtern",
+    "selectValues": "Werte auswählen",
+    "chartActions": "Diagrammaktionen",
+    "edit": "Bearbeiten",
+    "remove": "Entfernen",
+    "lineColor": "Linienfarbe",
+    "markerStyle": "Markierungsstil",
+    "lineStyle": "Linienstil",
+    "width": "Breite",
+    "markerStyles": {
+      "none": "Keine",
+      "circle": "Kreis",
+      "diamond": "Raute",
+      "square": "Quadrat",
+      "triangleup": "Dreieck",
+      "x": "Kreuz",
+      "plus": "Plus"
+    },
+    "lineStyles": {
+      "none": "Keine",
+      "solid": "Durchgezogen",
+      "dashed": "Gestrichelt",
+      "dashdot": "Strich-Punkt",
+      "dotted": "Gepunktet",
+      "bar": "Balken",
+      "area": "Fläche"
+    },
+    "parameters": "Parameter",
+    "sources": "Quellen",
+    "locations": "Messstellen",
+    "showMap": "Karte",
+    "unsupportedChart": "Nicht unterstützter Diagrammtyp: {type}",
+    "functions": "Analysefunktionen",
+    "workflows": "Analyse-Workflows",
+    "configuration": "Konfiguration",
+    "resampling": {
+      "title": "Zeitliche Aggregation",
+      "timeSeries": "Zeitreihen",
+      "methodsLabel": "Methoden",
+      "timeSteps": "Zeitschritte",
+      "includeOriginal": "Ursprüngliche Zeitreihen einbeziehen",
+      "methods": {
+        "minimum": "Minimum",
+        "maximum": "Maximum",
+        "mean": "Mittelwert",
+        "mean_over_time": "Mittelwert (zeitgewichtet)",
+        "sum": "Summe",
+        "instantaneous": "Momentanwert"
+      }
     }
   },
   "documents": {
@@ -95,6 +185,23 @@
       "minutes": "{count} Min. alt",
       "hours": "{count} Std. alt",
       "days": "{count} Tag alt | {count} Tage alt"
+    },
+    "save": "Speichern",
+    "editor": {
+      "undo": "Rückgängig",
+      "redo": "Wiederholen",
+      "bold": "Fett",
+      "italic": "Kursiv",
+      "underline": "Unterstrichen",
+      "mark": "Markieren",
+      "textColor": "Textfarbe",
+      "alignLeft": "Linksbündig",
+      "center": "Zentriert",
+      "alignRight": "Rechtsbündig",
+      "justify": "Blocksatz",
+      "insertRow": "Zeile einfügen",
+      "addRow": "Zeile hinzufügen",
+      "removeRow": "Zeile entfernen"
     }
   },
   "connection": {
@@ -383,7 +490,9 @@
     "endTime": "Endzeit",
     "errors": {
       "failed": "Download fehlgeschlagen",
-      "unsupportedFormat": "Dateiformat nicht unterstützt, bitte überprüfen Sie die FewsWebService-Version."
+      "unsupportedFormat": "Dateiformat nicht unterstützt, bitte überprüfen Sie die FewsWebService-Version.",
+      "downloadingFile": "Fehler beim Herunterladen der Datei.",
+      "downloadingFileStatus": "Fehler beim Herunterladen der Datei: {status} {statusText}"
     },
     "failed": "Download fehlgeschlagen",
     "fileFormat": "Dateiformat",
@@ -397,7 +506,88 @@
       "accept": "Akzeptieren",
       "acceptText": "Ich akzeptiere die Datennutzungsvereinbarung",
       "download": "Datennutzungsvereinbarung",
-      "viewDisclaimer": "Datennutzungsvereinbarung anzeigen"
+      "viewDisclaimer": "Datennutzungsvereinbarung anzeigen",
+      "loadFailed": "Die Datennutzungsvereinbarung konnte nicht geladen werden.",
+      "loadFailedStatus": "Die Datennutzungsvereinbarung konnte nicht geladen werden: {status} {statusText}"
+    },
+    "dataIncomplete": "Die angezeigten Daten sind unvollständig und können nicht heruntergeladen werden.",
+    "retry": "Erneut versuchen",
+    "loadFailed": {
+      "locations": "Messstellen konnten nicht geladen werden",
+      "parameters": "Parameter konnten nicht geladen werden",
+      "headers": "Kopfdaten der Zeitreihen konnten nicht geladen werden"
+    },
+    "fileType": "Dateityp",
+    "smartQuery": {
+      "label": "Freie Abfrage",
+      "placeholder": "water level and discharge at Lobith, last 7 days",
+      "clear": "Freie Abfrage leeren",
+      "noMatch": "Keine Messstelle passt zu allen erkannten Filtern",
+      "modelToggle": "Sprachmodell: auch nach Bedeutung suchen (lädt ein lokales Modell)",
+      "rulesTitle": "Eingebaute Regeln · immer aktiv",
+      "rules": "Sucht nach bekannten Wörtern (Englisch oder Niederländisch, auch mit Tippfehlern): Namen von Parametern und Gebieten, Daten und Monatsnamen, Formate wie CSV. Schnell und vorhersehbar, versteht aber nur vorgegebene Wörter.",
+      "matchingTitle": "Intelligente Zuordnung · {state}",
+      "on": "ein",
+      "off": "aus",
+      "matching": "Vergleicht die Bedeutung Ihrer Wörter mit dem Katalog, sodass „the welsh hills“ Severn Uplands findet und „after the new year floods“ Storm Henk. Füllt nur aus, was die Regeln offen gelassen haben, markiert mit ✦.",
+      "model": "Ein kleines Sprachmodell (MiniLM Sentence Embeddings, ~23 MB), das in Ihrem Browser läuft. Es wird nichts an einen Server gesendet.",
+      "status": {
+        "checking": "Modelldateien werden geprüft...",
+        "loading": "Sprachmodell wird geladen...",
+        "loadingFile": "{file} wird geladen: {percent}%",
+        "indexing": "Indexierung: {name}...",
+        "indexingProgress": "Indexierung {done} / {total}...",
+        "ready": "Intelligente Zuordnung ist aktiv",
+        "notInstalled": "Das Sprachmodell ist nicht installiert. Führen Sie „npm run nlp:assets“ aus und laden Sie neu.",
+        "workerFailed": "Modellprozess fehlgeschlagen"
+      },
+      "groups": {
+        "parameters": "Parameter",
+        "locations": "Messstellen"
+      }
+    },
+    "selection": {
+      "changes": "Änderungen der Auswahl",
+      "unchanged": "Die Auswahl hat sich nicht geändert.",
+      "reset": "Auswahl zurücksetzen",
+      "manualEdit": "Manuelle Änderung",
+      "interpreted": "Verstanden: „{query}“",
+      "stillRequired": "Noch erforderlich: {items}"
+    },
+    "fields": {
+      "what": "WAS",
+      "where": "WO",
+      "when": "WANN",
+      "format": "FORMAT"
+    },
+    "format": "Format",
+    "locations": "Messstellen",
+    "noParameters": "Keine Parameter verfügbar",
+    "noValues": "Keine Werte verfügbar",
+    "noLocationsFound": "Keine Messstellen gefunden",
+    "noParametersSelected": "Keine Parameter ausgewählt",
+    "noPeriod": "Kein Zeitraum festgelegt",
+    "periodOrder": "Das Enddatum muss nach dem Startdatum liegen",
+    "tooMany": "Zu viele Parameter oder Messstellen ausgewählt",
+    "clearWhat": "Auswahl „Was“ aufheben",
+    "clearWhere": "Auswahl „Wo“ aufheben",
+    "clearPeriod": "Zeitraum leeren",
+    "clearFormat": "Format leeren",
+    "clearLocations": "Messstellenauswahl aufheben",
+    "searchAttributes": "{names} suchen",
+    "selectShown": "{count} angezeigte Messstelle auswählen | Alle {count} angezeigten Messstellen auswählen",
+    "hiddenSelected": "Ausgewählte, durch die Suche ausgeblendete Messstellen: {count}",
+    "basket": {
+      "button": "Korb ({count})",
+      "title": "Download-Korb",
+      "add": "In den Korb",
+      "close": "Korb schließen",
+      "clear": "Korb leeren",
+      "empty": "Der Korb ist leer. Fügen Sie Auswahlen hinzu, um sie zusammen herunterzuladen.",
+      "fileName": "Dateiname",
+      "headersOnly": "Nur Metadaten herunterladen",
+      "entry": "Messstellen: {locations}, Parameter: {parameters}",
+      "summary": "Datenabfragen: {count} · geschätzte Größe nicht verfügbar. Start- und Enddatum eingeschlossen, {zone}."
     }
   },
   "search": {
@@ -995,7 +1185,16 @@
       "failed": "{count} fehlgeschlagen",
       "runCount": "{count} Lauf | {count} Läufe",
       "runsDispatched": "{count} Lauf gestartet | {count} Läufe gestartet"
-    }
+    },
+    "runtime": {
+      "days": "{value} Tage",
+      "hours": "{value} Stunden",
+      "minutes": "{value} Minuten",
+      "seconds": "{value} Sekunden"
+    },
+    "scenarioConfiguration": "Konfiguration des What-if-Szenarios",
+    "yes": "ja",
+    "no": "nein"
   },
   "whatIfRuns": {
     "label": "Gesendete Szenarien",
@@ -1196,7 +1395,48 @@
   },
   "products": {
     "deleteProduct": "Produkt löschen",
-    "deleteConfirmation": "„{name}“ löschen?"
+    "deleteConfirmation": "„{name}“ löschen?",
+    "product": "Produkt",
+    "products": "Produkte",
+    "toggle": "Produkte ein-/ausblenden",
+    "documentViewer": "Dokumentanzeige",
+    "productViewer": "Produktanzeige",
+    "unknownAuthor": "Unbekannt",
+    "upload": "Hochladen",
+    "new": "Neu",
+    "create": "Erstellen",
+    "edit": "Bearbeiten",
+    "actions": "Produktaktionen",
+    "openInEmail": "Im E-Mail-Programm öffnen...",
+    "downloads": "Produkt-Downloads",
+    "search": "Suchen",
+    "searchProducts": "Produkte suchen",
+    "types": {
+      "images": "Bilder",
+      "html": "HTML-Dokumente"
+    },
+    "groupBy": "Gruppieren",
+    "viewColumns": "Spalten anzeigen",
+    "actionsColumn": "Aktionen",
+    "noRows": "Keine Zeilen",
+    "syncing": "Produkt wird mit dem Server synchronisiert",
+    "createProduct": "Neues Produkt erstellen",
+    "headers": {
+      "name": "Name",
+      "author": "Autor",
+      "creationTime": "Erstellt am"
+    },
+    "form": {
+      "uploadFile": "Datei hochladen",
+      "fileRequired": "Eine Datei ist erforderlich",
+      "productName": "Produktname",
+      "nameRequired": "Ein Produktname ist erforderlich",
+      "author": "Autor",
+      "authorRequired": "Ein Autor ist erforderlich",
+      "template": "Vorlage auswählen",
+      "templateRequired": "Eine Vorlage ist erforderlich"
+    },
+    "version": "{time} · Version {version}"
   },
   "logDisplay": {
     "deleteMessage": "Nachricht löschen",
@@ -1806,5 +2046,45 @@
     "peak": "Spitze",
     "onMap": "In diesem Teil der Karte",
     "more": "{count} weiterer: zum Anzeigen hineinzoomen | {count} weitere: zum Anzeigen hineinzoomen"
+  },
+  "microFrontend": {
+    "title": "Micro-Frontends",
+    "never": "Nie",
+    "refresh": "Status aktualisieren",
+    "status": {
+      "up": "Online",
+      "down": "Offline",
+      "checking": "Wird geprüft...",
+      "unknown": "Unbekannt"
+    },
+    "unsupported": "Micro-Frontends werden in diesem Build ohne Module Federation nicht unterstützt.",
+    "loadFailed": "Micro-Frontend „{id}“ konnte nicht geladen werden.",
+    "loadFailedReason": "Micro-Frontend „{id}“ ({entry}) konnte nicht geladen werden: {reason}",
+    "noComponent": "Micro-Frontend „{id}“ ({entry}) hat keine Komponente geliefert.",
+    "notFound": "Micro-Frontend mit der ID {id} nicht gefunden.",
+    "notConfigured": "Module Federation ist nicht konfiguriert. VITE_FEWS_WEBOC_MF_MANIFEST_URL ist nicht konfiguriert."
+  },
+  "whatIfForm": {
+    "configuration": "Szenariokonfiguration",
+    "selectTemplate": "Vorlage für What-if-Szenario wählen",
+    "loadingTemplates": "What-if-Vorlagen werden geladen",
+    "selectScenario": "What-if-Szenario wählen",
+    "loadingScenarios": "What-if-Szenarien werden geladen",
+    "drawBoundingBox": "Begrenzungsrahmen auf der Karte zeichnen",
+    "coordinate": "Koordinate",
+    "selectCoordinate": "Koordinate auf der Karte wählen",
+    "runDescription": "Beschreibung des Tasklaufs",
+    "submit": "Absenden",
+    "timeZero": "T0",
+    "previousTimeZero": "Vorheriges T0",
+    "nextTimeZero": "Nächstes T0",
+    "noWorkflow": "Kein Workflow ausgewählt",
+    "noTemplate": "Keine What-if-Vorlage ausgewählt",
+    "downloadCompleted": "Datei heruntergeladen",
+    "submitted": "Workflow erfolgreich gesendet. Den Fortschritt sehen Sie in der Aufgabenübersicht.",
+    "postScenarioFailed": "Fehler beim Senden des What-if-Szenarios",
+    "postRunTaskFailed": "Fehler beim Starten des Tasklaufs",
+    "invalidBoundingBox": "Der Begrenzungsrahmen ist ungültig",
+    "noPeriod": "Start- oder Endzeit ist nicht festgelegt."
   }
 }
